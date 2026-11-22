@@ -1,24 +1,35 @@
 #!/usr/bin/env python3
 """Check db/migrations against the data dictionary, and write db/tests/t_app_schema.sql.
 
-The data dictionary (FINAL PLAN/09_Data_Dictionary.md in the project folder
-"OxyProject -Info") is the single reference for every column of the `app` schema.
-This tool reads its tables, reads the CREATE TABLE blocks of the migrations, and
-reports every difference in column name, type, nullability or identity.
+The data dictionary (version 2 since 20 Nov 2026: FINAL_PLAN_2.0/09_App_Data_Dictionary.md
+in the project folder "OxyProject -Info") is the single reference for every column of
+the `app` schema. This tool reads its tables, replays the migrations in file order, and
+reports every difference in column name, type, nullability, identity or order.
 
 Offline: no database, standard library only.
 
-  python tools/schema_check.py --dictionary "<path to 09_Data_Dictionary.md>"
-  python tools/schema_check.py --dictionary "<path>" --emit-test db/tests/t_app_schema.sql
+  python tools/schema_check.py                       (default dictionary path, below)
+  python tools/schema_check.py --dictionary "<path to 09_App_Data_Dictionary.md>"
+  python tools/schema_check.py --emit-test db/tests/t_app_schema_v2.sql
 
 Exit code 0 = migrations match the dictionary; 1 = differences (listed);
-2 = a file could not be read or parsed.
+2 = a file could not be read or parsed. Until MIG-2 has written 0008 to 0012, the
+version-2 tables are reported as missing: expected.
 
-Conventions this tool relies on (also written in db/README.md):
-  - one column per line inside CREATE TABLE app.<name> ( ... );
-  - the closing line of the block is a line holding only `);`
-  - a computed column is written `name AS ... CONVERT(<type>, ...)`; its type is
-    taken from that CONVERT.
+How the migrations are replayed (version 2, MIG-0). Comments are removed first, then
+these statements are applied in the order they appear, file after file:
+  - CREATE TABLE app.<name> ( ... );   one column per line; the block closes with a
+    line holding only `);`. Creating a table that exists (not dropped before) is an error.
+  - DROP TABLE [IF EXISTS] app.<name>  the table is gone (a later CREATE may re-create it).
+  - ALTER TABLE app.<name> ADD <col>, <col> ...   columns are appended, in that order.
+  - ALTER TABLE app.<name> DROP COLUMN <a>, <b>   columns are removed.
+  - ALTER TABLE app.<name> ALTER COLUMN <col> <type> [NOT] NULL   type and null change.
+  An ALTER may sit inside EXEC (N'...'): the statement ends at `;` or at the closing
+  quote of the string. A guarded statement (IF ...) counts as applied: migrations are
+  written so that the guard only skips work already done.
+  A computed column is written `name AS ... CONVERT(<type>, ...)`; its type is taken
+  from that CONVERT, and it is NOT NULL when ISNULL( is in it.
+Never rename a table or a column with sp_rename: drop and re-create instead.
 """
 from __future__ import annotations
 
@@ -27,6 +38,10 @@ import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
+
+
+# The project folder sits in Documents on the build laptop; pass --dictionary anywhere else.
+DEFAULT_DICTIONARY = Path.home() / "Documents" / "Oxy" / "OxyProject -Info" / "FINAL_PLAN_2.0" / "09_App_Data_Dictionary.md"
 
 
 class Col(NamedTuple):
@@ -95,8 +110,12 @@ def parse_dictionary(path: Path) -> dict[str, list[Col]]:
             cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
             # a cell can hold a '|' only inside backticks; the dictionary does not do this in cells 0-2
             names = re.findall(r"`([a-z_0-9]+)`", cells[0])
-            types = split_top_level(cells[1])
-            nulls = [n.strip().lower() for n in cells[2].split("/")]
+            types = split_top_level(cells[1].replace("*", ""))
+            # "no", "no / yes", "**yes (v2.1)**": the first word of each part counts
+            nulls = []
+            for part in cells[2].replace("*", "").split("/"):
+                nm = re.match(r"\s*(yes|no)\b", part, re.I)
+                nulls.append(nm.group(1).lower() if nm else part.strip().lower())
             if not names:
                 raise ValueError(f"{table}: cannot read column names from: {lines[i]}")
             if len(types) == 1:
@@ -118,46 +137,88 @@ def parse_dictionary(path: Path) -> dict[str, list[Col]]:
 # --------------------------------------------------------------------------
 # migrations
 # --------------------------------------------------------------------------
-CREATE = re.compile(r"CREATE TABLE\s+(app\.[a-z_0-9]+)\s*\(\s*\n(.*?)\n\s*\);", re.S | re.I)
-SKIP = ("constraint", "primary", "unique", "check", "foreign")
+SKIP = ("constraint", "primary", "unique", "check", "foreign", "index")
+
+# One pass, left to right: comments go, string literals stay (DDL inside EXEC (N'...') is read).
+COMMENTS = re.compile(r"/\*.*?\*/|--[^\n]*|N?'(?:[^']|'')*'", re.S)
+
+EVENT = re.compile(
+    r"(?P<create>CREATE\s+TABLE\s+(?P<ct>app\.[a-z_0-9]+)\s*\(\s*\n(?P<body>.*?)\n\s*\);)"
+    r"|(?P<drop>DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?P<dt>app\.[a-z_0-9]+)\b)"
+    r"|(?P<alter>ALTER\s+TABLE\s+(?P<at>app\.[a-z_0-9]+)\s+(?P<verb>ADD|DROP\s+COLUMN|ALTER\s+COLUMN)\s+"
+    r"(?P<rest>.*?)(?:;|(?<!')'(?!')\s*\)|\Z))",
+    re.S | re.I,
+)
+
+
+def strip_comments(text: str) -> str:
+    return COMMENTS.sub(lambda m: m.group(0) if "'" in m.group(0)[:2] else " ", text)
+
+
+def parse_column(line: str, where: str) -> Col:
+    """One column definition: `name type [IDENTITY(..)] [NOT] NULL ...` or a computed column."""
+    name = line.split()[0].strip("[]")
+    rest = line[len(line.split()[0]):].strip()
+    if rest.upper().startswith("AS "):
+        cm = re.search(r"CONVERT\(\s*([a-z0-9_]+(?:\(\s*[\w, ]+\))?)\s*,", rest, re.I)
+        if not cm:
+            raise ValueError(f"{where}.{name}: computed column needs CONVERT(<type>, ...)")
+        typ = re.sub(r"\s+", "", cm.group(1).lower())
+        return Col(name, typ, "not null" not in rest.lower() and "isnull(" not in rest.lower(), False)
+    tm = re.match(r"([a-z0-9_]+(?:\(\s*[\w, ]+\))?)", rest, re.I)
+    if not tm:
+        raise ValueError(f"{where}.{name}: cannot read the type from: {line}")
+    typ = re.sub(r"\s+", "", tm.group(1).lower())
+    upper = rest.upper()
+    identity = "IDENTITY(" in upper
+    nullable = not (typ == "rowversion" or identity or "NOT NULL" in upper)
+    return Col(name, typ, nullable, identity)
 
 
 def parse_migrations(folder: Path) -> dict[str, list[Col]]:
     tables: dict[str, list[Col]] = {}
     for f in sorted(folder.glob("*.sql")):
-        text = f.read_text(encoding="utf-8")
-        for m in CREATE.finditer(text):
-            table, body = m.group(1).lower(), m.group(2)
-            cols: list[Col] = []
-            for raw in body.splitlines():
-                line = raw.strip().rstrip(",")
-                if not line or line.startswith("--"):
-                    continue
-                if line.lower().startswith(SKIP):
-                    continue
-                name = line.split()[0]
-                rest = line[len(name):].strip()
-                if rest.upper().startswith("AS "):
-                    cm = re.search(r"CONVERT\(\s*([a-z0-9_]+(?:\(\s*[\w, ]+\))?)\s*,", rest, re.I)
-                    if not cm:
-                        raise ValueError(f"{f.name} {table}.{name}: computed column needs CONVERT(<type>, ...)")
-                    typ = re.sub(r"\s+", "", cm.group(1).lower())
-                    cols.append(Col(name, typ, "not null" not in rest.lower() and "isnull(" not in rest.lower(), False))
-                    continue
-                tm = re.match(r"([a-z0-9_]+(?:\(\s*[\w, ]+\))?)", rest, re.I)
-                if not tm:
-                    raise ValueError(f"{f.name} {table}.{name}: cannot read the type from: {line}")
-                typ = re.sub(r"\s+", "", tm.group(1).lower())
-                upper = rest.upper()
-                identity = "IDENTITY(" in upper
-                if typ == "rowversion" or identity or "NOT NULL" in upper:
-                    nullable = False
-                else:
-                    nullable = True
-                cols.append(Col(name, typ, nullable, identity))
-            if table in tables:
-                raise ValueError(f"{f.name}: {table} is created twice")
-            tables[table] = cols
+        text = strip_comments(f.read_text(encoding="utf-8").replace("\r\n", "\n"))
+        for m in EVENT.finditer(text):
+            if m.group("create"):
+                table = m.group("ct").lower()
+                if table in tables:
+                    raise ValueError(f"{f.name}: {table} is created again without a DROP TABLE before it")
+                cols: list[Col] = []
+                for raw in m.group("body").splitlines():
+                    line = raw.strip().rstrip(",")
+                    if not line or line.lower().startswith(SKIP):
+                        continue
+                    cols.append(parse_column(line, f"{f.name} {table}"))
+                tables[table] = cols
+            elif m.group("drop"):
+                tables.pop(m.group("dt").lower(), None)
+            else:
+                table, verb = m.group("at").lower(), re.sub(r"\s+", " ", m.group("verb").upper())
+                rest = re.sub(r"\s+", " ", m.group("rest")).strip()
+                if table not in tables:
+                    raise ValueError(f"{f.name}: ALTER TABLE {table} before it is created")
+                cols = tables[table]
+                if verb == "ADD":
+                    for part in split_top_level(rest):
+                        if part and not part.lower().startswith(SKIP):
+                            new = parse_column(part, f"{f.name} {table}")
+                            if any(c.name == new.name for c in cols):
+                                raise ValueError(f"{f.name}: {table}.{new.name} is added twice")
+                            cols.append(new)
+                elif verb == "DROP COLUMN":
+                    for name in (p.strip().strip("[]").lower() for p in rest.split(",")):
+                        if name.startswith("if exists "):
+                            name = name[len("if exists "):].strip()
+                        tables[table] = cols = [c for c in cols if c.name.lower() != name]
+                else:  # ALTER COLUMN
+                    new = parse_column(rest, f"{f.name} {table}")
+                    for i, c in enumerate(cols):
+                        if c.name == new.name:
+                            cols[i] = Col(c.name, new.type, new.nullable, c.identity)
+                            break
+                    else:
+                        raise ValueError(f"{f.name}: ALTER COLUMN {table}.{new.name}: no such column")
     return tables
 
 
@@ -186,8 +247,10 @@ def compare(dic: dict[str, list[Col]], mig: dict[str, list[Col]]) -> list[str]:
                 problems.append(f"{table}.{d.name}: identity is {m.identity} in the migration, {d.identity} in the dictionary")
         for extra in mcols:
             problems.append(f"{table}.{extra}: in the migration, not in the dictionary")
-        order_d = [c.name for c in dcols]
-        order_m = [c.name for c in mig[table] if c.name in order_d]
+        # order of the columns both sides have (a missing or extra column is reported above, not here)
+        in_mig = {c.name for c in mig[table]}
+        order_d = [c.name for c in dcols if c.name in in_mig]
+        order_m = [c.name for c in mig[table] if c.name in {d.name for d in dcols}]
         if order_d != order_m:
             problems.append(f"{table}: column order differs from the dictionary")
     for table in mig:
@@ -371,7 +434,8 @@ ELSE
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dictionary", required=True, type=Path, help="path to 09_Data_Dictionary.md")
+    ap.add_argument("--dictionary", type=Path, default=DEFAULT_DICTIONARY,
+                    help=f"path to 09_App_Data_Dictionary.md (default: {DEFAULT_DICTIONARY})")
     ap.add_argument("--migrations", type=Path, default=Path("db/migrations"))
     ap.add_argument("--emit-test", type=Path, help="write the generated SQL test here")
     args = ap.parse_args()

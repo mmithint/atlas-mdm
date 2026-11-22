@@ -178,7 +178,44 @@ STAGES: dict[str, tuple[str, list[str]]] = {
         "APP-4 stage 3: approval rules test (admin, both stages, return recipients, orphaned returns, withdraw)",
         ["db/tests/t_request_approval_rules.sql"],
     ),
+    # ---- gold v2 migration (FINAL_PLAN_2.0/04, phases MIG-0 to MIG-8) ------------------------------------------------
+    # Every stage from here on is checked against the version-2 boundary rules (see boundary_problems below).
+    # Later phases add their stages here: mig1_* (mirror, first-level views, tests), mig2_* (0008, re-key) and so on.
+    "mig0_probe": (
+        "MIG-0: engine probes P1 to P8 (creates and drops dev.probe_mig0_* objects only)",
+        ["db/dev/probe_mig0.sql"],
+    ),
 }
+
+# Stages written before the gold v2 migration. Their files still name gold.vw_* (the old stub contract) until MIG-3
+# rewrites them, so the version-2 boundary rules are not applied to them.
+LEGACY_STAGE = re.compile(r"^app[1-4]_")
+
+# ---- version-2 boundary rules (FINAL_PLAN_2.0/03 section 7) -----------------------------------------------------------
+DE_SCHEMAS = ("sap", "ref", "gold", "rules", "evolve", "cfg")
+# A DE schema used as a qualifier (gold.x, [gold].[x]). Comments and string literals are removed first. So never use
+# these six names as table aliases.
+DE_NAME = re.compile(r"(?<![\w.\]@#])\[?(?:sap|ref|gold|rules|evolve|cfg)\]?\s*\.\s*\[?[A-Za-z_]", re.I)
+# Files allowed to name a DE schema although they are not first-level views, each with its reason.
+ALLOW_DE_NAMES = {
+    "db/dev/drop_stub.sql": "MIG-3: drops the old ATLAS-STUB objects that sit inside schema gold",
+}
+L1_DIR = "db/views/l1/"
+# A first-level view file: exactly one SELECT of plain columns from its own dev mirror table, aliased t.
+L1_SHAPE = re.compile(
+    r"^\s*CREATE\s+OR\s+ALTER\s+VIEW\s+app\.vw_(?P<view>[a-z0-9_]+)\s+AS\s+SELECT\s+(?P<cols>.+?)\s+"
+    r"FROM\s+dev\.(?P<src>[a-z0-9_]+)\s+AS\s+t\s*;?\s*$",
+    re.I | re.S,
+)
+L1_FORBIDDEN = re.compile(r"\b(JOIN|WHERE|UNION|GROUP|HAVING|ORDER|APPLY|TOP|DISTINCT|OVER)\b", re.I)
+# app.approved_change and app.approved_change_value are append-only (03 section 7 rule 6).
+APPROVED_WRITE = re.compile(
+    r"\b(?:UPDATE|DELETE\s+(?:FROM\s+)?|DELETE\s+\w+\s+FROM|TRUNCATE\s+TABLE|MERGE\s+(?:INTO\s+)?)\s*app\.approved_change(?:_value)?\b",
+    re.I,
+)
+# The only files that may update or delete them: the cutover purge of synthetic rows, and tests (which roll back and
+# check that the trigger refuses).
+APPROVED_WRITE_ALLOWED = ("db/dev/mig6_purge_synthetic.sql", "db/tests/")
 
 GO_LINE = re.compile(r"^\s*GO\s*;?\s*$", re.I | re.M)
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}")
@@ -213,7 +250,125 @@ def engine_rule_problems(text: str) -> list[str]:
     return problems
 
 
-def read_source(rel: str) -> str:
+def boundary_problems(rel: str, text: str) -> list[str]:
+    """Version-2 rules: only first-level views name DE schemas; their shape; append-only approved_change."""
+    code = code_only(text)
+    problems: list[str] = []
+    if rel.startswith(L1_DIR):
+        problems += l1_problems(rel, code)
+    elif rel not in ALLOW_DE_NAMES:
+        m = DE_NAME.search(code)
+        if m:
+            problems.append(f"names a data-engineer schema ({m.group(0).strip()}...): only first-level views in {L1_DIR} may "
+                            "(read app.vw_<schema>_<table> instead; FINAL_PLAN_2.0/03 section 7 rule 2)")
+    if not rel.startswith(APPROVED_WRITE_ALLOWED):
+        m = APPROVED_WRITE.search(code)
+        if m:
+            problems.append(f"changes an append-only table ({m.group(0).strip()}): app.approved_change and "
+                            "app.approved_change_value are only ever inserted into (03 section 7 rule 6)")
+    return problems
+
+
+def l1_problems(rel: str, code: str) -> list[str]:
+    m = L1_SHAPE.match(code)
+    if not m:
+        return ["is not a first-level view: expected exactly `CREATE OR ALTER VIEW app.vw_<schema>_<table> AS "
+                "SELECT <columns> FROM dev.<schema>_<table> AS t` (03 section 3.1)"]
+    problems = []
+    view, src = m.group("view").lower(), m.group("src").lower()
+    if view != src:
+        problems.append(f"view app.vw_{view} must read dev.{view}, not dev.{src}")
+    if src.split("_", 1)[0] not in DE_SCHEMAS or "_" not in src:
+        problems.append(f"dev.{src} does not start with a data-engineer schema name ({', '.join(DE_SCHEMAS)}) and '_'")
+    if Path(rel).stem != f"vw_{view}":
+        problems.append(f"file name must be vw_{view}.sql")
+    bad = L1_FORBIDDEN.search(code)
+    if bad or len(re.findall(r"\bSELECT\b", code, re.I)) != 1:
+        problems.append(f"a first-level view is a plain column copy: no {bad.group(1) if bad else 'second SELECT'}")
+    return problems
+
+
+def l1_views() -> list[tuple[str, str, str]]:
+    """(view suffix, column list, full source text) of every first-level view file, sorted."""
+    out = []
+    for p in sorted((ROOT / L1_DIR).glob("vw_*.sql")):
+        rel = p.relative_to(ROOT).as_posix()
+        text = read_source(rel, check_boundary=True)
+        m = L1_SHAPE.match(code_only(text))
+        if not m:
+            raise ValueError(f"{rel}: not a first-level view")
+        out.append((m.group("view").lower(), m.group("cols").strip(), text))
+    return out
+
+
+def build_switch(direction: str, views: list[tuple[str, str, str]]) -> str:
+    """mig6_switch_to_gold.sql / mig6_switch_to_dev.sql (FINAL_PLAN_2.0/03 section 3.2). @dry_run = 1 by default:
+    every view is re-created inside a transaction that is then rolled back, so it only proves they compile."""
+    to_gold = direction == "gold"
+    target = "GOLD" if to_gold else "DEV"
+    title = (f"MIG-6: point the {len(views)} first-level views at the data engineer's tables (gate G2)" if to_gold else
+             f"MIG-6 fallback: point the {len(views)} first-level views back at the dev mirror")
+    out = [
+        "/* =====================================================================",
+        f"   mig6_switch_to_{direction}.sql   {title}",
+        "   GENERATED by tools/bundle_sql.py from db/views/l1/*.sql. Do not edit.",
+        "   @dry_run = 1 (as delivered): re-creates every view inside a transaction and rolls",
+        "   it back: proves they compile, changes nothing. Set @dry_run = 0 only on the run",
+        "   step that says so (FINAL_PLAN_2.0/your_steps/MIG-6.md).",
+        "   ===================================================================== */",
+        "SET NOCOUNT ON;",
+        "IF CAST(SERVERPROPERTY('EngineEdition') AS int) = 11",
+        "   OR @@VERSION LIKE N'%Data Warehouse%'",
+        "   OR DB_NAME() NOT LIKE N'ATLAS[_]SQL[_]DB%'",
+        "BEGIN",
+        "    PRINT 'FAIL switch wrong editor: connected to \"' + DB_NAME() + '\". Nothing was changed.';",
+        "    RETURN;",
+        "END",
+        "DECLARE @dry_run bit = 1;   -- 1 = compile check only; 0 = switch for real",
+        "DECLARE @step nvarchar(200) = N'start';",
+        "BEGIN TRY",
+        "    BEGIN TRANSACTION;",
+    ]
+    for view, cols, text in views:
+        schema, table = view.split("_", 1)
+        if to_gold:
+            body = (f"CREATE OR ALTER VIEW app.vw_{view} AS\n"
+                    f"SELECT {cols} FROM {schema}.{table} AS t WHERE CAST(SESSION_CONTEXT(N'atlas_fixture') AS int) IS NULL\n"
+                    f"UNION ALL\n"
+                    f"SELECT {cols} FROM dev.{view} AS t WHERE CAST(SESSION_CONTEXT(N'atlas_fixture') AS int) = 1")
+        else:
+            body = text.rstrip("\n")
+        out += [
+            f"    SET @step = N'app.vw_{view}';",
+            f"    EXEC ({sql_literal(body)});",
+        ]
+    out += [
+        "    SET @step = N'GOLD_SOURCE setting';",
+        "    IF EXISTS (SELECT 1 FROM app.app_setting WHERE setting_key = N'GOLD_SOURCE')",
+        f"        UPDATE app.app_setting SET setting_value = N'{target}', updated_by = N'system:switch', updated_at_utc = SYSUTCDATETIME()",
+        "        WHERE setting_key = N'GOLD_SOURCE';",
+        "    ELSE",
+        "        PRINT 'INFO GOLD_SOURCE setting not found (seed 0111 not run yet): views switched, setting not written';",
+        "    IF @dry_run = 1",
+        "    BEGIN",
+        "        ROLLBACK TRANSACTION;",
+        f"        PRINT 'DRY RUN OK: all {len(views)} views compile against {target}; nothing was changed';",
+        "    END",
+        "    ELSE",
+        "    BEGIN",
+        "        COMMIT TRANSACTION;",
+        f"        PRINT 'OK  switched: {len(views)} first-level views now read {target}';",
+        "    END",
+        "END TRY",
+        "BEGIN CATCH",
+        "    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;",
+        "    PRINT 'FAIL switch at ' + @step + ', error ' + CAST(ERROR_NUMBER() AS varchar(12)) + ': ' + ERROR_MESSAGE() + ' Nothing was changed.';",
+        "END CATCH;",
+    ]
+    return "\n".join(out) + "\n"
+
+
+def read_source(rel: str, check_boundary: bool = False) -> str:
     path = ROOT / rel
     if not path.is_file():
         raise ValueError(f"{rel}: file not found")
@@ -223,6 +378,10 @@ def read_source(rel: str) -> str:
     found = engine_rule_problems(text)
     if found:
         raise ValueError(f"{rel}: breaks a Fabric SQL engine rule (FINAL PLAN/01 section 5): " + "; ".join(found))
+    if check_boundary:
+        found = boundary_problems(rel, text)
+        if found:
+            raise ValueError(f"{rel}: breaks a gold-v2 boundary rule: " + "; ".join(found))
     for m in EMAIL.finditer(text):
         if not m.group(0).lower().endswith(".test"):
             raise ValueError(f"{rel}: contains an e-mail address ({m.group(0)[:3]}...); e-mails belong only in db/seed/local/")
@@ -254,7 +413,7 @@ def build(stage: str, title: str, sources: list[str]) -> str:
     ]
     for rel in sources:
         out.append(f"PRINT N'--- {rel}';")
-        out.append(f"EXEC ({sql_literal(read_source(rel))});")
+        out.append(f"EXEC ({sql_literal(read_source(rel, check_boundary=not LEGACY_STAGE.match(stage)))});")
         out.append("")
     out.append(f"PRINT N'=== end of {stage} ===';")
     return "\n".join(out) + "\n"
@@ -267,9 +426,12 @@ def main() -> int:
 
     stale: list[str] = []
     try:
-        for stage, (title, sources) in STAGES.items():
-            text = build(stage, title, sources)
-            target = DIST / f"{stage}.sql"
+        outputs = [(f"{stage}.sql", build(stage, title, sources), len(sources)) for stage, (title, sources) in STAGES.items()]
+        views = l1_views()
+        if views:  # from MIG-1 on: the switch files are generated from the first-level views
+            outputs += [(f"mig6_switch_to_{d}.sql", build_switch(d, views), len(views)) for d in ("gold", "dev")]
+        for name, text, n_sources in outputs:
+            target = DIST / name
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None
                 if current != text:
@@ -278,7 +440,7 @@ def main() -> int:
                 DIST.mkdir(parents=True, exist_ok=True)
                 with open(target, "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(text)
-                print(f"wrote {target.relative_to(ROOT).as_posix()}: {len(sources)} file(s), {len(text.encode('utf-8')) // 1024} KB")
+                print(f"wrote {target.relative_to(ROOT).as_posix()}: {n_sources} file(s), {len(text.encode('utf-8')) // 1024} KB")
     except ValueError as err:
         print(f"ERROR {err}")
         return 2

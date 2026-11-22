@@ -1,18 +1,21 @@
 # db/
 
-All SQL for the ATLAS database (`ATLAS_SQL_DB` in Fabric). Conventions (names, keys, types, migrations) are in `FINAL PLAN/01_Architecture_and_Contracts.md` §5 in the project folder `OxyProject -Info`; columns of every `app` table and view are in `FINAL PLAN/09_Data_Dictionary.md`. This file only says what each folder is for.
+All SQL for the ATLAS database (`ATLAS_SQL_DB` in Fabric). Conventions (names, keys, types, migrations) are in `FINAL PLAN/01_Architecture_and_Contracts.md` §5 plus, since the gold migration (20 Nov), `FINAL_PLAN_2.0/03_Architecture_and_Contracts.md` §7, in the project folder `OxyProject -Info`; columns of every `app` table and view are in `FINAL_PLAN_2.0/09_App_Data_Dictionary.md` (version 2; version 1 stays in `FINAL PLAN/09_Data_Dictionary.md`). This file only says what each folder is for.
 
 | Folder | Holds | Written by |
 |---|---|---|
 | `migrations/` | numbered, re-runnable table scripts (`0001_…`); never edited after they have run | app track |
 | `procs/` | `app.usp_*` stored procedures, each `CREATE OR ALTER` | app track |
-| `views/` | `app.vw_*` views, each `CREATE OR ALTER` | app track |
-| `seed/` | configuration rows (roles, groups, routes, field catalogue, settings, rules) | app track |
+| `views/` | `app.vw_*` second-level views (read only `app` tables and first-level views), each `CREATE OR ALTER` | app track |
+| `views/l1/` | **first-level views** `app.vw_<schema>_<table>`, one per data-engineer table: a plain column copy of `dev.<schema>_<table>` (from MIG-1). The **only** app files that may name a data-engineer schema, and only through the generated switch file (below) | app track |
+| `seed/` | configuration rows (roles, groups, routes, field catalogue, settings) | app track |
 | `seed/local/` | people's e-mails and other local-only rows. **Git-ignored; never committed** | you |
-| `dev/` | spike scripts and the synthetic gold stub (temporary, schema `dev`) | app track |
-| `gold/` | gold tables, views and the merge procedure | data engineer |
-| `tests/` | `t_*.sql` scripts that print `OK` / `FAIL` lines and a final `RESULT:` line | app track (and data engineer for gold) |
-| `dist/` | **generated** bundles of the files above, one paste per stage (`app1_1_migrations.sql` …). Never edit; rebuild with `python tools/bundle_sql.py` | `tools/bundle_sql.py` |
+| `dev/` | spike and probe scripts, the old synthetic gold stub (dropped in MIG-3), the 0008 backups (`dev.bak0008_*`) | app track |
+| `dev/mirror/` | **the stand-in for gold** (from MIG-1, decision D-53): `dev.<schema>_<table>` copies of the data engineer's tables in the handoff's shape, synthetic rows with negative ATLAS ids, and `dev.usp_build_golden`. Never in a data-engineer schema | app track |
+| `de/<schema>/` | the data engineer's DDL and procedures for `sap`, `ref`, `gold`, `rules`, `evolve`, `cfg` (handoff G-18). The app never writes these schemas | data engineer |
+| `gold/` | superseded by `de/` (empty) | — |
+| `tests/` | `t_*.sql` scripts that print `OK` / `FAIL` lines and a final `RESULT:` line; from MIG-1 they run in fixture mode (synthetic rows only, rolled back) | app track (data engineer: `de/` has its own `t_de_contract.sql`) |
+| `dist/` | **generated** bundles of the files above, one paste per stage (`app1_1_migrations.sql` …, `mig0_probe.sql` …), and from MIG-1 the two switch files `mig6_switch_to_gold.sql` / `mig6_switch_to_dev.sql`. Never edit; rebuild with `python tools/bundle_sql.py` | `tools/bundle_sql.py` |
 
 Run order and how to run a file: `FINAL PLAN/04_Your_Runbook.md` RB-02. No client row data is ever stored in this repository.
 
@@ -21,7 +24,8 @@ Run order and how to run a file: `FINAL PLAN/04_Your_Runbook.md` RB-02. No clien
 - One batch per file, **no `GO`** (the Fabric SQL editor's support for it is not confirmed). `CREATE OR ALTER` procedure, function and view files hold that one statement only; anything conditional uses `EXEC (N'…')`.
 - Fabric SQL engine rules found in APP-1 (filtered-index predicates, `PRINT` takes plain values only): `FINAL PLAN/01` §5.
 - Starts with the engine guard (stops in the SQL analytics endpoint or a warehouse) and prints `OK` / `FAIL` / `INFO` lines; tests end with `<name> RESULT: …`.
-- Tables: one column per line inside `CREATE TABLE app.<name> ( … );`, so `tools/schema_check.py` can compare them with `09_Data_Dictionary.md`.
+- Tables: one column per line inside `CREATE TABLE app.<name> ( … );`, so `tools/schema_check.py` can compare them with the data dictionary. A later migration changes a table only with `DROP TABLE` + `CREATE TABLE` or `ALTER TABLE … ADD / DROP COLUMN / ALTER COLUMN` (never `sp_rename`); the tool replays them in order.
+- **Gold v2 boundary rules** (`FINAL_PLAN_2.0/03` §7), enforced by `bundle_sql.py` for every stage from `mig0` on: only `views/l1/` files may name `sap.`, `ref.`, `gold.`, `rules.`, `evolve.`, `cfg.` (so never use those six words as table aliases); a first-level view file is exactly `CREATE OR ALTER VIEW app.vw_<x> AS SELECT <columns> FROM dev.<x> AS t`; nothing updates, deletes, merges or truncates `app.approved_change` / `app.approved_change_value` except `dev/mig6_purge_synthetic.sql` and tests. Synthetic ATLAS ids are negative.
 - Seeds are re-runnable (`INSERT … WHERE NOT EXISTS`, never an overwrite of something an admin changed). People, e-mails and user ids live **only** in `seed/local/`.
 - Test data is obviously fake (`SYN-…` heaters, `@example.test` people) and tests that insert roll back.
 
@@ -29,9 +33,17 @@ Run order and how to run a file: `FINAL PLAN/04_Your_Runbook.md` RB-02. No clien
 
 | Tool | What it does |
 |---|---|
-| `schema_check.py` | compares `db/migrations` with the data dictionary (name, type, null, identity, order) and writes `tests/t_app_schema.sql` |
+| `schema_check.py` | replays `db/migrations` and compares the result with the data dictionary (name, type, null, identity, order); default dictionary: `FINAL_PLAN_2.0/09_App_Data_Dictionary.md`. `--emit-test` writes a test (`tests/t_app_schema.sql` is the version-1 one; MIG-2 writes the version-2 one) |
 | `gen_ref46_seed.py` | reads the REF-46 extract and writes `seed/0101`–`0105` (never reads or writes e-mails) |
-| `bundle_sql.py` | builds `dist/*.sql`; `--check` fails when they are out of date |
+| `bundle_sql.py` | builds `dist/*.sql` and checks the engine and boundary rules; from MIG-1 also generates the two switch files from `views/l1/`; `--check` fails when they are out of date |
+
+## MIG-0 files (22 Nov)
+
+| Kind | Files |
+|---|---|
+| Probe | `dev/probe_mig0.sql`: P1 append-only trigger (and disable / enable for the purge), P2 fixture flag inside a `UNION ALL` view with timings, P3 `EXEC @proc_name` with OUTPUT, P4 computed column NOT NULL, P5 filtered unique index with eight `AND`ed `<>`, P6 savepoint inside an outer transaction, P7 `UPDLOCK, HOLDLOCK`, P8 view change undone by rollback. Creates and drops only `dev.probe_mig0_*` |
+| Bundle | `dist/mig0_probe.sql` |
+| Tools | `schema_check.py` (replay, v2 dictionary), `bundle_sql.py` (boundary rules, switch generator) |
 
 ## APP-1 files
 

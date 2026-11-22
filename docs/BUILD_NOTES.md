@@ -175,4 +175,16 @@ What: `npm run dev:mock` starts plain Vite in mode `mock` (no function host, no 
 
 Rules: all data is invented (SYN- identifiers, example.test addresses); no client data. The only hooks are two `import.meta.env.DEV && import.meta.env.MODE === 'mock'` branches (`lib/rayfin-client.ts`, `main.tsx`), so a production build contains none of it (checked: no mock string in `packages/frontend/dist`). `scripts/validate-functions.mjs` skips the `dev-mock` folder because the stand-in client needs one cast; the typed handlers still catch a stale schema.
 
-Not mocked: `whoAmI`, `sqlPing`, `storageProbe`, `oxygptProbe` (the spike screens) throw "not mocked". When a new function is added, add its handler to `mock-functions.ts` (the `Handlers` type makes that a one-line, type-checked change). It shows what the screens do, not whether the stored procedures are right: that is still tested on the deployed app (`npx rayfin up`).
+Not mocked: `whoAmI`, `sqlPing`, `storageProbe`, `oxygptProbe` (the spike screens) throw "not mocked".
+
+## 15. Gold v2 migration, MIG-0 (22 Nov; branch `mig/gold-v2`; probe not yet run in Fabric)
+
+Plan: `FINAL_PLAN_2.0/04` (project folder). The data engineer owns the schemas `sap`, `ref`, `gold`, `rules`, `evolve`, `cfg` (his code goes in `db/de/`); the app builds a stand-in for them in schema `dev` and reads everything through first-level views `app.vw_<schema>_<table>` (decisions D-32, D-53). Layout and the boundary rules: `db/README.md`.
+
+| What | Where |
+|---|---|
+| Engine probe P1–P8 for the features the v2 design relies on | `db/dev/probe_mig0.sql`, bundle `db/dist/mig0_probe.sql` |
+| `schema_check.py` replays migrations (drop / re-create, `ADD`, `DROP COLUMN`, `ALTER COLUMN`, also inside `EXEC (N'...')`) and reads the v2 dictionary by default. Against v2 it reports the tables MIG-2 has not written yet: expected | `tools/schema_check.py` |
+| `bundle_sql.py`: boundary rules for every stage from `mig0` on (legacy `app1`–`app4` stages exempt until MIG-3 rewrites them); generator of `mig6_switch_to_gold.sql` / `mig6_switch_to_dev.sql` from `db/views/l1/` (runs once MIG-1 adds the first view; delivered with `@dry_run = 1`) | `tools/bundle_sql.py` |
+
+Behaviour worth knowing: `bundle_sql.py` writes LF line endings; with `core.autocrlf = true` a full rebuild makes git show unchanged bundles as modified (line endings only). `--check` reads in text mode and is unaffected; restore such files with `git checkout -- <file>`. The boundary check reads code with comments and string literals removed, so a DE name inside dynamic SQL is not caught: review it. When a new function is added, add its handler to `mock-functions.ts` (the `Handlers` type makes that a one-line, type-checked change). It shows what the screens do, not whether the stored procedures are right: that is still tested on the deployed app (`npx rayfin up`).
