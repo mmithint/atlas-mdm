@@ -435,6 +435,111 @@ function SpikeCard({
   );
 }
 
+// ---- MIG-4 card: the SAP lifecycle on the dev mirror (admin only; removed with this page in APP-10) -------------------
+// "Simulate" writes one gold event into the mirror for a request, as the data engineer's export and SAP load would.
+// "Refresh SAP status" reads the gold events now (the nightly pipeline calls the same procedure), so the request moves.
+// The procedures check the admin role and refuse to simulate once the app reads real gold.
+
+const GOLD_EVENTS = ['SUBMITTED', 'SAP_VERIFIED', 'SAP_MISMATCH', 'SAP_REJECTED', 'SAP_DATA_CHANGED'] as const;
+
+function GoldLifecycleCard() {
+  const [requestId, setRequestId] = useState('');
+  const [eventType, setEventType] = useState<string>('SUBMITTED');
+  const [sapValue, setSapValue] = useState('');
+  const [state, setState] = useState<SpikeState>({ status: 'idle' });
+
+  const go = async (call: () => Promise<unknown>) => {
+    setState({ status: 'running' });
+    try {
+      setState({ status: 'done', text: JSON.stringify(await call(), null, 2) });
+    } catch (e) {
+      setState({ status: 'failed', text: describe(e) });
+    }
+  };
+
+  const requestNumber = Number(requestId);
+  const busy = state.status === 'running';
+  const input = 'mt-100 w-full rounded-md border border-border bg-background px-300 py-100';
+  const button = 'rounded-md bg-primary px-400 py-200 font-medium text-primary-foreground disabled:opacity-50';
+
+  return (
+    <section aria-labelledby="mig4-title" className="rounded-xl border border-border bg-card p-500 md:col-span-2">
+      <h2 id="mig4-title" className="font-semibold">
+        MIG-4 · Simulate SAP event (Admin only, dev mirror)
+      </h2>
+      <p className="mt-200 text-muted-foreground">
+        Moves an applied request through the SAP lifecycle before the data engineer&apos;s pipeline exists. Simulate
+        writes one gold event into the mirror; nothing changes in the app until you press Refresh SAP status, which
+        reads the new events. Order: SUBMITTED, then SAP_VERIFIED (closes it); or SAP_MISMATCH with a SAP value.
+        SAP_DATA_CHANGED with a SAP value flags an open request whose target SAP changed. Gold status shows the
+        watermarks and the last build runs.
+      </p>
+
+      <div className="mt-300 grid gap-300 md:grid-cols-3">
+        <label className="block text-sm">
+          Applied request number
+          <input className={input} inputMode="numeric" value={requestId} onChange={(e) => setRequestId(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          SAP event
+          <select className={input} value={eventType} onChange={(e) => setEventType(e.target.value)}>
+            {GOLD_EVENTS.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          SAP value (mismatch, data changed)
+          <input className={input} value={sapValue} onChange={(e) => setSapValue(e.target.value)} />
+        </label>
+      </div>
+
+      <div className="mt-300 flex flex-wrap gap-300">
+        <button
+          type="button"
+          className={button}
+          disabled={busy || !Number.isInteger(requestNumber) || requestNumber < 1}
+          onClick={() =>
+            void go(async () => (await getRayfinClient()).functions.simulateGoldEvent.invoke({ requestId: requestNumber, eventType, sapValue }))
+          }
+        >
+          Simulate event
+        </button>
+        <button
+          type="button"
+          className={button}
+          disabled={busy}
+          onClick={() => void go(async () => (await getRayfinClient()).functions.refreshGoldStatus.invoke({ maxEvents: 0 }))}
+        >
+          Refresh SAP status
+        </button>
+        <button
+          type="button"
+          className={button}
+          disabled={busy}
+          onClick={() => void go(async () => (await getRayfinClient()).functions.getGoldStatus.invoke())}
+        >
+          Gold status
+        </button>
+      </div>
+
+      {state.status === 'done' ? (
+        <pre
+          role="status"
+          className="mt-300 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-background p-300 text-sm"
+        >
+          {state.text}
+        </pre>
+      ) : null}
+      {state.status === 'failed' ? (
+        <p role="alert" className="mt-300 break-words text-destructive">
+          The call failed: {state.text}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 export function Spikes() {
   // useContext, not useAuth: the page still renders (signedIn: false) without a provider.
   const browserUser = useContext(AuthContext)?.session?.user ?? null;
@@ -470,6 +575,7 @@ export function Spikes() {
       />
       <WritePathCard />
       <OxygptCard />
+      <GoldLifecycleCard />
     </div>
   );
 }

@@ -834,6 +834,116 @@ export type AppFunctionsSchema = {
     }[];
 };
   };
+  refreshGoldStatus: {
+    input: {
+    maxEvents: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    sourceKey: null | string;
+    eventsRead: number;
+    lastEventId: null | number;
+    statusChanges: number;
+    duplicates: number;
+    unknownRequests: number;
+};
+  };
+  retryApply: {
+    input: {
+    requestId: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    requestId: null | number;
+    outcome: null | string;
+    syncStatus: null | string;
+    newStatus: null | string;
+    buildRunId: null | number;
+    message: null | string;
+};
+  };
+  getGoldStatus: {
+    input: Record<string, never>;
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    goldSource: null | string;
+    goldSourceSetting: null | string;
+    l1Views: number;
+    l1OnMirror: number;
+    l1OnGold: number;
+    pendingEvents: number;
+    approvedNotApplied: number;
+    lastIngestAtUtc: null | string;
+    watermarks: {
+        sourceKey: string;
+        lastEventId: null | number;
+        eventsIngested: null | number;
+        updatedBy: null | string;
+        updatedAtUtc: null | string;
+    }[];
+    buildRuns: {
+        buildRunId: null | number;
+        mode: null | string;
+        changeRequestId: null | number;
+        runStatus: null | string;
+        startedAtUtc: null | string;
+        completedAtUtc: null | string;
+        changesApplied: null | number;
+        changesStale: null | number;
+        errorMessage: null | string;
+    }[];
+};
+  };
+  simulateGoldEvent: {
+    input: {
+    requestId: number;
+    eventType: string;
+    sapValue: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    eventId: null | number;
+    buildRunId: null | number;
+    eventType: null | string;
+    requestId: null | number;
+};
+  };
   whoAmI: {
     input: Record<string, never>;
     output: {

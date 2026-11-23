@@ -3,7 +3,7 @@
  *
  * Reads: `getRequestDetail` (the request, its events, related requests, route, golden values, the six live
  * checks and what THIS person may do, in one call, read path C / D-17) and `getRequestEvidence` (the evidence
- * snapshot, a long JSON text kept apart). Writes: `decideRequest` and `cancelRequest`. Every business rule is a
+ * snapshot, a long JSON text kept apart). Writes: `decideRequest`, `cancelRequest` and (admins) `retryApply`. Every business rule is a
  * stored procedure behind them; nothing here decides who may do what.
  *
  * The functions answer with an envelope and carry their failures inside it (the platform hides the message of a
@@ -27,6 +27,7 @@ export type Viewer = NonNullable<DetailAnswer['viewer']>;
 export type ReturnCandidate = DetailAnswer['returnCandidates'][number];
 export type DecideAnswer = AppFunctionsSchema['decideRequest']['output'];
 export type WithdrawAnswer = AppFunctionsSchema['cancelRequest']['output'];
+export type RetryApplyAnswer = AppFunctionsSchema['retryApply']['output'];
 
 export type Decision = 'APPROVE' | 'REJECT' | 'RETURN';
 
@@ -142,4 +143,10 @@ export async function decide(
 export async function withdraw(requestId: number, comment: string): Promise<WithdrawAnswer> {
   const client = await getRayfinClient();
   return unwrapAct(await client.functions.cancelRequest.invoke({ requestId, comment }));
+}
+
+/** An admin applies an APPROVED request again in gold (its apply failed, or a bulk approval deferred it). MIG-4. */
+export async function retryApply(requestId: number): Promise<RetryApplyAnswer> {
+  const client = await getRayfinClient();
+  return unwrapAct(await client.functions.retryApply.invoke({ requestId }));
 }

@@ -305,6 +305,22 @@ STAGES: dict[str, tuple[str, list[str]]] = {
         "MIG-3 stage 4: migration 0011 (retire app.field_allowed_value, usp_request_record_merge, usp_request_mark_exported)",
         ["db/migrations/0011_retire_legacy.sql"],
     ),
+    # MIG-4: the two procedures the data engineer's pipeline calls (03 section 6.2) and the admin procedures behind
+    # refreshGoldStatus / retryApply / getGoldStatus / simulateGoldEvent. Run mig4_1 -> mig4_2, then deploy.
+    "mig4_1_objects": (
+        "MIG-4 stage 1: usp_ingest_gold_events, usp_request_from_rule_results, usp_gold_status, usp_request_retry_apply, usp_gold_simulate_event",
+        [
+            "db/procs/usp_ingest_gold_events.sql",
+            "db/procs/usp_request_from_rule_results.sql",
+            "db/procs/usp_gold_status.sql",
+            "db/procs/usp_request_retry_apply.sql",
+            "db/procs/usp_gold_simulate_event.sql",
+        ],
+    ),
+    "mig4_2_tests": (
+        "MIG-4 stage 2: tests t_ingest_gold_events, t_rule_results_to_requests, t_gold_admin (fixture mode, rolled back)",
+        ["db/tests/t_ingest_gold_events.sql", "db/tests/t_rule_results_to_requests.sql", "db/tests/t_gold_admin.sql"],
+    ),
 }
 
 # Stages written before the gold v2 migration (APP-1 to APP-4). They ran in Fabric between 14 and 19 Nov and are FROZEN

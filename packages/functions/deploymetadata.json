@@ -897,6 +897,191 @@
       "functionCode": "udf.func(\r\n  'getEquipmentRequests',\r\n  async (\r\n    entityType: string,\r\n    atlasEntityId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<EquipmentRequestsResult> =>\r\n    runEquipmentRequests({ entityType, atlasEntityId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
     },
     {
+      "name": "refreshGoldStatus",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "refreshGoldStatus"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RefreshGoldStatusResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "maxEvents",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'refreshGoldStatus',\r\n  async (\r\n    maxEvents: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RefreshGoldStatusResult> => runRefreshGoldStatus(maxEvents, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "retryApply",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "retryApply"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RetryApplyResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'retryApply',\r\n  async (\r\n    requestId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RetryApplyResult> => runRetryApply(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "getGoldStatus",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getGoldStatus"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<GoldStatusResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'getGoldStatus',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<GoldStatusResult> => runGoldStatus(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "simulateGoldEvent",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "simulateGoldEvent"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<SimulateGoldEventResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "eventType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "sapValue",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'simulateGoldEvent',\r\n  async (\r\n    requestId: number,\r\n    eventType: string,\r\n    sapValue: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<SimulateGoldEventResult> =>\r\n    runSimulateGoldEvent({ requestId, eventType, sapValue }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
       "name": "whoAmI",
       "scriptFile": "src\\function_app.ts",
       "bindings": [

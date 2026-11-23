@@ -1,12 +1,12 @@
-import { Check, CornerUpLeft, Undo2, X } from 'lucide-react';
+import { Check, CornerUpLeft, RotateCw, Undo2, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 
 import { Modal } from '@/components/modal.component';
 import { button, card, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 
-import { decide, withdraw, type CheckRow, type DetailRow, type ReturnCandidate, type Viewer } from './request-api';
-import { approvalBlockers, candidateText, decisionBanner, returnTarget, valueText, withdrawBanner, type ResultBanner } from './request-model';
+import { decide, retryApply, withdraw, type CheckRow, type DetailRow, type ReturnCandidate, type Viewer } from './request-api';
+import { approvalBlockers, candidateText, decisionBanner, retryBanner, returnTarget, valueText, withdrawBanner, type ResultBanner } from './request-model';
 
 type Action = 'APPROVE' | 'REJECT' | 'RETURN' | 'WITHDRAW';
 
@@ -79,6 +79,20 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
   const required = action === 'REJECT' || action === 'RETURN';
   const trimmed = comment.trim();
 
+  // MIG-4: an admin applies an APPROVED request again in gold (the procedure checks the role and the status).
+  const retry = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const answer = await retryApply(request.requestId);
+      onDone(retryBanner(request.requestRef, answer));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = async () => {
     if (action === null || (required && trimmed === '')) return;
     setBusy(true);
@@ -141,6 +155,12 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
           <CornerUpLeft aria-hidden="true" className="icon-size-200" />
           Return for correction
         </button>
+        {viewer.canRetryApply ? (
+          <button type="button" className={`${button.secondary} ml-auto`} disabled={busy} onClick={() => void retry()}>
+            <RotateCw aria-hidden="true" className="icon-size-200" />
+            {busy ? 'Applying…' : 'Retry apply in gold'}
+          </button>
+        ) : null}
         {viewer.canCancel ? (
           <button type="button" className={`${button.ghost} ml-auto`} onClick={() => open('WITHDRAW')}>
             <Undo2 aria-hidden="true" className="icon-size-200" />
@@ -148,6 +168,12 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
           </button>
         ) : null}
       </div>
+
+      {action === null && error !== null ? (
+        <p role="alert" className="mt-200 text-300 text-destructive">
+          The change was not applied: {error}
+        </p>
+      ) : null}
 
       {viewer.canDecide && viewer.decidedAs === 'ADMIN' ? (
         <p className="mt-200 text-300 text-muted-foreground">

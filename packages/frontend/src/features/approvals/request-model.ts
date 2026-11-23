@@ -295,6 +295,18 @@ export function decisionBanner(answer: DecisionInfo): ResultBanner {
     : { tone: 'warning', title, detail: wording.text };
 }
 
+/** What an admin's "Retry apply" answered (MIG-4). Still APPROVED = it failed again; the message says why. */
+export function retryBanner(
+  requestRef: string | null,
+  answer: { outcome: string | null; newStatus: string | null; message: string | null }
+): ResultBanner {
+  const ref = requestRef ?? 'The request';
+  if (answer.newStatus !== null && answer.newStatus !== 'APPROVED') {
+    return { tone: 'success', title: `${ref} was applied in gold: it is now ${answer.newStatus}.`, detail: answer.message };
+  }
+  return { tone: 'warning', title: `${ref} could not be applied (${answer.outcome ?? 'no answer'}). It stays approved.`, detail: answer.message };
+}
+
 export function withdrawBanner(requestRef: string | null): ResultBanner {
   return { tone: 'success', title: `${requestRef ?? 'The request'} was withdrawn. It is closed and stays in the history.`, detail: null };
 }

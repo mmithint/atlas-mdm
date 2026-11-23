@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { decide, withdraw } = vi.hoisted(() => ({ decide: vi.fn(), withdraw: vi.fn() }));
-vi.mock('./request-api', () => ({ decide, withdraw }));
+const { decide, withdraw, retryApply } = vi.hoisted(() => ({ decide: vi.fn(), withdraw: vi.fn(), retryApply: vi.fn() }));
+vi.mock('./request-api', () => ({ decide, withdraw, retryApply }));
 
 import { DecisionPanel, type DecisionPanelProps } from './decision-panel.component';
 import { checkRows, detailRow, returnCandidates, viewer } from './request-fixtures';
@@ -19,6 +19,7 @@ const approved = { requestRef: 'CR-000012', newStatus: 'PENDING_ACCOUNTABLE', ne
 beforeEach(() => {
   decide.mockReset();
   withdraw.mockReset();
+  retryApply.mockReset();
   onDone.mockReset();
 });
 
@@ -288,6 +289,38 @@ describe('Withdraw', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw request' }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Withdraw request' }));
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(/Only the person who raised/);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('retry apply (MIG-4, admins)', () => {
+  it('is shown only when the server allows it', () => {
+    renderPanel();
+    expect(screen.queryByRole('button', { name: 'Retry apply in gold' })).toBeNull();
+  });
+
+  it('applies again and reports the new status', async () => {
+    retryApply.mockResolvedValue({ outcome: 'APPLIED', newStatus: 'APPLIED', message: 'Applied in gold; waiting for SAP (PendingSAP).' });
+    renderPanel({ request: detailRow({ requestStatus: 'APPROVED' }), viewer: viewer({ canRetryApply: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry apply in gold' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(retryApply).toHaveBeenCalledWith(detailRow().requestId);
+    expect(onDone.mock.calls[0]?.[0]).toMatchObject({ tone: 'success', title: expect.stringMatching(/now APPLIED/) });
+  });
+
+  it('says so when it is still approved after the retry', async () => {
+    retryApply.mockResolvedValue({ outcome: 'NOT_ELIGIBLE', newStatus: 'APPROVED', message: 'The object is not in SAP.' });
+    renderPanel({ request: detailRow({ requestStatus: 'APPROVED' }), viewer: viewer({ canRetryApply: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry apply in gold' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onDone.mock.calls[0]?.[0]).toMatchObject({ tone: 'warning', title: expect.stringMatching(/NOT_ELIGIBLE/) });
+  });
+
+  it('shows the refusal under the buttons', async () => {
+    retryApply.mockRejectedValue(new Error('Only an admin may retry the apply of an approved change.'));
+    renderPanel({ request: detailRow({ requestStatus: 'APPROVED' }), viewer: viewer({ canRetryApply: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry apply in gold' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Only an admin/);
     expect(onDone).not.toHaveBeenCalled();
   });
 });
