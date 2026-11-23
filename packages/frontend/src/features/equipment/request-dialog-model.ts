@@ -1,95 +1,85 @@
 /**
  * The rules of the S-5 request form that the browser can know, as plain functions so they can be tested alone.
  *
- * These are HINTS to save a round trip: which fields offer a "request change" button, whether the typed value
- * differs from the current one, whether it obviously breaks the field's format. The server decides: the stored
- * procedure `app.usp_request_create` checks everything again (who may ask, the field, the value, duplicates), and
- * its refusal text is shown in the dialog. Where a hint copies a server rule it copies it exactly (see
- * `app.fn_value_check`), so the form is never stricter than the server.
+ * These are HINTS to save a round trip. The server decides: `app.usp_request_create` accepts only a target code that is in
+ * the object's list at that moment and checks the value with `app.fn_value_check`; its refusal text is shown in the
+ * dialog. Where a hint copies a server rule it copies it exactly, so the form is never stricter than the server.
+ *
+ * MIG-3 (version 2): the form offers TARGETS (03 section 4.2): the catalogued fields (F), header columns of the data
+ * engineer's field map (H), characteristics of the object's classes (C) and classes to add (K, or the catalogued
+ * "Add ... class" field). The list, the current values, the drop-down values and who may not ask for what come from the
+ * server (`getRequestFormOptions`).
  */
 import { isBlank } from '@/lib/format';
 
-import type { CreateArguments } from './change-request-api';
-import type { FieldRow, FieldValueInput } from './detail-model';
+import type { CreateArguments, EntityRef, TargetOption, TargetValue } from './change-request-api';
 
 /** The longest reason the request procedure accepts (`app.change_request.reason` is nvarchar(400)). */
 export const REASON_MAX = 400;
 
-/** The catalogue columns the form needs beyond what the field rows carry. */
-export interface CatalogInfo {
-  fieldCode: string;
-  dataType?: string | null;
-  maxLength?: number | null;
-  allowedValuesSource?: string | null;
+/** The approval route of a catalogued field (app.vw_field_ownership). */
+export interface OwnershipInput {
+  fieldCode?: string | null;
+  responsibleRole?: string | null;
+  accountableRole?: string | null;
 }
 
-export interface BlockedField {
-  fieldCode: string;
-  reason: string;
-}
+/** Where the dialog groups a target. */
+export type TargetGroup = 'FIELDS' | 'CHARACTERISTICS' | 'CLASSES';
 
-export interface AllowedValue {
-  fieldCode: string;
-  value: string;
-  order: number;
-}
-
-/** One catalogue field as the dialog and the row buttons need it. */
-export interface FieldChoice {
-  fieldCode: string;
+/** One target as the dialog and the row buttons need it. */
+export interface TargetChoice {
+  targetCode: string;
   label: string;
-  unit: string | null;
-  /** EQUIPMENT (a heater field) or FLOC (a field of the heater's functional location). */
-  entityType: 'EQUIPMENT' | 'FLOC';
+  group: TargetGroup;
+  fieldCode: string | null;
+  className: string | null;
+  characteristicName: string | null;
+  /** SET or ADD_CLASS. */
+  changeAction: string;
+  /** TEXT, CODE, DECIMAL, INTEGER, DATE or CLASS. */
   dataType: string;
-  /** The SAP field length; null when the catalogue gives none. */
   maxLength: number | null;
-  /** True for a drop-down field: the value must be one of the active allowed values. */
+  decimals: number | null;
+  unit: string | null;
+  /** True for a drop-down: the value must be one of `values`. */
   valuesFromList: boolean;
-  /** The value as shown (a number without trailing zeros). */
+  /** The golden value now, sent to the server as "the value I saw" (blank = none). */
   current: string | null;
-  /** The value as gold holds it, sent to the server as "the value I saw". */
-  rawCurrent: string | null;
+  isKeyField: boolean;
   responsibleRole: string | null;
   accountableRole: string | null;
-  /** Why this person cannot request a change to the field, or null when they can. */
+  /** Why this person cannot request it (admin-only), or null when they can. */
   unavailableReason: string | null;
 }
 
-const NOT_EDITABLE = 'This field cannot be changed by hand.';
-const ADMIN_ONLY = 'Only an admin may change this field.';
+const groupOf = (t: TargetOption): TargetGroup =>
+  t.changeAction === 'ADD_CLASS' ? 'CLASSES' : t.characteristicName !== null ? 'CHARACTERISTICS' : 'FIELDS';
 
-/**
- * One choice per field row. A field is available when the catalogue marks it editable and the server did not list
- * it as blocked for this person (the admin-only classification fields). `values` supplies the raw gold value.
- */
-export function buildFieldChoices(
-  fields: readonly FieldRow[],
-  catalog: readonly CatalogInfo[],
-  values: readonly FieldValueInput[],
-  blocked: readonly BlockedField[]
-): FieldChoice[] {
-  const infoByCode = new Map(catalog.map((c) => [c.fieldCode, c]));
-  const rawByCode = new Map<string, string>();
-  for (const v of values) if (v.fieldCode && !isBlank(v.currentValue)) rawByCode.set(v.fieldCode, String(v.currentValue));
-  const blockedByCode = new Map(blocked.map((b) => [b.fieldCode, b.reason]));
-
-  return fields.map((f): FieldChoice => {
-    const info = infoByCode.get(f.fieldCode);
-    const blockedReason = blockedByCode.get(f.fieldCode);
+/** One choice per target the server offered, in the server's order, with the route of a catalogued field. */
+export function buildTargetChoices(targets: readonly TargetOption[], ownership: readonly OwnershipInput[]): TargetChoice[] {
+  const ownerByCode = new Map<string, OwnershipInput>();
+  for (const o of ownership) if (o.fieldCode) ownerByCode.set(o.fieldCode, o);
+  return targets.map((t): TargetChoice => {
+    const owner = t.fieldCode ? ownerByCode.get(t.fieldCode) : undefined;
     return {
-      fieldCode: f.fieldCode,
-      label: f.label,
-      unit: f.unit,
-      entityType: f.entityType === 'FLOC' ? 'FLOC' : 'EQUIPMENT',
-      dataType: info?.dataType ?? 'TEXT',
-      maxLength: typeof info?.maxLength === 'number' ? info.maxLength : null,
-      valuesFromList: info?.allowedValuesSource === 'LIST',
-      current: f.current,
-      rawCurrent: rawByCode.get(f.fieldCode) ?? f.current,
-      responsibleRole: f.responsibleRole,
-      accountableRole: f.accountableRole,
-      unavailableReason: !f.isEditable ? NOT_EDITABLE : blockedReason !== undefined ? blockedReason.trim() || ADMIN_ONLY : null,
+      targetCode: t.targetCode,
+      label: t.label || t.targetCode,
+      group: groupOf(t),
+      fieldCode: t.fieldCode,
+      className: t.className,
+      characteristicName: t.characteristicName,
+      changeAction: t.changeAction,
+      dataType: t.dataType,
+      maxLength: t.maxLength,
+      decimals: t.decimals,
+      unit: t.unit,
+      valuesFromList: t.listSource !== 'NONE',
+      current: isBlank(t.currentValue) ? null : t.currentValue,
+      isKeyField: t.isKeyField,
+      responsibleRole: owner?.responsibleRole ?? null,
+      accountableRole: owner?.accountableRole ?? null,
+      unavailableReason: t.isBlocked ? t.blockedReason?.trim() || 'Only an admin may ask to change this by hand.' : null,
     };
   });
 }
@@ -111,90 +101,81 @@ export function submitBlockReason({ person, options }: AccessInput): string | nu
   return null;
 }
 
-/** The active allowed values of one field in the catalogue's order. */
-export function allowedFor(all: readonly AllowedValue[], fieldCode: string): string[] {
-  return all
-    .filter((a) => a.fieldCode === fieldCode)
-    .sort((a, b) => a.order - b.order || a.value.localeCompare(b.value))
-    .map((a) => a.value);
+/** The drop-down values of one target in the server's order. */
+export function valuesFor(all: readonly TargetValue[], targetCode: string): TargetValue[] {
+  return all.filter((v) => v.targetCode === targetCode).sort((a, b) => a.order - b.order || a.value.localeCompare(b.value));
 }
 
 const trimmed = (v: string | null | undefined): string => (v ?? '').trim();
+const isNumeric = (t: TargetChoice): boolean => t.dataType === 'DECIMAL' || t.dataType === 'INTEGER';
+
+/** Digits with at most one decimal point and an optional leading minus (what the server accepts for a number). */
+function isPlainNumber(value: string): boolean {
+  return /^-?[0-9]*\.?[0-9]*$/.test(value) && /[0-9]/.test(value);
+}
 
 /**
- * True when the proposed value is the one already there. Text is compared exactly (the codes go to SAP as typed,
- * letter case included); a number field compares as numbers, so `2.5` equals `2.5000`. A blank current value
- * differs from any non-blank proposal.
+ * True when the proposed value is the one already there. Text is compared exactly (codes go to SAP as typed); a number
+ * compares as a number, so `2.5` equals `2.50`. A class addition is never "the same".
  */
-export function sameValue(current: string | null | undefined, proposed: string, dataType: string): boolean {
-  const a = trimmed(current);
+export function sameValue(target: TargetChoice, proposed: string): boolean {
+  if (target.changeAction === 'ADD_CLASS') return false;
+  const a = trimmed(target.current);
   const b = trimmed(proposed);
-  if (dataType === 'DECIMAL' && a !== '' && b !== '' && isPlainNumber(a) && isPlainNumber(b)) return Number(a) === Number(b);
+  if (isNumeric(target) && a !== '' && b !== '' && isPlainNumber(a) && isPlainNumber(b)) return Number(a) === Number(b);
   return a === b;
 }
 
-/** Digits with at most one decimal point, at least one digit (what the server accepts for a number field). */
-function isPlainNumber(value: string): boolean {
-  return /^[0-9]*\.?[0-9]*$/.test(value) && /[0-9]/.test(value);
-}
-
-/**
- * Why the typed value obviously cannot be accepted, or null. Blank is not a problem here (the form just stays
- * unsubmittable). Mirrors `app.fn_value_check`: length, number format, the allowed list.
- */
-export function valueProblem(field: FieldChoice, value: string, allowed: readonly string[]): string | null {
+/** Why the typed value obviously cannot be accepted, or null. Mirrors `app.fn_value_check`. Blank is not a problem here. */
+export function valueProblem(target: TargetChoice, value: string, allowed: readonly string[]): string | null {
   const v = trimmed(value);
   if (v === '') return null;
-  if (field.maxLength !== null && v.length > field.maxLength) {
-    return `Too long: ${v.length} of ${field.maxLength} characters (the length of the SAP field).`;
+  if (target.maxLength !== null && v.length > target.maxLength) {
+    return `Too long: ${v.length} of ${target.maxLength} characters (the length of the field).`;
   }
-  if (field.dataType === 'DECIMAL') {
+  if (target.dataType === 'DECIMAL') {
     const decimals = v.includes('.') ? v.slice(v.indexOf('.') + 1).length : 0;
-    if (!isPlainNumber(v) || (v.match(/\./g) ?? []).length > 1 || decimals > 4) {
-      return 'Enter a number: digits and one decimal point, at most 4 decimals.';
-    }
+    const most = target.decimals ?? 4;
+    if (!isPlainNumber(v) || (v.match(/\./g) ?? []).length > 1) return 'Enter a number: digits, one decimal point, an optional minus sign.';
+    if (decimals > most) return `At most ${most} decimals.`;
   }
-  if (field.valuesFromList && !allowed.includes(v)) return 'Choose one of the allowed values.';
+  if (target.dataType === 'INTEGER' && !/^-?[0-9]+$/.test(v)) return 'Enter a whole number.';
+  if (target.dataType === 'DATE' && !/^[12][0-9]{3}-[01][0-9]-[0-3][0-9]$/.test(v)) return 'Enter a date as yyyy-mm-dd.';
+  if (target.valuesFromList && !allowed.includes(v)) return 'Choose one of the allowed values.';
   return null;
 }
 
 /** A short line under the value box saying what is expected. */
-export function valueHint(field: FieldChoice): string {
-  if (field.valuesFromList) return 'Choose one of the allowed values.';
-  if (field.dataType === 'DECIMAL') return `A number${field.unit ? ` in ${field.unit}` : ''}: digits and one decimal point, at most 4 decimals.`;
-  if (field.maxLength !== null) return `Up to ${field.maxLength} characters (the length of the SAP field).`;
+export function valueHint(target: TargetChoice): string {
+  if (target.changeAction === 'ADD_CLASS') return 'Choose the class to add.';
+  if (target.valuesFromList) return 'Choose one of the allowed values.';
+  if (target.dataType === 'DECIMAL') return `A number${target.unit ? ` in ${target.unit}` : ''}, at most ${target.decimals ?? 4} decimals.`;
+  if (target.dataType === 'INTEGER') return 'A whole number.';
+  if (target.dataType === 'DATE') return 'A date written yyyy-mm-dd.';
+  if (target.maxLength !== null) return `Up to ${target.maxLength} characters.`;
   return 'Type the new value.';
 }
 
 /** True when the form may be submitted. */
-export function canSubmit(field: FieldChoice | null, value: string, reason: string, allowed: readonly string[]): boolean {
-  if (field === null || field.unavailableReason !== null) return false;
-  if (trimmed(value) === '' || valueProblem(field, value, allowed) !== null) return false;
-  if (sameValue(field.rawCurrent, value, field.dataType)) return false;
+export function canSubmit(target: TargetChoice | null, value: string, reason: string, allowed: readonly string[]): boolean {
+  if (target === null || target.unavailableReason !== null) return false;
+  if (trimmed(value) === '' || valueProblem(target, value, allowed) !== null) return false;
+  if (sameValue(target, value)) return false;
   const why = trimmed(reason);
   return why !== '' && why.length <= REASON_MAX;
 }
 
-/** The heater facts the request needs. */
-export interface HeaterTarget {
-  equipmentId: number;
-  functionalLocation: string | null;
-}
-
 /**
- * The arguments of `createChangeRequest` for a request raised by hand on the desktop (source MANUAL). A field of the
- * heater is requested by heater id; a field of its functional location by the location (the function wants -1 as
- * the heater id then). The browser never names a table or a column: the field code is looked up in the catalogue.
+ * The arguments of `createChangeRequest` for a request raised by hand on the desktop (source MANUAL): the object by its
+ * ATLAS id and the target by its code. The old value is the golden value the person saw (none for a class addition).
  */
-export function buildCreateArguments(heater: HeaterTarget, field: FieldChoice, value: string, reason: string): CreateArguments {
-  const isFloc = field.entityType === 'FLOC';
+export function buildCreateArguments(entity: EntityRef, target: TargetChoice, value: string, reason: string): CreateArguments {
   return {
     source: 'MANUAL',
-    entityType: field.entityType,
-    equipmentId: isFloc ? -1 : heater.equipmentId,
-    functionalLocation: isFloc ? (heater.functionalLocation ?? '') : '',
-    fieldCode: field.fieldCode,
-    oldValue: field.rawCurrent ?? '',
+    entityType: entity.entityType,
+    atlasEntityId: entity.atlasEntityId,
+    targetCode: target.targetCode,
+    oldValue: target.changeAction === 'ADD_CLASS' ? '' : (target.current ?? ''),
     newValue: trimmed(value),
     reason: trimmed(reason),
     comment: '',

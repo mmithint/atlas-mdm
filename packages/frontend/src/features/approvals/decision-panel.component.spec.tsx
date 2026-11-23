@@ -14,7 +14,7 @@ function renderPanel(over: Partial<DecisionPanelProps> = {}) {
 }
 
 const dialog = () => screen.getByRole('dialog');
-const approved = { requestRef: 'CR-000012', newStatus: 'PENDING_ACCOUNTABLE', needsMerge: false, merge: null };
+const approved = { requestRef: 'CR-000012', newStatus: 'PENDING_ACCOUNTABLE', needsApply: false, apply: null };
 
 beforeEach(() => {
   decide.mockReset();
@@ -131,8 +131,8 @@ describe('Approve', () => {
     decide.mockResolvedValue({
       requestRef: 'CR-000012',
       newStatus: 'APPROVED',
-      needsMerge: true,
-      merge: { outcome: 'ERROR', message: 'merge not yet implemented', recorded: 'COMMENTED', error: null },
+      needsApply: true,
+      apply: { outcome: 'ERROR', message: 'merge not yet implemented', recorded: 'COMMENTED', error: null },
     });
     renderPanel({ request: detailRow({ requestStatus: 'PENDING_ACCOUNTABLE', approvalStage: 'ACCOUNTABLE' }), viewer: viewer({ stage: 'ACCOUNTABLE' }) });
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -147,7 +147,7 @@ describe('Approve', () => {
 
 describe('Reject and Return', () => {
   it('needs a comment to reject: the button stays off for empty and for blank text', async () => {
-    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'REJECTED', needsMerge: false, merge: null });
+    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'REJECTED', needsApply: false, apply: null });
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
     const confirm = within(dialog()).getByRole('button', { name: 'Reject' });
@@ -168,7 +168,7 @@ describe('Reject and Return', () => {
   });
 
   it('needs a comment to return; with no candidates it names the default recipient and offers no picker', async () => {
-    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'RETURNED', needsMerge: false, merge: null });
+    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'RETURNED', needsApply: false, apply: null });
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
     expect(within(dialog()).getByText(/returned to T3 requester \(person\)/)).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe('Reject and Return', () => {
   });
 
   it("offers the server's candidates, default first, and sends the person picked (yourself included)", async () => {
-    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'RETURNED', needsMerge: false, merge: null });
+    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'RETURNED', needsApply: false, apply: null });
     renderPanel({ returnCandidates: returnCandidates() });
     fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
     const picker = within(dialog()).getByLabelText('Return to');

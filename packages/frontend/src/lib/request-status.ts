@@ -1,0 +1,58 @@
+/**
+ * The request statuses of version 2 (FINAL_PLAN_2.0/09 section 4.5, decision D-26) in the words people use, and the
+ * badge colour that says whether someone still has to act. One place for S-2, S-3 and S-5.
+ */
+import { badge } from '@/components/ui';
+
+export interface StatusLabel {
+  text: string;
+  className: string;
+}
+
+const LABELS: Readonly<Record<string, StatusLabel>> = {
+  NEEDS_VALUE: { text: 'Needs a value', className: badge.warning },
+  PENDING_RESPONSIBLE: { text: 'Waiting for the responsible stage', className: badge.warning },
+  PENDING_ACCOUNTABLE: { text: 'Waiting for the accountable stage', className: badge.warning },
+  RETURNED: { text: 'Returned for correction', className: badge.warning },
+  APPROVED: { text: 'Approved, not yet in gold', className: badge.info },
+  APPLIED: { text: 'In gold, waiting for SAP', className: badge.info },
+  SUBMITTED: { text: 'Sent to SAP', className: badge.info },
+  SAP_MISMATCH: { text: 'SAP shows another value', className: badge.warning },
+  SAP_REJECTED: { text: 'SAP rejected the update', className: badge.warning },
+  SAP_VERIFIED: { text: 'Verified in SAP', className: badge.success },
+  ATLAS_ONLY: { text: 'Applied (ATLAS only)', className: badge.success },
+  STALE: { text: 'Not applied: the value changed', className: badge.neutral },
+  SUPERSEDED: { text: 'Superseded by a later change', className: badge.neutral },
+  REJECTED: { text: 'Rejected', className: badge.neutral },
+  CANCELLED: { text: 'Withdrawn', className: badge.neutral },
+};
+
+export function statusBadge(status: string): StatusLabel {
+  return LABELS[status] ?? { text: status.toLowerCase().replace(/_/g, ' '), className: badge.neutral };
+}
+
+/** Gold's sync status of an applied change (gold.applied_change.sync_status) in words. */
+export function sapStatusText(sapStatus: string | null): string | null {
+  switch (sapStatus) {
+    case null:
+      return null;
+    case 'PendingSAP':
+      return 'waiting for SAP';
+    case 'Submitted':
+      return 'in an EVOLVE file';
+    case 'InSync':
+      return 'SAP matches';
+    case 'Mismatch':
+      return 'SAP differs';
+    case 'Rejected':
+      return 'SAP rejected';
+    case 'AtlasOnly':
+      return 'ATLAS only';
+    case 'Stale':
+      return 'stale';
+    case 'Superseded':
+      return 'superseded';
+    default:
+      return sapStatus;
+  }
+}

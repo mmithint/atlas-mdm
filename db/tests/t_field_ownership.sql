@@ -1,7 +1,8 @@
 /* =====================================================================
    t_field_ownership.sql     APP-2 test: app.vw_field_ownership
    Needs : migrations 0001-0007, seeds 0101-0107, procs fn_group_for_role and
-           usp_route_resolve, view vw_field_ownership.
+           usp_route_resolve, view vw_field_ownership. MIG-2 (version 2): unchanged checks; after seed
+           0110 FUNCTIONAL_LOCATION is inactive (F-03, D-28), so it drops out of the view and of O2's count.
    Reads only. Needs no local seed (no people) and leaves nothing behind.
    Final line: `t_field_ownership RESULT: ...`
 
@@ -9,7 +10,7 @@
      O1  the view exists, has exactly the 7 columns of 09 section 9 with the right types,
          and no (max) column
      O2  one row per active catalogue field, key unique, never NULL (reported as not nullable)
-     O3  every catalogue field has a route (the wildcard routes of REF-46 cover all 13)
+     O3  every active catalogue field has a route (the wildcard routes of REF-46 cover them all)
      O4  the view agrees with app.usp_route_resolve for every field: same route and the
          same two roles (the procedure is asked without a class, as the view assumes)
      O5  two known answers: HEAT_DUTY is answered first by Operations-IOC (the alias

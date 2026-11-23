@@ -22,7 +22,7 @@ describe('S-2 Approvals', () => {
     window.location.hash = '';
   });
 
-  it('shows the six tabs with their counts, and each request as a link to its page', async () => {
+  it('shows the seven tabs with their counts, and each request as a link to its page', async () => {
     fetchQueue.mockResolvedValue(queuePage());
     render(<Approvals />);
 
@@ -31,12 +31,13 @@ describe('S-2 Approvals', () => {
       'My Responsible2',
       'My Accountable4',
       'Returned to me1',
-      'Approved62',
+      'In SAP flow62',
+      'Closed40',
       'Rejected7',
       'My Requests52',
     ]);
     expect(screen.getByRole('tab', { name: /My Responsible/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: /Approved/ })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: /In SAP flow/ })).toHaveAttribute('aria-selected', 'false');
     expect(fetchQueue).toHaveBeenCalledWith(expect.objectContaining({ tab: 'RESPONSIBLE', pageSize: 25 }), 0);
   });
 
@@ -122,7 +123,7 @@ describe('S-2 Approvals', () => {
     fetchQueue.mockResolvedValue(queuePage(mixedRows()));
     bulkApproveRequests.mockResolvedValue(
       bulkAnswer([
-        { id: 1, merge: { outcome: 'ERROR', message: 'merge not yet implemented' } },
+        { id: 1, apply: { outcome: 'ERROR', message: 'gold build not reachable' } },
         { id: 3, reason: 'Approval is blocked by failed checks: OLD_VALUE_CURRENT.' },
       ])
     );
@@ -142,7 +143,7 @@ describe('S-2 Approvals', () => {
     expect(result.getByRole('status')).toHaveTextContent('1 approved, 1 skipped');
     expect(result.getByText('CR-000003')).toBeInTheDocument();
     expect(result.getByText('Approval is blocked by failed checks: OLD_VALUE_CURRENT.')).toBeInTheDocument();
-    expect(result.getByText(/approved; update of the golden record pending: merge not yet implemented/)).toBeInTheDocument();
+    expect(result.getByText(/approved; not yet in gold: gold build not reachable/)).toBeInTheDocument();
 
     fetchQueue.mockClear();
     fireEvent.click(result.getByRole('button', { name: 'Done' }));
@@ -207,7 +208,7 @@ describe('S-2 Approvals', () => {
   });
 
   it('says when the filters, not the tab, hide every request, and offers to clear them', async () => {
-    window.location.hash = '#/approvals?field=HEAT_DUTY';
+    window.location.hash = '#/approvals?target=F:HEAT_DUTY';
     fetchQueue.mockResolvedValue(queuePage([]));
     render(<Approvals />);
     expect(await screen.findByText('No requests match these filters')).toBeInTheDocument();
@@ -224,14 +225,20 @@ describe('S-2 Approvals', () => {
     await screen.findByRole('link', { name: 'CR-000001' });
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Profit centre'), { target: { value: 'ROCKIES-DJ BASIN' } });
-    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ profitCenter: 'ROCKIES-DJ BASIN' }), 0));
+    fireEvent.change(screen.getByLabelText('Profit centre'), { target: { value: 'SYN PROFIT CENTRE' } });
+    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ profitCenter: 'SYN PROFIT CENTRE' }), 0));
 
-    fireEvent.change(screen.getByLabelText('Field'), { target: { value: 'MANUFACTURER' } });
-    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ fieldCode: 'MANUFACTURER' }), 0));
+    fireEvent.change(screen.getByLabelText('Target'), { target: { value: 'F:MANUFACTURER' } });
+    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ target: 'F:MANUFACTURER' }), 0));
 
-    fireEvent.change(screen.getByLabelText('Rule'), { target: { value: 'HEATER_CLASS_FIRED' } });
-    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ ruleId: 'HEATER_CLASS_FIRED' }), 0));
+    fireEvent.change(screen.getByLabelText('SAP status'), { target: { value: 'PendingSAP' } });
+    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ sapStatus: 'PendingSAP' }), 0));
+
+    fireEvent.click(screen.getByLabelText('Heaters only'));
+    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ heatersOnly: true }), 0));
+
+    fireEvent.change(screen.getByLabelText('Rule'), { target: { value: 'SYN_RULE_1' } });
+    await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ ruleId: 'SYN_RULE_1' }), 0));
 
     fireEvent.change(screen.getByLabelText('Age'), { target: { value: '72' } });
     await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ minAgeHours: 72 }), 0));
@@ -240,20 +247,20 @@ describe('S-2 Approvals', () => {
     await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ noteOnly: true }), 0));
 
     const query = new URLSearchParams(window.location.hash.split('?')[1]);
-    expect(Object.fromEntries(query)).toEqual({ pc: 'ROCKIES-DJ BASIN', field: 'MANUFACTURER', rule: 'HEATER_CLASS_FIRED', age: '72', note: '1' });
+    expect(Object.fromEntries(query)).toEqual({ pc: 'SYN PROFIT CENTRE', target: 'F:MANUFACTURER', sap: 'PendingSAP', heaters: '1', rule: 'SYN_RULE_1', age: '72', note: '1' });
 
     fireEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
     await waitFor(() => expect(window.location.hash).toBe('#/approvals'));
     await waitFor(() =>
       expect(fetchQueue).toHaveBeenLastCalledWith(
-        expect.objectContaining({ profitCenter: '', fieldCode: '', ruleId: '', minAgeHours: 0, noteOnly: false }),
+        expect.objectContaining({ profitCenter: '', target: '', ruleId: '', sapStatus: '', heatersOnly: false, minAgeHours: 0, noteOnly: false }),
         0
       )
     );
   });
 
   it('starts another tab with no filter', async () => {
-    window.location.hash = '#/approvals?pc=ROCKIES-DJ+BASIN&age=24';
+    window.location.hash = '#/approvals?pc=SYN+PROFIT+CENTRE&age=24';
     fetchQueue.mockResolvedValue(queuePage());
     render(<Approvals />);
     await screen.findByRole('link', { name: 'CR-000001' });
@@ -262,16 +269,16 @@ describe('S-2 Approvals', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/approvals?tab=RETURNED'));
   });
 
-  it('disables the age filter on the approved and rejected tabs and never sends an age there', async () => {
-    window.location.hash = '#/approvals?tab=APPROVED&age=72';
+  it('disables the age filter on the SAP-flow tab and never sends an age there', async () => {
+    window.location.hash = '#/approvals?tab=IN_SAP_FLOW&age=72';
     fetchQueue.mockResolvedValue(queuePage());
     render(<Approvals />);
     await screen.findByRole('link', { name: 'CR-000001' });
 
     const age = screen.getByLabelText('Age');
     expect(age).toBeDisabled();
-    expect(age).toHaveAttribute('title', expect.stringContaining('open requests only'));
-    expect(fetchQueue).toHaveBeenCalledWith(expect.objectContaining({ tab: 'APPROVED', minAgeHours: 0 }), 0);
+    expect(age).toHaveAttribute('title', expect.stringContaining('wait for people'));
+    expect(fetchQueue).toHaveBeenCalledWith(expect.objectContaining({ tab: 'IN_SAP_FLOW', minAgeHours: 0 }), 0);
     expect(screen.queryByRole('checkbox', { name: /^Select/ })).toBeNull(); // nothing to approve on a closed tab
   });
 
@@ -311,16 +318,16 @@ describe('S-2 Approvals', () => {
   it('shows the request in the client\'s terms: blanks as dashes, TBD as a badge, rule requests with the time they were detected', async () => {
     fetchQueue.mockResolvedValue(
       queuePage([
-        queueRow(1, { oldValue: null, note: 'TBD', photoCount: 2, ageHours: 79 }),
+        queueRow(1, { oldValue: null, note: 'TBD', photoCount: 2, ageHours: 79, sapStatus: 'Mismatch' }),
         queueRow(2, {
           sourceType: 'BUSINESS_RULE',
           sourceLabel: 'Rule HEATER_CLASS_FIRED v1',
           requestedBy: 'system:rule-run',
           detectedAtUtc: '2026-11-16T08:00:00.000Z',
           note: 'check with site',
-          fieldLabel: null,
+          targetLabel: '',
           fieldCode: null,
-          sapField: null,
+          sapStatus: 'Mismatch',
           equipmentNumber: null,
           equipmentTagNumber: null,
           entityType: 'FLOC',
@@ -335,7 +342,7 @@ describe('S-2 Approvals', () => {
     expect(a.getByText('TBD')).toBeInTheDocument();
     expect(a.getByText('SYNTHETIC MFR B')).toBeInTheDocument();
     expect(a.getAllByText('—').length).toBeGreaterThanOrEqual(1); // the blank old value
-    expect(a.getByText('SAP: HERST')).toBeInTheDocument();
+    expect(a.getByText(/SAP differs/)).toBeInTheDocument();
     expect(a.getByText('by someone@example.test')).toBeInTheDocument();
     expect(a.getByText('open 3 d')).toBeInTheDocument();
     expect(a.getByText(/photo\(s\) attached/)).toBeInTheDocument();

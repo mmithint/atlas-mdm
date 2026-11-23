@@ -5,7 +5,7 @@ import { button, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 
 import type { BulkAnswer } from './queue-api';
-import { mergeNote } from './queue-model';
+import { applyNote } from './queue-model';
 
 const COMMENT_MAX = 1000;
 
@@ -90,7 +90,7 @@ export function BulkConfirmDialog({
  */
 export function BulkResultDialog({ answer, onClose }: { readonly answer: BulkAnswer; readonly onClose: () => void }) {
   const skipped = answer.results.filter((r) => r.outcome !== 'DECIDED');
-  const pending = answer.results.map((r) => ({ row: r, note: mergeNote(r) })).filter((x) => x.note !== null);
+  const pending = answer.results.map((r) => ({ row: r, note: applyNote(r)})).filter((x) => x.note !== null);
 
   return (
     <Modal

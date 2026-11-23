@@ -7,6 +7,7 @@ import { badge, button, card, input } from '@/components/ui';
 import { useHashRoute } from '@/hooks/use-hash-route';
 import { useLoad } from '@/hooks/use-load';
 import { BLANK, formatUtc, isBlank, orBlank } from '@/lib/format';
+import { sapStatusText } from '@/lib/request-status';
 
 import { BulkConfirmDialog, BulkResultDialog } from './bulk-dialogs.component';
 import { bulkApproveRequests, fetchQueue, type BulkAnswer, type QueuePage, type QueueRow } from './queue-api';
@@ -46,7 +47,7 @@ const PANEL_ID = 'queue-panel';
 const CANNOT_APPROVE =
   'You may not approve this request: it is outside your group or your area, or you approved its first stage. Open it to see why.';
 
-const AGE_NOT_APPLICABLE = 'The age filter applies to open requests only. An approved or rejected request is closed, so it has no age.';
+const AGE_NOT_APPLICABLE = 'The age filter applies to requests that still wait for people. On this tab the requests are approved or closed, so they have no age.';
 
 /**
  * S-2 Approvals (POC-APP-08, POC-APP-10): the work list of an approver. Six tabs, each a different
@@ -279,8 +280,13 @@ function Filters({
   return (
     <div role="group" aria-label="Filters" className="flex flex-wrap items-end gap-300 border-b border-border px-400 py-300">
       {choose('Profit centre', criteria.profitCenter, 'PROFIT_CENTER', (v) => ({ ...criteria, profitCenter: v }), 'All profit centres')}
-      {choose('Field', criteria.fieldCode, 'FIELD', (v) => ({ ...criteria, fieldCode: v }), 'All fields')}
+      {choose('Target', criteria.target, 'TARGET', (v) => ({ ...criteria, target: v }), 'All targets')}
       {choose('Rule', criteria.ruleId, 'RULE', (v) => ({ ...criteria, ruleId: v }), 'All rules')}
+      {choose('SAP status', criteria.sapStatus, 'SAP_STATUS', (v) => ({ ...criteria, sapStatus: v }), 'Any SAP status')}
+      <label className="flex items-center gap-200 pb-200 text-300">
+        <input type="checkbox" checked={criteria.heatersOnly} onChange={(event) => onChange({ ...criteria, heatersOnly: event.target.checked })} />
+        Heaters only
+      </label>
       <label className="flex min-w-36 flex-col gap-100 text-200 font-medium text-muted-foreground">
         Age
         <select
@@ -448,8 +454,8 @@ function Line({
       </td>
 
       <td className="px-200 py-300">
-        {orBlank(row.fieldLabel ?? row.fieldCode)}
-        {!isBlank(row.sapField) ? <div className="mt-100 text-200 text-muted-foreground">SAP: {row.sapField}</div> : null}
+        {orBlank(row.targetLabel || row.fieldCode)}
+        {!isBlank(row.sapStatus) ? <div className="mt-100 text-200 text-muted-foreground">SAP: {sapStatusText(row.sapStatus)}</div> : null}
       </td>
 
       <td className="px-200 py-300">

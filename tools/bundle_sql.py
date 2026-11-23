@@ -205,10 +205,111 @@ STAGES: dict[str, tuple[str, list[str]]] = {
         "MIG-1 stage 3: tests t_dev_mirror, t_view_layer, t_build_standin (read only or rolled back)",
         ["db/tests/t_dev_mirror.sql", "db/tests/t_view_layer.sql", "db/tests/t_build_standin.sql"],
     ),
+    # MIG-2: the request re-key. Run in ONE sitting with MIG-3 (FINAL_PLAN_2.0/04 MIG-2 "Your steps"): after 0008 the
+    # deployed app's read procedures and functions only work again once MIG-3 is in. 0011 (retire) runs in MIG-3 (mig3_4).
+    "mig2_1_migrations_seeds": (
+        "MIG-2 stage 1: migrations 0008 (re-key, backup in dev.bak0008_*), 0009, 0010, 0012 (DDL of the field form); seeds 0110, 0111",
+        [
+            "db/migrations/0008_request_rekey.sql",
+            "db/migrations/0009_field_catalog_targets.sql",
+            "db/migrations/0010_gold_integration.sql",
+            "db/migrations/0012_field_form.sql",
+            "db/seed/0110_field_catalog_v2.sql",
+            "db/seed/0111_gold_settings.sql",
+        ],
+    ),
+    # Dependency order: the fixture (tests), routing and rights helpers, the two target views, the target functions, the
+    # check functions; then (2b) the procedures (bulk calls decide; the batch calls apply) and the request views (detail
+    # reads queue). Two stages only to keep each paste near the size that has run before (mig1_1, 117 KB).
+    "mig2_2a_functions": (
+        "MIG-2 stage 2a: test fixture, routing and rights helpers, target views and functions, check functions",
+        [
+            "db/dev/mirror/usp_test_fixture.sql",
+            "db/procs/usp_route_resolve.sql",
+            "db/procs/fn_requester_rights.sql",
+            "db/views/vw_primary_class.sql",
+            "db/views/vw_target_value.sql",
+            "db/procs/fn_request_targets.sql",
+            "db/procs/fn_target_current_value.sql",
+            "db/procs/fn_value_check.sql",
+            "db/procs/fn_return_rights.sql",
+            "db/procs/fn_request_checks.sql",
+            "db/procs/fn_request_actions.sql",
+        ],
+    ),
+    "mig2_2b_procs_views": (
+        "MIG-2 stage 2b: request procedures (create, decide, bulk, resubmit, cancel, form options, apply, apply batch) and request views",
+        [
+            "db/procs/usp_request_create.sql",
+            "db/procs/usp_request_checks.sql",
+            "db/procs/usp_request_decide.sql",
+            "db/procs/usp_request_bulk_decide.sql",
+            "db/procs/usp_request_resubmit.sql",
+            "db/procs/usp_request_cancel.sql",
+            "db/procs/usp_request_form_options.sql",
+            "db/procs/usp_request_apply_approved.sql",
+            "db/procs/usp_request_apply_approved_batch.sql",
+            "db/views/vw_request_queue.sql",
+            "db/views/vw_request_event.sql",
+            "db/views/vw_equipment_request.sql",
+            "db/views/vw_request_detail.sql",
+        ],
+    ),
+    "mig2_3_tests": (
+        "MIG-2 stage 3: tests t_app_schema, t_field_ownership, t_build_standin (on the real approved_change), t_request_targets, t_apply_approved",
+        [
+            "db/tests/t_app_schema.sql",
+            "db/tests/t_field_ownership.sql",
+            "db/tests/t_build_standin.sql",
+            "db/tests/t_request_targets.sql",
+            "db/tests/t_apply_approved.sql",
+        ],
+    ),
+    # Apart from stage 3 because the lifecycle test is long (paste size), as in APP-3.
+    "mig2_4_tests": (
+        "MIG-2 stage 4: tests t_request_lifecycle, t_request_views, t_request_approval_rules (fixture mode, rolled back)",
+        [
+            "db/tests/t_request_lifecycle.sql",
+            "db/tests/t_request_views.sql",
+            "db/tests/t_request_approval_rules.sql",
+        ],
+    ),
+    # Fix found when mig2_4 ran (22 Nov): a withdrawn NEEDS_VALUE request has no value.
+    "mig2_5_fix_value_check": (
+        "MIG-2 fix: migration 0013 (ck_change_request_value allows CANCELLED without a value)",
+        ["db/migrations/0013_request_value_check.sql"],
+    ),
+    # MIG-3: the read side on the version-2 contract. Run in order mig3_1 -> mig3_2 -> mig3_3 -> mig3_4, then deploy.
+    "mig3_1_reads": (
+        "MIG-3 stage 1: search view and procedure (CR-1 filters, heater / all-ORCM), equipment and FLOC detail, request reads",
+        [
+            "db/views/vw_equipment_search.sql",
+            "db/procs/usp_equipment_search.sql",
+            "db/procs/usp_equipment_detail.sql",
+            "db/procs/usp_floc_detail.sql",
+            "db/procs/usp_equipment_requests.sql",
+            "db/procs/usp_request_queue.sql",
+            "db/procs/usp_request_detail.sql",
+        ],
+    ),
+    "mig3_2_tests": (
+        "MIG-3 stage 2: tests t_equipment_search, t_equipment_read, t_request_reads (fixture mode, rolled back)",
+        ["db/tests/t_equipment_search.sql", "db/tests/t_equipment_read.sql", "db/tests/t_request_reads.sql"],
+    ),
+    "mig3_3_drop_stub": (
+        "MIG-3 stage 3: drop the old ATLAS-STUB objects in schema gold and the dev.stub_* tables (only objects marked ATLAS-STUB)",
+        ["db/dev/drop_stub.sql"],
+    ),
+    # MIG-3 stage 4 (written with MIG-2 so that schema_check sees the whole migration set): retire the version-1 leftovers.
+    "mig3_4_retire": (
+        "MIG-3 stage 4: migration 0011 (retire app.field_allowed_value, usp_request_record_merge, usp_request_mark_exported)",
+        ["db/migrations/0011_retire_legacy.sql"],
+    ),
 }
 
-# Stages written before the gold v2 migration. Their files still name gold.vw_* (the old stub contract) until MIG-3
-# rewrites them, so the version-2 boundary rules are not applied to them.
+# Stages written before the gold v2 migration (APP-1 to APP-4). They ran in Fabric between 14 and 19 Nov and are FROZEN
+# from MIG-2 on: their db/dist files are history, never rebuilt and never checked, because MIG-2 rewrites many of the
+# source files they list (and app1_1's glob would pick up 0008 onward). The version-2 boundary rules never applied to them.
 LEGACY_STAGE = re.compile(r"^app[1-4]_")
 
 # ---- version-2 boundary rules (FINAL_PLAN_2.0/03 section 7) -----------------------------------------------------------
@@ -446,7 +547,12 @@ def main() -> int:
 
     stale: list[str] = []
     try:
-        outputs = [(f"{stage}.sql", build(stage, title, sources), len(sources)) for stage, (title, sources) in STAGES.items()]
+        frozen = [stage for stage in STAGES if LEGACY_STAGE.match(stage)]
+        for stage in frozen:
+            if not (DIST / f"{stage}.sql").is_file():
+                raise ValueError(f"{stage}: frozen stage (APP-1 to APP-4) but db/dist/{stage}.sql is missing; restore it from git")
+        outputs = [(f"{stage}.sql", build(stage, title, sources), len(sources))
+                   for stage, (title, sources) in STAGES.items() if stage not in frozen]
         views = l1_views()
         if views:  # from MIG-1 on: the switch files are generated from the first-level views
             outputs += [(f"mig6_switch_to_{d}.sql", build_switch(d, views), len(views)) for d in ("gold", "dev")]

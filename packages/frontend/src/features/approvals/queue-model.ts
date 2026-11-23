@@ -9,12 +9,12 @@
  */
 import type { BulkResultRow, QueueFacet, QueueRow } from './queue-api';
 
-// ---- the six tabs -----------------------------------------------------------------------
+// ---- the seven tabs (MIG-3: the SAP lifecycle, D-26) ---------------------------------------
 
-export type TabId = 'RESPONSIBLE' | 'ACCOUNTABLE' | 'RETURNED' | 'APPROVED' | 'REJECTED' | 'MY_REQUESTS';
+export type TabId = 'RESPONSIBLE' | 'ACCOUNTABLE' | 'RETURNED' | 'IN_SAP_FLOW' | 'CLOSED' | 'REJECTED' | 'MY_REQUESTS';
 
 /** The key of the tab's number in the answer's `counts`. */
-export type CountKey = 'responsible' | 'accountable' | 'returned' | 'approved' | 'rejected' | 'mine';
+export type CountKey = 'responsible' | 'accountable' | 'returned' | 'inSapFlow' | 'closed' | 'rejected' | 'mine';
 
 export interface TabDef {
   id: TabId;
@@ -60,16 +60,25 @@ export const QUEUE_TABS: readonly TabDef[] = [
     pending: false,
     ageApplies: true,
     emptyTitle: 'Nothing has been returned to you',
-    emptyHint: `${NONE_FOR_USER} An approver returns a request with a comment when it needs correcting; it then appears here for the person or group it went back to.`,
+    emptyHint: `${NONE_FOR_USER} An approver returns a request with a comment when it needs correcting, and a rule may flag a field without a value; it then appears here for the person or group that holds it.`,
   },
   {
-    id: 'APPROVED',
-    label: 'Approved',
-    countKey: 'approved',
+    id: 'IN_SAP_FLOW',
+    label: 'In SAP flow',
+    countKey: 'inSapFlow',
     pending: false,
     ageApplies: false,
-    emptyTitle: 'No approved requests yet',
-    emptyHint: 'Requests approved at both stages are listed here. Everyone can see them.',
+    emptyTitle: 'Nothing on its way to SAP',
+    emptyHint: 'Requests approved at both stages and not yet verified in SAP are listed here: in gold, in an EVOLVE file, or where SAP shows another value. Everyone can see them.',
+  },
+  {
+    id: 'CLOSED',
+    label: 'Closed',
+    countKey: 'closed',
+    pending: false,
+    ageApplies: false,
+    emptyTitle: 'No closed requests yet',
+    emptyHint: 'Verified in SAP, applied in ATLAS only, not applied because the value changed (stale), superseded or withdrawn. Everyone can see them.',
   },
   {
     id: 'REJECTED',
@@ -121,10 +130,15 @@ export const AGE_OPTIONS: readonly AgeOption[] = [
 /** What the address holds. The row offset is deliberately NOT here: a pasted link opens page 1. */
 export interface QueueCriteria {
   tab: TabId;
-  /** Empty = no filter, like the three below. */
+  /** Empty = no filter, like the ones below. */
   profitCenter: string;
-  fieldCode: string;
+  /** A target key from the TARGET facet (e.g. `equipment|manufacturer|`). */
+  target: string;
   ruleId: string;
+  /** Gold's sync status from the SAP_STATUS facet. */
+  sapStatus: string;
+  /** True = only requests on objects of the heater population (D-34). */
+  heatersOnly: boolean;
   /** 0 = any age. */
   minAgeHours: number;
   /** Only requests that carry a note (the "TBD" ones). */
@@ -140,8 +154,10 @@ export function criteriaFromQuery(query: URLSearchParams): QueueCriteria {
   return {
     tab: tab.id,
     profitCenter: (query.get('pc') ?? '').trim(),
-    fieldCode: (query.get('field') ?? '').trim(),
+    target: (query.get('target') ?? '').trim(),
     ruleId: (query.get('rule') ?? '').trim(),
+    sapStatus: (query.get('sap') ?? '').trim(),
+    heatersOnly: query.get('heaters') === '1',
     // A pasted link may carry an age on a tab where it means nothing: it is dropped, not kept hidden.
     minAgeHours: tab.ageApplies && AGE_OPTIONS.some((o) => o.hours === age) ? age : 0,
     noteOnly: query.get('note') === '1',
@@ -154,8 +170,10 @@ export function queryFromCriteria(c: QueueCriteria): Record<string, string | und
   return {
     tab: c.tab === DEFAULT_TAB ? undefined : c.tab,
     pc: c.profitCenter || undefined,
-    field: c.fieldCode || undefined,
+    target: c.target || undefined,
     rule: c.ruleId || undefined,
+    sap: c.sapStatus || undefined,
+    heaters: c.heatersOnly ? '1' : undefined,
     age: c.minAgeHours > 0 ? String(c.minAgeHours) : undefined,
     note: c.noteOnly ? '1' : undefined,
     size: c.pageSize === DEFAULT_PAGE_SIZE ? undefined : String(c.pageSize),
@@ -164,17 +182,19 @@ export function queryFromCriteria(c: QueueCriteria): Record<string, string | und
 
 /** One key for everything that changes the list; the page position is kept apart from it. */
 export const criteriaKey = (c: QueueCriteria): string =>
-  [c.tab, c.profitCenter, c.fieldCode, c.ruleId, c.minAgeHours, c.noteOnly ? 1 : 0, c.pageSize].join('|');
+  [c.tab, c.profitCenter, c.target, c.ruleId, c.sapStatus, c.heatersOnly ? 1 : 0, c.minAgeHours, c.noteOnly ? 1 : 0, c.pageSize].join('|');
 
 export const hasFilters = (c: QueueCriteria): boolean =>
-  c.profitCenter !== '' || c.fieldCode !== '' || c.ruleId !== '' || c.minAgeHours > 0 || c.noteOnly;
+  c.profitCenter !== '' || c.target !== '' || c.ruleId !== '' || c.sapStatus !== '' || c.heatersOnly || c.minAgeHours > 0 || c.noteOnly;
 
 /** The same tab and page size with no filter. */
 export const withoutFilters = (c: QueueCriteria): QueueCriteria => ({
   ...c,
   profitCenter: '',
-  fieldCode: '',
+  target: '',
   ruleId: '',
+  sapStatus: '',
+  heatersOnly: false,
   minAgeHours: 0,
   noteOnly: false,
 });
@@ -211,11 +231,19 @@ export function facetOptions(facets: readonly QueueFacet[], kind: string, curren
 export type Tone = 'neutral' | 'warning' | 'success' | 'info';
 
 const STATUS: Readonly<Record<string, { label: string; tone: Tone }>> = {
-  DRAFT: { label: 'Draft', tone: 'neutral' },
+  NEEDS_VALUE: { label: 'Needs a value', tone: 'warning' },
   PENDING_RESPONSIBLE: { label: 'Awaiting responsible', tone: 'warning' },
   PENDING_ACCOUNTABLE: { label: 'Awaiting accountable', tone: 'warning' },
   RETURNED: { label: 'Returned', tone: 'info' },
-  APPROVED: { label: 'Approved', tone: 'success' },
+  APPROVED: { label: 'Approved, not in gold yet', tone: 'info' },
+  APPLIED: { label: 'In gold, waiting for SAP', tone: 'info' },
+  SUBMITTED: { label: 'Sent to SAP', tone: 'info' },
+  SAP_MISMATCH: { label: 'SAP shows another value', tone: 'warning' },
+  SAP_REJECTED: { label: 'SAP rejected', tone: 'warning' },
+  SAP_VERIFIED: { label: 'Verified in SAP', tone: 'success' },
+  ATLAS_ONLY: { label: 'Applied (ATLAS only)', tone: 'success' },
+  STALE: { label: 'Stale: not applied', tone: 'neutral' },
+  SUPERSEDED: { label: 'Superseded', tone: 'neutral' },
   REJECTED: { label: 'Rejected', tone: 'neutral' },
   CANCELLED: { label: 'Withdrawn', tone: 'neutral' },
 };
@@ -308,17 +336,18 @@ export function rangeText(offset: number, shown: number, total: number): string 
 
 // ---- the bulk result ----------------------------------------------------------------------
 
-const MERGED = ['APPLIED', 'ALREADY_APPLIED'];
+const APPLIED = ['APPLIED', 'ALREADY_APPLIED'];
 
 /**
- * For an approved request whose copy into the golden record did not complete: the sentence for the
- * result list. The approval itself always stands (an approval is never undone by a merge, `01` §2.2);
- * until the data engineer's merge procedure exists (DE-5) the stub answers "merge not yet implemented",
- * so this line appears for every final approval. Null when there is nothing to say.
+ * For a final approval whose apply in gold did not complete (03 section 4.4): the sentence for the result list. The
+ * approval itself always stands (a decision is never undone by gold, 03 section 5). DEFERRED = the time budget of the
+ * bulk approval was spent; the nightly build applies it. Null when there is nothing to say.
  */
-export function mergeNote(row: Pick<BulkResultRow, 'outcome' | 'merge'>): string | null {
-  if (row.outcome !== 'DECIDED' || row.merge === null) return null;
-  if (MERGED.includes(row.merge.outcome)) return null;
-  const why = row.merge.message || row.merge.error || row.merge.outcome;
-  return `approved; update of the golden record pending: ${why}`;
+export function applyNote(row: Pick<BulkResultRow, 'outcome' | 'apply'>): string | null {
+  if (row.outcome !== 'DECIDED' || row.apply === null) return null;
+  if (APPLIED.includes(row.apply.outcome)) return null;
+  if (row.apply.outcome === 'DEFERRED') return 'approved; the nightly build will apply it in gold (this batch used its time).';
+  if (row.apply.outcome === 'STALE') return 'approved, but not applied: the value in gold changed since the request (stale).';
+  const why = row.apply.message || row.apply.outcome;
+  return `approved; not yet in gold: ${why}`;
 }

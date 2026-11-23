@@ -8,6 +8,9 @@
                           person's sign-in id to this e-mail, FINAL PLAN/01 section 6.8)
      can_submit_requests  1 = registered and some role the person holds has can_submit_requests
      can_manage_admin     1 = registered and some role the person holds has can_manage_admin
+     can_edit_rules       1 = registered and some role has can_request_edit_business_rules (MIG-2; read by
+                          the app's rule wrappers, FINAL_PLAN_2.0/03 section 4.5)
+     can_publish_rules    1 = registered and some role has can_publish_business_rules (MIG-2)
 
    Roles a person holds: assigned to the person (USER), assigned to a group the person is an
    active member of (GROUP), and, for every registered person, GeneralViewer ("All OXY Users"
@@ -26,7 +29,9 @@ RETURN
     SELECT
         CAST(g.reg AS bit) AS is_registered,
         CAST(CASE WHEN g.reg = 1 AND h.submit = 1 THEN 1 ELSE 0 END AS bit) AS can_submit_requests,
-        CAST(CASE WHEN g.reg = 1 AND h.adm = 1 THEN 1 ELSE 0 END AS bit)    AS can_manage_admin
+        CAST(CASE WHEN g.reg = 1 AND h.adm = 1 THEN 1 ELSE 0 END AS bit)    AS can_manage_admin,
+        CAST(CASE WHEN g.reg = 1 AND h.edit_rules = 1 THEN 1 ELSE 0 END AS bit)    AS can_edit_rules,
+        CAST(CASE WHEN g.reg = 1 AND h.publish_rules = 1 THEN 1 ELSE 0 END AS bit) AS can_publish_rules
     FROM (SELECT LOWER(LTRIM(RTRIM(@user_email))) AS e) AS x
     CROSS APPLY
     (
@@ -36,7 +41,9 @@ RETURN
     CROSS APPLY
     (
         SELECT ISNULL(MAX(CAST(ro.can_submit_requests AS int)), 0) AS submit,
-               ISNULL(MAX(CAST(ro.can_manage_admin AS int)), 0)    AS adm
+               ISNULL(MAX(CAST(ro.can_manage_admin AS int)), 0)    AS adm,
+               ISNULL(MAX(CAST(ro.can_request_edit_business_rules AS int)), 0) AS edit_rules,
+               ISNULL(MAX(CAST(ro.can_publish_business_rules AS int)), 0)      AS publish_rules
         FROM app.role AS ro
         WHERE ro.is_active = 1
           AND (   (g.reg = 1 AND ro.role_name = N'GeneralViewer')

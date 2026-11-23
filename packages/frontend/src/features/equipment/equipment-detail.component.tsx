@@ -8,23 +8,23 @@ import { badge, button, card } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { BLANK, formatUtc, orBlank } from '@/lib/format';
 
-import { fetchFormOptions } from './change-request-api';
-import { buildFieldRows, flocLevels, type FieldRow } from './detail-model';
-import { fetchHeater, type HeaterDetail } from './equipment-api';
+import { fetchFormOptions, type EntityRef } from './change-request-api';
+import { characteristicLines, fieldLines, type CharacteristicLine } from './detail-model';
+import { fetchEquipment, type EquipmentDetail as Detail } from './equipment-api';
 import { EquipmentRequests } from './equipment-requests.component';
 import { RequestDialog } from './request-dialog.component';
-import { buildFieldChoices, submitBlockReason, type AccessInput } from './request-dialog-model';
+import { buildTargetChoices, submitBlockReason, type AccessInput, type TargetChoice } from './request-dialog-model';
 
 /**
- * S-5 Equipment detail (POC-APP-06): the golden record of one heater, who answers and who
- * signs off for every field, the change requests on it, and honest placeholders for what later
- * phases add (rule results, verification, evidence). Reading changes nothing; "Request change"
- * (APP-4) opens a dialog whose submit goes through the request function and procedure.
+ * S-5 Equipment detail (POC-APP-06; MIG-3 on the version-2 contract): the golden record of one equipment by its ATLAS id,
+ * its classes and characteristics with their SAP definitions, the FLOC it is installed at, who answers for every field,
+ * the change requests on it with their SAP status, and honest placeholders for what later phases add. Reading changes
+ * nothing; "Request change" opens a dialog over the targets the server offers for this equipment.
  */
 export function EquipmentDetail({ idText }: { idText: string }) {
-  const valid = /^\d+$/.test(idText);
-  const equipmentId = valid ? Number(idText) : -1;
-  const state = useLoad(`heater:${equipmentId}`, () => (valid ? fetchHeater(equipmentId) : Promise.resolve(null)));
+  const valid = /^-?\d+$/.test(idText);
+  const atlasEquipmentId = valid ? Number(idText) : 0;
+  const state = useLoad(`equipment:${idText}`, () => (valid ? fetchEquipment(atlasEquipmentId) : Promise.resolve(null)));
 
   return (
     <div className="space-y-400">
@@ -35,48 +35,40 @@ export function EquipmentDetail({ idText }: { idText: string }) {
         </a>
       </nav>
 
-      {state.status === 'loading' ? <LoadingState rows={6} label="Loading the heater" /> : null}
-      {state.status === 'error' ? (
-        <ErrorState title="The heater could not be loaded" message={state.message} onRetry={state.retry} />
-      ) : null}
+      {state.status === 'loading' ? <LoadingState rows={6} label="Loading the equipment" /> : null}
+      {state.status === 'error' ? <ErrorState title="The equipment could not be loaded" message={state.message} onRetry={state.retry} /> : null}
       {state.status === 'ready' && state.data === null ? (
         <EmptyState
-          title="No such heater"
-          hint={`There is no heater with the id "${idText}". It may have been removed, or the link is wrong.`}
+          title="No such equipment"
+          hint={`There is no equipment with the id "${idText}". It may have been removed, or the link is wrong.`}
           action={
             <a className={button.secondary} href={hrefFor('/equipment')}>
-              Search for a heater
+              Search for equipment
             </a>
           }
         />
       ) : null}
-      {state.status === 'ready' && state.data !== null ? <Heater detail={state.data} /> : null}
+      {state.status === 'ready' && state.data !== null ? <Equipment detail={state.data} /> : null}
     </div>
   );
 }
 
-/** A stable empty list, so the memo below is not rebuilt on every render while the options load. */
-const NO_BLOCKED_FIELDS: never[] = [];
+function Equipment({ detail }: { detail: Detail }) {
+  const { equipment: e, floc } = detail;
+  const entity: EntityRef = { entityType: 'EQUIPMENT', atlasEntityId: e.atlasEquipmentId };
+  const title = e.equipmentTagNumber || e.equipmentNumberText || `Equipment ${e.atlasEquipmentId}`;
+  const facility = e.parentFunctionalLocation;
 
-function Heater({ detail }: { detail: HeaterDetail }) {
-  const { heater, floc } = detail;
-  const fields = useMemo(
-    () => buildFieldRows(detail.catalog, detail.fieldValues, detail.ownership, heater),
-    [detail.catalog, detail.fieldValues, detail.ownership, heater]
-  );
-  const levels = flocLevels(floc);
-  const title = heater.equipmentTagNumber || heater.equipmentNumber || `Heater ${heater.equipmentId}`;
-  const facility = heater.superiorFunctionalLocation;
-
-  // What this person may request: the person (profile) and the form options, loaded once beside the page. A
-  // failure here only switches the buttons off with the reason; it never breaks the page.
+  // What this person may request on THIS equipment: the person (profile) and the server's targets, loaded beside the
+  // page. A failure here only switches the buttons off with the reason; it never breaks the page.
   const { state: profileState } = useProfile();
-  const options = useLoad('request-form-options', fetchFormOptions);
-  const blocked = options.status === 'ready' ? options.data.blockedFields : NO_BLOCKED_FIELDS;
+  const options = useLoad(`request-form-options:EQUIPMENT:${e.atlasEquipmentId}`, () => fetchFormOptions(entity));
   const choices = useMemo(
-    () => buildFieldChoices(fields, detail.catalog, detail.fieldValues, blocked),
-    [fields, detail.catalog, detail.fieldValues, blocked]
+    () => (options.status === 'ready' ? buildTargetChoices(options.data.targets, detail.ownership) : []),
+    [options, detail.ownership]
   );
+  const fields = useMemo(() => fieldLines(choices), [choices]);
+  const characteristics = useMemo(() => characteristicLines(detail.characteristics, choices), [detail.characteristics, choices]);
   const access: AccessInput = {
     person:
       profileState.status === 'loading'
@@ -94,8 +86,10 @@ function Heater({ detail }: { detail: HeaterDetail }) {
           : { status: 'loading' },
   };
   const blockReason = submitBlockReason(access);
-  const choiceByCode = new Map(choices.map((c) => [c.fieldCode, c]));
-  const [dialog, setDialog] = useState<{ fieldCode: string | null } | null>(null);
+  const choiceByCode = new Map(choices.map((c) => [c.targetCode, c]));
+  const requestBlock = (code: string | null) =>
+    code === null ? 'Nothing on this line can be requested.' : (blockReason ?? choiceByCode.get(code)?.unavailableReason ?? null);
+  const [dialog, setDialog] = useState<{ targetCode: string | null } | null>(null);
   const [requestsReload, setRequestsReload] = useState(0);
 
   return (
@@ -103,18 +97,20 @@ function Heater({ detail }: { detail: HeaterDetail }) {
       <header className="flex flex-wrap items-start justify-between gap-300">
         <div className="min-w-0">
           <h1 className="break-words text-600 font-semibold">{title}</h1>
-          <p className="mt-100 text-300 text-muted-foreground">{orBlank(heater.equipmentDescription)}</p>
+          <p className="mt-100 text-300 text-muted-foreground">{orBlank(e.equipmentDescription)}</p>
           <p className="mt-200 flex flex-wrap items-center gap-200">
-            {heater.equipmentNumber ? <span className="id-plate">{heater.equipmentNumber}</span> : null}
-            {heater.functionalLocation ? <span className="id-plate">{heater.functionalLocation}</span> : null}
+            {e.equipmentNumberText ? <span className="id-plate">{e.equipmentNumberText}</span> : null}
+            {e.functionalLocation ? <span className="id-plate">{e.functionalLocation}</span> : null}
+            {e.inHeaterPopulation ? <span className={badge.info}>heater{e.populationSubgroup ? `: ${e.populationSubgroup.replace(/_/g, ' ')}` : ''}</span> : null}
+            {e.sapSyncStatus ? <span className={e.sapSyncStatus === 'InSync' ? badge.neutral : badge.warning}>SAP: {e.sapSyncStatus}</span> : null}
           </p>
         </div>
         <button
           type="button"
           className={button.primary}
           disabled={blockReason !== null}
-          title={blockReason ?? 'Propose a change to one of the fields below'}
-          onClick={() => setDialog({ fieldCode: null })}
+          title={blockReason ?? 'Propose a change to this equipment'}
+          onClick={() => setDialog({ targetCode: null })}
         >
           <Pencil aria-hidden="true" className="icon-size-200" />
           Request change
@@ -123,60 +119,70 @@ function Heater({ detail }: { detail: HeaterDetail }) {
 
       <div className="grid gap-300 md:grid-cols-2 xl:grid-cols-4">
         <SummaryCard title="Identity">
-          <Item label="Equipment number" plate={heater.equipmentNumber} />
-          <Item label="Engineering tag" plate={heater.equipmentTagNumber} />
-          <Item label="Serial number" plate={heater.manufacturerSerialNumber} />
-          <Item label="Description" value={heater.equipmentDescription} />
+          <Item label="Equipment number" plate={e.equipmentNumberText} />
+          <Item label="Tech ID" plate={e.equipmentTagNumber} />
+          <Item label="Serial number" plate={e.manufacturerSerialNumber} />
+          <Item label="Description" value={e.equipmentDescription} />
         </SummaryCard>
 
-        <SummaryCard title="Location">
-          <Item label="Functional location (FLOC)" plate={heater.functionalLocation} />
-          <Item label="FLOC description" value={heater.flocDescription} />
+        <SummaryCard title="Installed at">
+          <Item label="Functional location (FLOC)" plate={floc?.functionalLocation ?? e.functionalLocation} />
+          <Item label="FLOC description" value={floc?.flocDescription ?? e.flocDescription} />
           <Item label="Facility (parent FLOC)">
             {facility ? (
-              <a className="id-plate text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/equipment', { facility })} title="List every heater at this facility">
+              <a className="id-plate text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/equipment', { facility })} title="List everything at this facility">
                 {facility}
               </a>
             ) : (
               BLANK
             )}
           </Item>
-          {levels.length > 0 ? (
-            <Item label="Hierarchy, top level first">
-              <span className="break-words text-200 text-muted-foreground">{levels.join('  ›  ')}</span>
-            </Item>
-          ) : null}
+          <Item label="FLOC class" value={floc?.primaryFlocClass ?? e.primaryFlocClass} />
+          <Item label="FLOC status" value={floc?.userStatusPrimary ?? null} />
         </SummaryCard>
 
         <SummaryCard title="Classification">
-          <Item label="Equipment class" value={heater.equipClass} />
-          <Item label="Class type" value={heater.classType} />
-          <Item label="Object type" value={heater.objectType} />
-          <Item label="FLOC class" value={heater.flocClass} />
-          <Item label="Technical object type" value={heater.techObjectType} />
+          <Item label={detail.classes.length === 1 ? 'Class' : `Classes (${detail.classes.length})`}>
+            {detail.classes.length === 0 ? (
+              BLANK
+            ) : (
+              <span className="flex flex-wrap gap-100">
+                {detail.classes.map((c) => (
+                  <span key={c.classSeq} className={c.isPrimary ? badge.info : badge.neutral} title={c.classDescription ?? c.className}>
+                    {c.className}
+                    {c.isPrimary ? ' (primary)' : ''}
+                    {c.sapSyncStatus && c.sapSyncStatus !== 'InSync' ? ` · ${c.sapSyncStatus}` : ''}
+                  </span>
+                ))}
+              </span>
+            )}
+          </Item>
+          <Item label="Class type" value={e.classType} />
+          <Item label="Object type" value={e.objectType} />
+          <Item label="Criticality" value={e.criticality} />
         </SummaryCard>
 
         <SummaryCard title="Business">
-          <Item label="Profit centre" value={heater.profitCenterName} />
-          <Item label="Planner group" value={heater.plannerGroup} />
-          <Item label="Equipment status" value={heater.equipmentUserStatus} />
-          <Item label="FLOC status" value={heater.flocUserStatus} />
+          <Item label="Profit centre" value={e.profitCenterName} />
+          <Item label="Planner group" value={e.plannerGroup} />
+          <Item label="Planning plant" value={e.planningPlant} />
+          <Item label="User status" value={e.equipmentUserStatus} />
         </SummaryCard>
       </div>
 
-      <FieldsTable
-        fields={fields}
-        requestBlock={(code) => blockReason ?? choiceByCode.get(code)?.unavailableReason ?? null}
-        onRequest={(code) => setDialog({ fieldCode: code })}
-      />
+      {options.status === 'loading' ? <LoadingState rows={4} label="Loading what can be changed" /> : null}
+      {options.status === 'error' ? (
+        <ErrorState title="What can be changed could not be loaded" message={options.message} onRetry={options.retry} />
+      ) : null}
+      {options.status === 'ready' ? (
+        <FieldsTable key_={fields.key} additional={fields.additional} requestBlock={requestBlock} onRequest={(code) => setDialog({ targetCode: code })} />
+      ) : null}
 
-      <p className="text-200 text-muted-foreground">
-        Golden record version {orBlank(heater.goldenVersionId)}. Last approved change:{' '}
-        {heater.lastChangedAtUtc ? formatUtc(heater.lastChangedAtUtc) : 'none yet (the values are the SAP baseline)'}.
-        SAP baseline taken {formatUtc(heater.baselineAsOfUtc)}.
-      </p>
+      <CharacteristicsTable lines={characteristics} requestBlock={requestBlock} onRequest={(code) => setDialog({ targetCode: code })} />
 
-      <EquipmentRequests equipmentId={heater.equipmentId} reloadKey={requestsReload} />
+      <p className="text-200 text-muted-foreground">Golden record rebuilt {formatUtc(e.rebuiltAtUtc)}.</p>
+
+      <EquipmentRequests entity={entity} reloadKey={requestsReload} />
 
       <section aria-labelledby="later-title" className="space-y-300">
         <h2 id="later-title" className="text-400 font-semibold">
@@ -184,17 +190,18 @@ function Heater({ detail }: { detail: HeaterDetail }) {
         </h2>
         <div className="grid gap-300 md:grid-cols-3">
           <Later title="Rule results" phase="APP-5" text="Valid or Invalid badges from the business rules, each with a Fix button." />
-          <Later title="Verification" phase="APP-9" text="How many of the five key fields were verified, and when." />
-          <Later title="Evidence" phase="APP-7" text="Photos from the field and the P&ID drawings for this site." />
+          <Later title="Verification" phase="APP-9a" text="How many of the key fields were verified, and when." />
+          <Later title="Evidence" phase="APP-7a" text="Photos from the field and the P&ID drawings for this site." />
         </div>
       </section>
 
       {dialog !== null && options.status === 'ready' ? (
         <RequestDialog
-          heater={{ equipmentId: heater.equipmentId, functionalLocation: heater.functionalLocation, title }}
+          entity={entity}
+          title={title}
           choices={choices}
-          allowedValues={options.data.allowedValues}
-          initialFieldCode={dialog.fieldCode}
+          values={options.data.values}
+          initialTargetCode={dialog.targetCode}
           onClose={() => setDialog(null)}
           onCreated={() => setRequestsReload((n) => n + 1)}
         />
@@ -212,17 +219,7 @@ function SummaryCard({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-function Item({
-  label,
-  value,
-  plate,
-  children,
-}: {
-  label: string;
-  value?: string | null;
-  plate?: string | null;
-  children?: ReactNode;
-}) {
+function Item({ label, value, plate, children }: { label: string; value?: string | null; plate?: string | null; children?: ReactNode }) {
   let body: ReactNode;
   if (children !== undefined) body = children;
   else if (plate !== undefined) body = plate ? <span className="id-plate">{plate}</span> : BLANK;
@@ -235,30 +232,38 @@ function Item({
   );
 }
 
-const SOURCE_BADGE: Record<string, { text: string; className: string }> = {
-  STATED: { text: 'stated', className: badge.neutral },
-  ASSUMED: { text: 'assumed', className: badge.warning },
-  MISSING: { text: 'missing', className: badge.warning },
-  FIELD_VERIFIED: { text: 'field verified', className: badge.success },
-  CORRECTED: { text: 'corrected', className: badge.info },
-};
+function RequestButton({ label, blockedBecause, onClick }: { label: string; blockedBecause: string | null; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={button.small}
+      disabled={blockedBecause !== null}
+      aria-label={`Request a change to ${label}`}
+      title={blockedBecause ?? `Request a change to ${label}`}
+      onClick={onClick}
+    >
+      <Pencil aria-hidden="true" className="icon-size-100" />
+    </button>
+  );
+}
 
 function FieldsTable({
-  fields,
+  key_,
+  additional,
   requestBlock,
   onRequest,
 }: {
-  fields: readonly FieldRow[];
-  /** Why a change to this field cannot be requested right now (the button's title), or null when it can. */
-  requestBlock: (fieldCode: string) => string | null;
-  onRequest: (fieldCode: string) => void;
+  key_: readonly TargetChoice[];
+  additional: readonly TargetChoice[];
+  requestBlock: (targetCode: string | null) => string | null;
+  onRequest: (targetCode: string) => void;
 }) {
-  if (fields.length === 0) {
-    return <EmptyState title="No fields to show" hint="The field catalogue is empty. Run the seed 0106 (field catalogue) in the database." />;
+  if (key_.length + additional.length === 0) {
+    return <EmptyState title="No fields to show" hint="The server offered no field of this equipment. The field catalogue or the field map may be empty." />;
   }
-  const groups: { title: string; rows: FieldRow[] }[] = [
-    { title: 'Key fields', rows: fields.filter((f) => f.group === 'KEY') },
-    { title: 'Additional details', rows: fields.filter((f) => f.group === 'ADDITIONAL') },
+  const groups = [
+    { title: 'Key fields', rows: key_ },
+    { title: 'Additional details', rows: additional },
   ];
   return (
     <section aria-labelledby="fields-title" className={card}>
@@ -266,18 +271,15 @@ function FieldsTable({
         <h2 id="fields-title" className="text-400 font-semibold">
           Fields
         </h2>
-        <p className="mt-100 text-200 text-muted-foreground">
-          The golden value of each field, the value in the SAP baseline, and who answers first and signs off second when someone proposes a change.
-        </p>
+        <p className="mt-100 text-200 text-muted-foreground">The golden value of each field and who answers first and signs off second when someone proposes a change.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-max border-collapse text-300">
-          <caption className="sr-only">All fields of this heater</caption>
+          <caption className="sr-only">The fields of this equipment</caption>
           <thead>
             <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
               <th scope="col" className="px-400 py-200 font-semibold">Field</th>
               <th scope="col" className="px-400 py-200 font-semibold">Current value</th>
-              <th scope="col" className="px-400 py-200 font-semibold">SAP baseline</th>
               <th scope="col" className="px-400 py-200 font-semibold">Answers first, signs off second</th>
               <th scope="col" className="px-400 py-200 font-semibold">
                 <span className="sr-only">Actions</span>
@@ -289,12 +291,33 @@ function FieldsTable({
             .map((g) => (
               <tbody key={g.title}>
                 <tr>
-                  <th scope="rowgroup" colSpan={5} className="bg-accent px-400 py-100 text-left text-200 font-semibold text-accent-foreground">
+                  <th scope="rowgroup" colSpan={4} className="bg-accent px-400 py-100 text-left text-200 font-semibold text-accent-foreground">
                     {g.title}
                   </th>
                 </tr>
                 {g.rows.map((f) => (
-                  <FieldLine key={f.fieldCode} field={f} blockedBecause={requestBlock(f.fieldCode)} onRequest={() => onRequest(f.fieldCode)} />
+                  <tr key={f.targetCode} className="border-t border-border align-top">
+                    <th scope="row" className="px-400 py-300 text-left font-medium">
+                      {f.label}
+                      {f.isKeyField ? <span className="ml-200 text-200 font-normal text-muted-foreground">counts toward verification</span> : null}
+                    </th>
+                    <td className="px-400 py-300">
+                      <span className={f.current ? 'id-plate' : 'text-muted-foreground'}>{f.current ? `${f.current}${f.unit ? ` ${f.unit}` : ''}` : BLANK}</span>
+                    </td>
+                    <td className="px-400 py-300">
+                      {f.responsibleRole && f.accountableRole ? (
+                        <span>
+                          {f.responsibleRole} <span aria-hidden="true">→</span>
+                          <span className="sr-only"> then </span> {f.accountableRole}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">route set when the request is made</span>
+                      )}
+                    </td>
+                    <td className="px-400 py-300 text-right">
+                      <RequestButton label={f.label} blockedBecause={requestBlock(f.targetCode)} onClick={() => onRequest(f.targetCode)} />
+                    </td>
+                  </tr>
                 ))}
               </tbody>
             ))}
@@ -304,48 +327,72 @@ function FieldsTable({
   );
 }
 
-function FieldLine({ field, blockedBecause, onRequest }: { field: FieldRow; blockedBecause: string | null; onRequest: () => void }) {
-  const source = field.valueSource ? (SOURCE_BADGE[field.valueSource] ?? { text: field.valueSource.toLowerCase(), className: badge.neutral }) : null;
-  const unit = field.unit && field.current ? ` ${field.unit}` : '';
+function CharacteristicsTable({
+  lines,
+  requestBlock,
+  onRequest,
+}: {
+  lines: readonly CharacteristicLine[];
+  requestBlock: (targetCode: string | null) => string | null;
+  onRequest: (targetCode: string) => void;
+}) {
   return (
-    <tr className="border-t border-border align-top">
-      <th scope="row" className="px-400 py-300 text-left font-medium">
-        {field.label}
-        {field.isKeyVerificationField ? <span className="ml-200 text-200 font-normal text-muted-foreground">counts toward verification</span> : null}
-      </th>
-      <td className="px-400 py-300">
-        <span className="flex flex-wrap items-center gap-200">
-          <span className={field.current ? 'id-plate' : 'text-muted-foreground'}>{field.current ? `${field.current}${unit}` : BLANK}</span>
-          {source ? <span className={source.className}>{source.text}</span> : null}
-          {field.changedFromBaseline ? <span className={badge.info}>changed</span> : null}
-        </span>
-      </td>
-      <td className="px-400 py-300 text-muted-foreground">{field.baseline ? `${field.baseline}${field.unit ? ` ${field.unit}` : ''}` : BLANK}</td>
-      <td className="px-400 py-300">
-        {field.responsibleRole && field.accountableRole ? (
-          <span>
-            {field.responsibleRole} <span aria-hidden="true">→</span>
-            <span className="sr-only"> then </span> {field.accountableRole}
-          </span>
-        ) : (
-          <span className={badge.warning} title="No approval route matches this field. An admin sees it on the route check.">
-            no route
-          </span>
-        )}
-      </td>
-      <td className="px-400 py-300 text-right">
-        <button
-          type="button"
-          className={button.small}
-          disabled={blockedBecause !== null}
-          aria-label={`Request a change to ${field.label}`}
-          title={blockedBecause ?? `Request a change to ${field.label}`}
-          onClick={onRequest}
-        >
-          <Pencil aria-hidden="true" className="icon-size-100" />
-        </button>
-      </td>
-    </tr>
+    <section aria-labelledby="chars-title" className={card}>
+      <div className="border-b border-border px-400 py-300">
+        <h2 id="chars-title" className="text-400 font-semibold">
+          Characteristics
+        </h2>
+        <p className="mt-100 text-200 text-muted-foreground">
+          Every characteristic the equipment&apos;s classes define, with the value gold holds (blank when none), and values that SAP does not define (ATLAS only).
+        </p>
+      </div>
+      {lines.length === 0 ? (
+        <p className="px-400 py-300 text-300 text-muted-foreground">No characteristic: the equipment has no class with characteristics.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-max border-collapse text-300">
+            <caption className="sr-only">The characteristics of this equipment</caption>
+            <thead>
+              <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
+                <th scope="col" className="px-400 py-200 font-semibold">Characteristic</th>
+                <th scope="col" className="px-400 py-200 font-semibold">Class</th>
+                <th scope="col" className="px-400 py-200 font-semibold">Value</th>
+                <th scope="col" className="px-400 py-200 font-semibold">SAP</th>
+                <th scope="col" className="px-400 py-200 font-semibold">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((c) => (
+                <tr key={`${c.className}|${c.characteristic}`} className="border-t border-border align-top">
+                  <th scope="row" className="px-400 py-300 text-left font-medium">
+                    {c.label}
+                    <span className="ml-200 text-200 font-normal text-muted-foreground">{c.characteristic}</span>
+                  </th>
+                  <td className="px-400 py-300">{c.className}</td>
+                  <td className="px-400 py-300">
+                    <span className={c.value ? 'id-plate' : 'text-muted-foreground'}>{c.value ? `${c.value}${c.unit ? ` ${c.unit}` : ''}` : BLANK}</span>
+                  </td>
+                  <td className="px-400 py-300">
+                    {!c.hasDefinition ? <span className={badge.info}>ATLAS only</span> : <span className="text-muted-foreground">{orBlank(c.sapSyncStatus)}</span>}
+                  </td>
+                  <td className="px-400 py-300 text-right">
+                    <RequestButton
+                      label={c.label}
+                      blockedBecause={requestBlock(c.targetCode)}
+                      onClick={() => {
+                        if (c.targetCode !== null) onRequest(c.targetCode);
+                      }}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

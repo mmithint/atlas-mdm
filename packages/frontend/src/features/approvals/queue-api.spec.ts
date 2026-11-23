@@ -30,12 +30,14 @@ beforeEach(() => {
 describe('fetchQueue', () => {
   it('asks for the tab and every filter, from the given row', async () => {
     queueInvoke.mockResolvedValue(answerOf());
-    await fetchQueue(criteria('tab=ACCOUNTABLE&pc=OP%20EOR&field=HEAT_DUTY&rule=HEATER_DUTY&age=72&note=1&size=50'), 100);
+    await fetchQueue(criteria('tab=ACCOUNTABLE&pc=SYN%20PC&target=F:HEAT_DUTY&rule=SYN_RULE&sap=Mismatch&heaters=1&age=72&note=1&size=50'), 100);
     expect(queueInvoke).toHaveBeenCalledWith({
       tab: 'ACCOUNTABLE',
-      profitCenter: 'OP EOR',
-      fieldCode: 'HEAT_DUTY',
-      ruleId: 'HEATER_DUTY',
+      profitCenter: 'SYN PC',
+      target: 'F:HEAT_DUTY',
+      ruleId: 'SYN_RULE',
+      sapStatus: 'Mismatch',
+      population: 'HEATER',
       minAgeHours: 72,
       noteOnly: 1,
       offset: 100,
@@ -49,8 +51,10 @@ describe('fetchQueue', () => {
     expect(queueInvoke).toHaveBeenCalledWith({
       tab: 'RESPONSIBLE',
       profitCenter: '',
-      fieldCode: '',
+      target: '',
       ruleId: '',
+      sapStatus: '',
+      population: '',
       minAgeHours: 0,
       noteOnly: 0,
       offset: 0,
@@ -58,14 +62,15 @@ describe('fetchQueue', () => {
     });
   });
 
-  it('does not send an age on the approved and rejected tabs, even if one was set by hand', async () => {
+  it('does not send an age on the SAP-flow, closed and rejected tabs, even if one was set by hand', async () => {
     queueInvoke.mockResolvedValue(answerOf());
-    await fetchQueue({ ...criteria('tab=APPROVED'), minAgeHours: 72 }, 0);
+    await fetchQueue({ ...criteria('tab=IN_SAP_FLOW'), minAgeHours: 72 }, 0);
+    await fetchQueue({ ...criteria('tab=CLOSED'), minAgeHours: 72 }, 0);
     await fetchQueue({ ...criteria('tab=REJECTED'), minAgeHours: 24 }, 0);
-    expect(queueInvoke.mock.calls.map((c) => c[0].minAgeHours)).toEqual([0, 0]);
+    expect(queueInvoke.mock.calls.map((c) => c[0].minAgeHours)).toEqual([0, 0, 0]);
   });
 
-  it('returns the rows, the six counts, the total, whether there is more, and the filter choices', async () => {
+  it('returns the rows, the seven counts, the total, whether there is more, and the filter choices', async () => {
     const rows = [queueRow(1), queueRow(2)];
     const page = queuePage(rows, { totalMatches: 40, hasMore: true });
     queueInvoke.mockResolvedValue(answerOf(page));

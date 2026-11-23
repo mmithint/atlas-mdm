@@ -113,12 +113,12 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
           {request.equipmentNumber ? <span className="id-plate" title="Equipment number">{request.equipmentNumber}</span> : null}
           {request.equipmentTagNumber ? <span className="id-plate" title="Engineering tag">{request.equipmentTagNumber}</span> : null}
           {request.functionalLocation ? <span className="id-plate" title="Functional location">{request.functionalLocation}</span> : null}
-          {request.sapField ? <span className="id-plate" title="SAP field this changes">{request.sapField}</span> : null}
+          {request.columnName ? <span className="id-plate" title="Gold column this changes">{request.columnName}</span> : null}
         </p>
-        {request.equipmentId !== null ? (
+        {request.atlasEntityId !== null && request.entityType === 'EQUIPMENT' ? (
           <p>
-            <a className="text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/equipment/${request.equipmentId}`)}>
-              Open the heater
+            <a className="text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/equipment/${request.atlasEntityId}`)}>
+              Open the equipment
             </a>
           </p>
         ) : null}

@@ -3,17 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProfileContext, type MyProfile, type ProfileState } from '@/app/profile.context';
 
-const { fetchHeater, fetchFormOptions, fetchEquipmentRequests, submitChangeRequest } = vi.hoisted(() => ({
-  fetchHeater: vi.fn(),
+const { fetchEquipment, fetchFormOptions, fetchEquipmentRequests, submitChangeRequest } = vi.hoisted(() => ({
+  fetchEquipment: vi.fn(),
   fetchFormOptions: vi.fn(),
   fetchEquipmentRequests: vi.fn(),
   submitChangeRequest: vi.fn(),
 }));
-vi.mock('./equipment-api', () => ({ fetchHeater }));
+vi.mock('./equipment-api', () => ({ fetchEquipment }));
 vi.mock('./change-request-api', () => ({ fetchFormOptions, fetchEquipmentRequests, submitChangeRequest }));
 
 import { EquipmentDetail } from './equipment-detail.component';
-import { formOptions, heaterDetail, requestRow } from './test-fixtures';
+import { equipmentDetail, formOptions, requestRow, target } from './test-fixtures';
 
 const NO_SCOPE = { allOrcm: false, profitCenters: [] };
 const PROFILE: MyProfile = {
@@ -34,8 +34,9 @@ const PROFILE: MyProfile = {
   accountableScope: NO_SCOPE,
 };
 const READY: ProfileState = { status: 'ready', profile: PROFILE };
+const ENTITY = { entityType: 'EQUIPMENT', atlasEntityId: -1 };
 
-function renderDetail(idText = '1', profile: ProfileState = READY) {
+function renderDetail(idText = '-1', profile: ProfileState = READY) {
   return render(
     <ProfileContext.Provider value={{ state: profile, reload: vi.fn() }}>
       <EquipmentDetail idText={idText} />
@@ -45,200 +46,144 @@ function renderDetail(idText = '1', profile: ProfileState = READY) {
 
 describe('S-5 Equipment detail', () => {
   beforeEach(() => {
-    fetchHeater.mockReset();
+    fetchEquipment.mockReset();
     fetchFormOptions.mockReset();
     fetchEquipmentRequests.mockReset();
     submitChangeRequest.mockReset();
     fetchFormOptions.mockResolvedValue(formOptions());
     fetchEquipmentRequests.mockResolvedValue({ totalCount: 0, rows: [] });
+    fetchEquipment.mockResolvedValue(equipmentDetail());
   });
 
-  it('shows the heater with the tag as title and the identifiers as plates', async () => {
-    fetchHeater.mockResolvedValue(heaterDetail());
+  it('shows the equipment with the Tech ID as title, asking by ATLAS id', async () => {
     renderDetail();
     expect(await screen.findByRole('heading', { level: 1, name: 'SYN-TAG-0001' })).toBeInTheDocument();
-    expect(fetchHeater).toHaveBeenCalledWith(1);
+    expect(fetchEquipment).toHaveBeenCalledWith(-1);
+    expect(fetchFormOptions).toHaveBeenCalledWith(ENTITY);
     expect(screen.getAllByText('SYN-EQ-0001').length).toBeGreaterThan(0);
   });
 
-  it('lists the catalogue fields, key fields first, with the unit and no trailing zeros', async () => {
-    fetchHeater.mockResolvedValue(heaterDetail());
+  it('lists the field targets, key fields first, with the unit', async () => {
     renderDetail();
-    await screen.findByRole('heading', { level: 1 });
-
-    const table = screen.getByRole('table', { name: 'All fields of this heater' });
-    const groups = within(table).getAllByRole('rowgroup');
-    expect(within(groups[1]!).getByText('Key fields')).toBeInTheDocument();
-    expect(within(groups[2]!).getByText('Additional details')).toBeInTheDocument();
-
+    const table = await screen.findByRole('table', { name: 'The fields of this equipment' });
+    expect(within(table).getByText('Key fields')).toBeInTheDocument();
     const duty = within(table).getByRole('row', { name: /Heat duty/ });
-    expect(within(duty).getAllByText(/2\.5 MMBTU\/hr/).length).toBeGreaterThan(0);
-    expect(within(duty).queryByText(/2\.5000/)).toBeNull();
-    // all four catalogue fields of the fixture are there
-    expect(within(table).getAllByRole('row').length).toBe(1 + 2 + 4); // header + two group rows + four fields
-  });
-
-  it('shows who answers first and who signs off second next to a field, and "no route" when there is none', async () => {
-    fetchHeater.mockResolvedValue(heaterDetail());
-    renderDetail();
-    await screen.findByRole('heading', { level: 1 });
-    const manufacturer = screen.getByRole('row', { name: /Manufacturer/ });
+    expect(within(duty).getByText('2.5 MMBTU/hr')).toBeInTheDocument();
+    const manufacturer = within(table).getByRole('row', { name: /Manufacturer/ });
     expect(within(manufacturer).getByText(/Operations-IOC/)).toBeInTheDocument();
-    expect(within(manufacturer).getByText(/SAPBusinessSupport/)).toBeInTheDocument();
-    const flocClass = screen.getByRole('row', { name: /FLOC class/ });
-    expect(within(flocClass).getByText('no route')).toBeInTheDocument();
+    expect(within(duty).getByText('route set when the request is made')).toBeInTheDocument();
   });
 
-  it('shows the FLOC hierarchy and links the facility to the drill-down', async () => {
-    fetchHeater.mockResolvedValue(heaterDetail());
+  it('lists the characteristics with their class and value', async () => {
+    renderDetail();
+    const table = await screen.findByRole('table', { name: 'The characteristics of this equipment' });
+    const row = within(table).getByRole('row', { name: /Fired or unfired/ });
+    expect(within(row).getByText('SYN_HEATER_CLASS')).toBeInTheDocument();
+    expect(within(row).getByText('FIRED')).toBeInTheDocument();
+  });
+
+  it('links the facility to the drill-down', async () => {
     renderDetail();
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.getByText(/SYN-ORG\s+›\s+SYN-BU-01\s+›\s+SYN-AREA-01/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'SYN-FL-AREA-01' })).toHaveAttribute('href', '#/equipment?facility=SYN-FL-AREA-01');
   });
 
-  it('says what is still to come, without the history card that is now a real section', async () => {
-    fetchHeater.mockResolvedValue(heaterDetail());
+  it('says what is still to come', async () => {
     renderDetail();
     await screen.findByRole('heading', { level: 1 });
     for (const name of ['Rule results', 'Verification', 'Evidence']) {
       expect(screen.getByRole('region', { name: `${name}, not built yet` })).toBeInTheDocument();
     }
-    expect(screen.queryByRole('region', { name: 'History and requests, not built yet' })).toBeNull();
   });
 
-  it('says so when the golden record has no approved change yet', async () => {
-    fetchHeater.mockResolvedValue(heaterDetail());
-    renderDetail();
-    expect(await screen.findByText(/none yet \(the values are the SAP baseline\)/)).toBeInTheDocument();
-  });
-
-  it('says there is no such heater, and does not ask the server for a broken id', async () => {
+  it('says there is no such equipment, and does not ask the server for a broken id', async () => {
     renderDetail('abc');
-    expect(await screen.findByText('No such heater')).toBeInTheDocument();
-    expect(fetchHeater).not.toHaveBeenCalled();
+    expect(await screen.findByText('No such equipment')).toBeInTheDocument();
+    expect(fetchEquipment).not.toHaveBeenCalled();
   });
 
-  it('says there is no such heater for an unknown id', async () => {
-    fetchHeater.mockResolvedValue(null);
-    renderDetail('999999');
-    expect(await screen.findByText('No such heater')).toBeInTheDocument();
-    expect(fetchHeater).toHaveBeenCalledWith(999999);
+  it('says there is no such equipment for an unknown id', async () => {
+    fetchEquipment.mockResolvedValue(null);
+    renderDetail('-999999');
+    expect(await screen.findByText('No such equipment')).toBeInTheDocument();
   });
 
   it('shows a failure with a way to try again', async () => {
-    fetchHeater.mockRejectedValueOnce(new Error('connector said no'));
+    fetchEquipment.mockRejectedValueOnce(new Error('function said no'));
     renderDetail();
-    expect(await screen.findByRole('alert')).toHaveTextContent('connector said no');
+    expect(await screen.findByRole('alert')).toHaveTextContent('function said no');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  describe('Request change (APP-4)', () => {
+  describe('Request change', () => {
     const header = () => screen.getByRole('button', { name: 'Request change' });
     const rowButton = (label: string) => screen.getByRole('button', { name: `Request a change to ${label}` });
 
-    it('switches the buttons on for a registered person who may submit', async () => {
-      fetchHeater.mockResolvedValue(heaterDetail());
+    it('opens the dialog from the header with nothing chosen', async () => {
       renderDetail();
-      await screen.findByRole('heading', { level: 1 });
-      await waitFor(() => expect(header()).toBeEnabled());
-      for (const b of screen.getAllByRole('button', { name: /Request a change to/ })) expect(b).toBeEnabled();
-    });
-
-    it('opens the dialog from the header with no field chosen', async () => {
-      fetchHeater.mockResolvedValue(heaterDetail());
-      renderDetail();
-      await screen.findByRole('heading', { level: 1 });
       await waitFor(() => expect(header()).toBeEnabled());
       fireEvent.click(header());
       expect(screen.getByRole('dialog', { name: 'Request a change to SYN-TAG-0001' })).toBeInTheDocument();
-      expect(screen.getByLabelText('Field')).toHaveValue('');
+      expect(screen.getByLabelText('What to change')).toHaveValue('');
     });
 
-    it("opens the dialog from a row's pencil with that field chosen and its value shown", async () => {
-      fetchHeater.mockResolvedValue(heaterDetail());
+    it("opens the dialog from a row's pencil with that target chosen", async () => {
       renderDetail();
-      await screen.findByRole('heading', { level: 1 });
-      await waitFor(() => expect(rowButton('Heat duty (MMBTU/hr)')).toBeEnabled());
-      fireEvent.click(rowButton('Heat duty (MMBTU/hr)'));
-      const dialog = screen.getByRole('dialog');
-      expect(within(dialog).getByLabelText('Field')).toHaveValue('HEAT_DUTY');
-      expect(within(dialog).getByText('2.5 MMBTU/hr')).toBeInTheDocument();
+      await waitFor(() => expect(rowButton('Heat duty')).toBeEnabled());
+      fireEvent.click(rowButton('Heat duty'));
+      expect(within(screen.getByRole('dialog')).getByLabelText('What to change')).toHaveValue('F:HEAT_DUTY');
     });
 
-    it("keeps a blocked field's button off with the server's reason, and the others on", async () => {
+    it('opens the dialog from a characteristic', async () => {
+      renderDetail();
+      await waitFor(() => expect(rowButton('Fired or unfired')).toBeEnabled());
+      fireEvent.click(rowButton('Fired or unfired'));
+      expect(within(screen.getByRole('dialog')).getByLabelText('What to change')).toHaveValue('C:SYN_HEATER_CLASS:FIRED_UNFIRED');
+    });
+
+    it("keeps a blocked target's button off with the server's reason", async () => {
       fetchFormOptions.mockResolvedValue(
-        formOptions({ blockedFields: [{ fieldCode: 'FLOC_CLASS', reason: 'Only an admin may ask to change this field by hand.' }] })
+        formOptions({ targets: [target(), target({ targetCode: 'F:HEAT_DUTY', fieldCode: 'HEAT_DUTY', label: 'Heat duty', isBlocked: true, blockedReason: 'Admins only.' })] })
       );
-      fetchHeater.mockResolvedValue(heaterDetail());
       renderDetail();
-      await screen.findByRole('heading', { level: 1 });
       await waitFor(() => expect(rowButton('Manufacturer')).toBeEnabled());
-      expect(rowButton('FLOC class')).toBeDisabled();
-      expect(rowButton('FLOC class')).toHaveAttribute('title', 'Only an admin may ask to change this field by hand.');
-    });
-
-    it('keeps a field the catalogue marks read-only switched off', async () => {
-      const detail = heaterDetail();
-      detail.catalog = detail.catalog.map((c) => (c.fieldCode === 'EQUIPMENT_TAG_NUMBER' ? { ...c, isEditable: false } : c)) as typeof detail.catalog;
-      fetchHeater.mockResolvedValue(detail);
-      renderDetail();
-      await screen.findByRole('heading', { level: 1 });
-      await waitFor(() => expect(rowButton('Manufacturer')).toBeEnabled());
-      expect(rowButton('Engineering tag')).toBeDisabled();
-      expect(rowButton('Engineering tag')).toHaveAttribute('title', 'This field cannot be changed by hand.');
+      expect(rowButton('Heat duty')).toBeDisabled();
+      expect(rowButton('Heat duty')).toHaveAttribute('title', 'Admins only.');
     });
 
     it('switches everything off, saying why, for a person who may not submit', async () => {
       fetchFormOptions.mockResolvedValue(formOptions({ canSubmit: false }));
-      fetchHeater.mockResolvedValue(heaterDetail());
       renderDetail();
-      await screen.findByRole('heading', { level: 1 });
       await waitFor(() => expect(header()).toHaveAttribute('title', 'You are not allowed to submit change requests.'));
       expect(header()).toBeDisabled();
       for (const b of screen.getAllByRole('button', { name: /Request a change to/ })) expect(b).toBeDisabled();
     });
 
     it('switches everything off for a sign-in that is not linked to a person yet', async () => {
-      fetchHeater.mockResolvedValue(heaterDetail());
-      renderDetail('1', { status: 'ready', profile: { ...PROFILE, status: 'NOT_REGISTERED' } });
+      renderDetail('-1', { status: 'ready', profile: { ...PROFILE, status: 'NOT_REGISTERED' } });
       await screen.findByRole('heading', { level: 1 });
       expect(header()).toBeDisabled();
       expect(header()).toHaveAttribute('title', expect.stringMatching(/not linked to a person/));
     });
 
-    it('never breaks the page when the form options fail: the buttons stay off with the reason', async () => {
+    it('never breaks the page when the form options fail', async () => {
       fetchFormOptions.mockRejectedValue(new Error('options said no'));
-      fetchHeater.mockResolvedValue(heaterDetail());
       renderDetail();
       expect(await screen.findByRole('heading', { level: 1, name: 'SYN-TAG-0001' })).toBeInTheDocument();
       await waitFor(() => expect(header()).toHaveAttribute('title', expect.stringMatching(/options said no/)));
       expect(header()).toBeDisabled();
-      expect(screen.getByRole('table', { name: 'All fields of this heater' })).toBeInTheDocument();
-    });
-
-    it('waits while the options load, with a reason', async () => {
-      fetchFormOptions.mockReturnValue(new Promise(() => undefined));
-      fetchHeater.mockResolvedValue(heaterDetail());
-      renderDetail();
-      await screen.findByRole('heading', { level: 1 });
-      expect(header()).toBeDisabled();
-      expect(header()).toHaveAttribute('title', 'Checking what you may request…');
     });
   });
 
-  describe('Requests on this heater (APP-4)', () => {
-    it('shows the heater\'s requests under the fields', async () => {
-      fetchHeater.mockResolvedValue(heaterDetail());
+  describe('Requests on this equipment', () => {
+    it('shows the requests and asks by entity', async () => {
       fetchEquipmentRequests.mockResolvedValue({ totalCount: 1, rows: [requestRow(5)] });
       renderDetail();
-      await screen.findByRole('heading', { level: 1 });
       expect(await screen.findByRole('link', { name: 'CR-000005' })).toHaveAttribute('href', '#/requests/5');
-      expect(fetchEquipmentRequests).toHaveBeenCalledWith(1);
+      expect(fetchEquipmentRequests).toHaveBeenCalledWith(ENTITY);
     });
 
     it('reloads the list after a request was created from the dialog', async () => {
-      fetchHeater.mockResolvedValue(heaterDetail());
       fetchEquipmentRequests.mockResolvedValueOnce({ totalCount: 0, rows: [] });
       renderDetail();
       await screen.findByText('No requests yet');
@@ -252,8 +197,8 @@ describe('S-5 Equipment detail', () => {
         requestId: 8,
         requestRef: 'CR-000008',
         outcome: 'CREATED',
-        responsibleGroup: 'Operations-IOC-Carlsbad',
-        accountableGroup: 'SAPBusinessSupport',
+        responsibleGroup: 'SYN-GROUP-R',
+        accountableGroup: 'SYN-GROUP-A',
       });
       fetchEquipmentRequests.mockResolvedValueOnce({ totalCount: 1, rows: [requestRow(8)] });
 
@@ -264,8 +209,9 @@ describe('S-5 Equipment detail', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
       });
 
-      expect(submitChangeRequest).toHaveBeenCalledWith(expect.objectContaining({ equipmentId: 1, fieldCode: 'MANUFACTURER', newValue: 'SYNTHETIC MFR B' }));
-      // the dialog's own link and the list's link both point at the new request
+      expect(submitChangeRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ atlasEntityId: -1, targetCode: 'F:MANUFACTURER', newValue: 'SYNTHETIC MFR B' })
+      );
       await waitFor(() => expect(fetchEquipmentRequests).toHaveBeenCalledTimes(2));
       expect((await screen.findAllByRole('link', { name: 'CR-000008' })).length).toBeGreaterThan(1);
     });

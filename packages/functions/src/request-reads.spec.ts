@@ -19,6 +19,7 @@ import {
   runRequestDetail,
   runRequestFormOptions,
   runRequestQueue,
+  QUEUE_TABS,
   type QueueInput,
 } from './request-reads.js';
 
@@ -81,14 +82,18 @@ const business = (calls: Call[]) => calls.filter((c) => c.proc !== 'app.usp_iden
 const queueInput = (over: Partial<QueueInput> = {}): QueueInput => ({
   tab: 'responsible',
   profitCenter: '',
-  fieldCode: '',
+  target: '',
   ruleId: '',
+  sapStatus: '',
+  population: '',
   minAgeHours: 0,
   noteOnly: 0,
   offset: 0,
   pageSize: 50,
   ...over,
 });
+
+const ENTITY = { entityType: 'equipment', atlasEntityId: -7 };
 
 beforeEach(() => {
   openPool.mockReset();
@@ -97,7 +102,7 @@ beforeEach(() => {
 });
 
 // ---------------------------------------------------------------------------
-// Fake result sets
+// Fake result sets (synthetic: SYN- names, example.test people, negative ATLAS ids)
 // ---------------------------------------------------------------------------
 
 const queueRowRaw = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -105,15 +110,21 @@ const queueRowRaw = (over: Record<string, unknown> = {}): Record<string, unknown
   request_ref: 'CR-000041',
   request_status: 'PENDING_RESPONSIBLE',
   approval_stage: 'RESPONSIBLE',
+  status_group: 'OPEN',
   entity_type: 'EQUIPMENT',
-  equipment_id: 7,
+  atlas_entity_id: -7,
   equipment_number: 'SYN-EQ-0007',
   functional_location: 'SYN-FL-7',
-  equipment_tag_number: 'TAG-7',
-  profit_center_name: 'OP RES DB NM',
+  equipment_tag_number: 'SYN-TAG-7',
+  profit_center_name: 'SYN PROFIT CENTRE',
   field_code: 'MANUFACTURER',
-  field_label: 'Manufacturer',
-  sap_field: null,
+  target_label: 'Manufacturer',
+  target_table: 'equipment',
+  column_name: 'manufacturer',
+  class_name: null,
+  characteristic_name: null,
+  change_action: 'SET',
+  target_key: 'H:equipment.manufacturer',
   old_value: 'OLD',
   new_value: 'NEW',
   reason: 'nameplate',
@@ -131,23 +142,32 @@ const queueRowRaw = (over: Record<string, unknown> = {}): Record<string, unknown
   return_recipient: null,
   age_hours: 3,
   photo_count: 0,
+  sap_status: null,
+  in_heater_population: 1,
+  approved_at_utc: null,
+  closed_at_utc: null,
+  last_build_run_id: null,
   updated_at_utc: new Date('2026-11-17T08:00:00Z'),
   ...over,
 });
 
 const detailRowRaw = (): Record<string, unknown> => ({
-  ...queueRowRaw({ request_status: 'APPROVED', approval_stage: null, age_hours: null }),
-  class_code: 'FIRED_HEATER',
+  ...queueRowRaw({ request_status: 'APPLIED', approval_stage: null, status_group: 'SAP_FLOW', age_hours: null, sap_status: 'PendingSAP' }),
+  class_code: 'SYN_HEATER',
   route_id: 4,
   creation_comment: 'please check',
   last_decision_by: 'approver@example.test',
   last_decision_at_utc: new Date('2026-11-17T10:00:00Z'),
-  merge_outcome: 'ERROR',
-  merged_at_utc: null,
-  golden_version_id: null,
-  exported_at_utc: null,
-  evolve_batch_id: null,
-  evolve_row_number: null,
+  apply_outcome: 'APPLIED',
+  applied_at_utc: new Date('2026-11-17T10:01:00Z'),
+  applied_build_run_id: 12,
+  approved_value: 'NEW',
+  sap_value_current: 'OLD',
+  sap_sync_status: 'PendingSAP',
+  export_batch_id: null,
+  export_sheet_name: null,
+  export_excel_row: null,
+  export_line_status: null,
 });
 
 const relatedRaw = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
@@ -155,27 +175,36 @@ const relatedRaw = (over: Record<string, unknown> = {}): Record<string, unknown>
   request_ref: 'CR-000040',
   request_status: 'PENDING_ACCOUNTABLE',
   is_open: true,
-  equipment_id: 7,
+  entity_type: 'EQUIPMENT',
+  atlas_entity_id: -7,
   functional_location: 'SYN-FL-7',
   field_code: 'MANUFACTURER',
-  field_label: 'Manufacturer',
+  target_label: 'Manufacturer',
+  target_key: 'H:equipment.manufacturer',
   source_label: 'Field submission',
   requested_at_utc: new Date('2026-11-16T09:00:00Z'),
-  other_open_requests_same_field: 1,
+  other_open_requests_same_target: 1,
   ...over,
 });
+
+const countsRaw = { responsible_count: 12, accountable_count: 3, returned_count: 1, in_sap_flow_count: 40, closed_count: 7, rejected_count: 2, mine_count: 5 };
+const ZERO_COUNTS = { responsible: 0, accountable: 0, returned: 0, inSapFlow: 0, closed: 0, rejected: 0, mine: 0 };
 
 // ---------------------------------------------------------------------------
 // Input checks
 // ---------------------------------------------------------------------------
 
 describe('input checks (types, sizes, words; never business rules)', () => {
-  it('cleans a queue request: upper-case tab, trimmed text, blanks and zero as no filter', () => {
-    expect(checkQueue(queueInput({ profitCenter: ' OP RES DB NM ', ruleId: ' HEATER_DUTY ', fieldCode: 'HEAT_DUTY', minAgeHours: 48, noteOnly: 1, offset: 100, pageSize: 25 }))).toEqual({
+  it('cleans a queue request: upper-case tab and population, trimmed text, blanks and zero as no filter', () => {
+    expect(
+      checkQueue(queueInput({ profitCenter: ' SYN PC ', target: ' C:*:FIRED_UNFIRED ', ruleId: ' SYN_RULE ', sapStatus: ' PendingSAP ', population: 'heater', minAgeHours: 48, noteOnly: 1, offset: 100, pageSize: 25 }))
+    ).toEqual({
       tab: 'RESPONSIBLE',
-      profitCenter: 'OP RES DB NM',
-      fieldCode: 'HEAT_DUTY',
-      ruleId: 'HEATER_DUTY',
+      profitCenter: 'SYN PC',
+      target: 'C:*:FIRED_UNFIRED',
+      ruleId: 'SYN_RULE',
+      sapStatus: 'PendingSAP',
+      population: 'HEATER',
       minAgeHours: 48,
       noteOnly: true,
       offset: 100,
@@ -184,8 +213,10 @@ describe('input checks (types, sizes, words; never business rules)', () => {
     expect(checkQueue(queueInput())).toEqual({
       tab: 'RESPONSIBLE',
       profitCenter: null,
-      fieldCode: null,
+      target: null,
       ruleId: null,
+      sapStatus: null,
+      population: null,
       minAgeHours: null,
       noteOnly: false,
       offset: 0,
@@ -193,15 +224,22 @@ describe('input checks (types, sizes, words; never business rules)', () => {
     });
   });
 
-  it.each(['RESPONSIBLE', 'ACCOUNTABLE', 'RETURNED', 'APPROVED', 'REJECTED', 'MY_REQUESTS'])('accepts the tab %s', (tab) => {
+  it('knows the seven tabs, in order', () => {
+    expect([...QUEUE_TABS]).toEqual(['RESPONSIBLE', 'ACCOUNTABLE', 'RETURNED', 'IN_SAP_FLOW', 'CLOSED', 'REJECTED', 'MY_REQUESTS']);
+  });
+
+  it.each([...QUEUE_TABS])('accepts the tab %s', (tab) => {
     expect(checkQueue(queueInput({ tab: tab.toLowerCase() })).tab).toBe(tab);
   });
 
   it.each<[string, Partial<QueueInput>]>([
     ['an unknown tab', { tab: 'EVERYTHING' }],
+    ['the version-1 tab APPROVED', { tab: 'APPROVED' }],
     ['no tab', { tab: '' }],
+    ['an unknown population', { population: 'POV_HEATER' }],
     ['a profit centre over 40 characters', { profitCenter: 'x'.repeat(41) }],
-    ['a field that is not a field code', { fieldCode: 'heat duty; DROP TABLE x' }],
+    ['a target over 200 characters', { target: 'x'.repeat(201) }],
+    ['a SAP status over 12 characters', { sapStatus: 'x'.repeat(13) }],
     ['a rule over 64 characters', { ruleId: 'x'.repeat(65) }],
     ['a negative age', { minAgeHours: -1 }],
     ['an age over 100000', { minAgeHours: 100_001 }],
@@ -226,8 +264,8 @@ describe('every read function', () => {
     getRequestQueue: (t: string | undefined) => runRequestQueue(queueInput(), t, getSqlToken),
     getRequestDetail: (t: string | undefined) => runRequestDetail(41, t, getSqlToken),
     getMyNotifications: (t: string | undefined) => runMyNotifications(20, t, getSqlToken),
-    getRequestFormOptions: (t: string | undefined) => runRequestFormOptions(t, getSqlToken),
-    getEquipmentRequests: (t: string | undefined) => runEquipmentRequests(7, t, getSqlToken),
+    getRequestFormOptions: (t: string | undefined) => runRequestFormOptions(ENTITY, t, getSqlToken),
+    getEquipmentRequests: (t: string | undefined) => runEquipmentRequests(ENTITY, t, getSqlToken),
   };
 
   it.each(Object.entries(callers))('%s refuses a caller who is not signed in, before touching the database', async (_name, call) => {
@@ -259,18 +297,12 @@ describe('every read function', () => {
   it('a failure answer keeps the full shape of a good one (nothing to guard against on the screen)', async () => {
     makePool({});
     const queue = await runRequestQueue(queueInput(), TOKEN, getSqlToken);
-    expect(queue).toMatchObject({
-      counts: { responsible: 0, accountable: 0, returned: 0, approved: 0, rejected: 0, mine: 0 },
-      totalMatches: 0,
-      hasMore: false,
-      rows: [],
-      facets: [],
-    });
+    expect(queue).toMatchObject({ counts: ZERO_COUNTS, totalMatches: 0, hasMore: false, rows: [], facets: [] });
     const detail = await runRequestDetail(41, TOKEN, getSqlToken);
-    expect(detail).toMatchObject({ request: null, events: [], related: [], route: null, gold: null, checks: [], viewer: null });
+    expect(detail).toMatchObject({ request: null, events: [], related: [], route: null, gold: null, checks: [], viewer: null, returnCandidates: [] });
     expect(await runMyNotifications(20, TOKEN, getSqlToken)).toMatchObject({ unreadCount: 0, items: [] });
-    expect(await runRequestFormOptions(TOKEN, getSqlToken)).toMatchObject({ canSubmit: false, isAdmin: false, allowedValues: [], blockedFields: [] });
-    expect(await runEquipmentRequests(7, TOKEN, getSqlToken)).toMatchObject({ totalCount: 0, rows: [] });
+    expect(await runRequestFormOptions(ENTITY, TOKEN, getSqlToken)).toMatchObject({ canSubmit: false, isAdmin: false, targets: [], values: [] });
+    expect(await runEquipmentRequests(ENTITY, TOKEN, getSqlToken)).toMatchObject({ totalCount: 0, rows: [] });
   });
 
   it('refuses bad input as INVALID without touching the database', async () => {
@@ -281,8 +313,10 @@ describe('every read function', () => {
     expect((await runRequestDetail(1.5, TOKEN, getSqlToken)).status).toBe('INVALID');
     expect((await runMyNotifications(0, TOKEN, getSqlToken)).status).toBe('INVALID');
     expect((await runMyNotifications(51, TOKEN, getSqlToken)).status).toBe('INVALID');
-    expect((await runEquipmentRequests(-1, TOKEN, getSqlToken)).status).toBe('INVALID');
-    expect((await runEquipmentRequests(2_147_483_648, TOKEN, getSqlToken)).status).toBe('INVALID');
+    for (const bad of [{ entityType: 'ROOM', atlasEntityId: -7 }, { entityType: 'EQUIPMENT', atlasEntityId: 1.5 }, { entityType: 'FLOC', atlasEntityId: 2_147_483_648 }]) {
+      expect((await runEquipmentRequests(bad, TOKEN, getSqlToken)).status).toBe('INVALID');
+      expect((await runRequestFormOptions(bad, TOKEN, getSqlToken)).status).toBe('INVALID');
+    }
     expect(openPool).not.toHaveBeenCalled();
   });
 
@@ -302,18 +336,18 @@ describe('every read function', () => {
 
   it("sends the caller's e-mail only to the procedure's @actor_email, and keeps it out of the answer and the log", async () => {
     const { calls } = makePool({
-      'app.usp_request_queue': sets([{ responsible_count: 1, accountable_count: 0, returned_count: 0, approved_count: 0, rejected_count: 0, mine_count: 0 }], [{ total_matches: 1 }], [queueRowRaw()], []),
-      'app.usp_request_detail': sets([detailRowRaw()], [], [], [], [], [], []),
+      'app.usp_request_queue': sets([countsRaw], [{ total_matches: 1 }], [queueRowRaw()], []),
+      'app.usp_request_detail': sets([detailRowRaw()], [], [], [], [], [], [], []),
       'app.usp_notification_list': sets([{ unread_count: 0 }], []),
-      'app.usp_request_form_options': sets([], [{ can_submit: true, is_admin: false }], []),
+      'app.usp_request_form_options': sets([], [], [{ can_submit: true, is_admin: false }]),
       'app.usp_equipment_requests': sets([{ total_count: 0 }], []),
     });
     const answers = [
       await runRequestQueue(queueInput(), TOKEN, getSqlToken),
       await runRequestDetail(41, TOKEN, getSqlToken),
       await runMyNotifications(20, TOKEN, getSqlToken),
-      await runRequestFormOptions(TOKEN, getSqlToken),
-      await runEquipmentRequests(7, TOKEN, getSqlToken),
+      await runRequestFormOptions(ENTITY, TOKEN, getSqlToken),
+      await runEquipmentRequests(ENTITY, TOKEN, getSqlToken),
     ];
     for (const a of answers) expect(a.ok).toBe(true);
     expect(JSON.stringify(answers)).not.toContain(EMAIL);
@@ -343,20 +377,20 @@ describe('every read function', () => {
 describe('getRequestQueue', () => {
   const answer = (rows: Record<string, unknown>[], total: number) =>
     sets(
-      [{ responsible_count: 12, accountable_count: 3, returned_count: 1, approved_count: 40, rejected_count: 2, mine_count: 5 }],
+      [countsRaw],
       [{ total_matches: total }],
       rows,
       [
-        { facet_kind: 'PROFIT_CENTER', facet_value: 'OP RES DB NM', facet_label: 'OP RES DB NM', n: 9 },
-        { facet_kind: 'FIELD', facet_value: 'HEAT_DUTY', facet_label: 'Heat duty (MMBTU/hr)', n: 4 },
-        { facet_kind: 'RULE', facet_value: 'HEATER_DUTY', facet_label: null, n: 2 },
+        { facet_kind: 'PROFIT_CENTER', facet_value: 'SYN PC', facet_label: 'SYN PC', n: 9 },
+        { facet_kind: 'TARGET', facet_value: 'H:equipment.manufacturer', facet_label: 'Manufacturer', n: 4 },
+        { facet_kind: 'SAP_STATUS', facet_value: 'PendingSAP', facet_label: null, n: 2 },
       ]
     );
 
   it('calls the queue procedure with the cleaned filters, typed, as the person from the token', async () => {
     const { calls } = makePool({ 'app.usp_request_queue': answer([], 0) });
     await runRequestQueue(
-      queueInput({ tab: 'accountable', profitCenter: ' OP EOR ', fieldCode: 'HEAT_DUTY', ruleId: 'HEATER_DUTY', minAgeHours: 24, noteOnly: 1, offset: 100, pageSize: 25 }),
+      queueInput({ tab: 'in_sap_flow', profitCenter: ' SYN PC ', target: 'H:equipment.manufacturer', ruleId: 'SYN_RULE', sapStatus: 'PendingSAP', population: 'heater', minAgeHours: 24, noteOnly: 1, offset: 100, pageSize: 25 }),
       TOKEN,
       getSqlToken
     );
@@ -364,10 +398,12 @@ describe('getRequestQueue', () => {
     expect(calls[1]?.proc).toBe('app.usp_request_queue');
     expect(calls[1]?.inputs).toEqual({
       actor_email: EMAIL,
-      tab: 'ACCOUNTABLE',
-      profit_center: 'OP EOR',
-      field_code: 'HEAT_DUTY',
-      rule_id: 'HEATER_DUTY',
+      tab: 'IN_SAP_FLOW',
+      profit_center: 'SYN PC',
+      target: 'H:equipment.manufacturer',
+      rule_id: 'SYN_RULE',
+      sap_status: 'PendingSAP',
+      population: 'HEATER',
       min_age_hours: 24,
       note_only: 1,
       offset: 100,
@@ -377,8 +413,10 @@ describe('getRequestQueue', () => {
       actor_email: sql.NVarChar(256),
       tab: sql.NVarChar(20),
       profit_center: sql.NVarChar(40),
-      field_code: sql.NVarChar(64),
+      target: sql.NVarChar(200),
       rule_id: sql.NVarChar(64),
+      sap_status: sql.NVarChar(12),
+      population: sql.NVarChar(10),
       min_age_hours: sql.Int,
       note_only: sql.Bit,
       offset: sql.Int,
@@ -389,29 +427,35 @@ describe('getRequestQueue', () => {
   it('sends no filter as null and a zero age as null', async () => {
     const { calls } = makePool({ 'app.usp_request_queue': answer([], 0) });
     await runRequestQueue(queueInput(), TOKEN, getSqlToken);
-    expect(calls[1]?.inputs).toMatchObject({ profit_center: null, field_code: null, rule_id: null, min_age_hours: null, note_only: 0 });
+    expect(calls[1]?.inputs).toMatchObject({ profit_center: null, target: null, rule_id: null, sap_status: null, population: null, min_age_hours: null, note_only: 0 });
   });
 
-  it('maps the counts, the rows and the facets from the four result sets', async () => {
-    makePool({ 'app.usp_request_queue': answer([queueRowRaw({ can_approve: true }), queueRowRaw({ request_id: 42, request_ref: 'CR-000042', can_approve: 0, note: 'TBD', photo_count: '2' })], 2) });
+  it('maps the seven counts, the rows and the facets from the four result sets', async () => {
+    makePool({ 'app.usp_request_queue': answer([queueRowRaw({ can_approve: true }), queueRowRaw({ request_id: 42, request_ref: 'CR-000042', can_approve: 0, note: 'TBD', photo_count: '2', in_heater_population: 0 })], 2) });
     const r = await runRequestQueue(queueInput(), TOKEN, getSqlToken);
     expect(r).toMatchObject({ ok: true, status: 'OK', userId: ID, totalMatches: 2, hasMore: false });
-    expect(r.counts).toEqual({ responsible: 12, accountable: 3, returned: 1, approved: 40, rejected: 2, mine: 5 });
+    expect(r.counts).toEqual({ responsible: 12, accountable: 3, returned: 1, inSapFlow: 40, closed: 7, rejected: 2, mine: 5 });
     expect(r.rows).toHaveLength(2);
     expect(r.rows[0]).toEqual({
       requestId: 41,
       requestRef: 'CR-000041',
       requestStatus: 'PENDING_RESPONSIBLE',
       approvalStage: 'RESPONSIBLE',
+      statusGroup: 'OPEN',
       entityType: 'EQUIPMENT',
-      equipmentId: 7,
+      atlasEntityId: -7,
       equipmentNumber: 'SYN-EQ-0007',
       functionalLocation: 'SYN-FL-7',
-      equipmentTagNumber: 'TAG-7',
-      profitCenterName: 'OP RES DB NM',
+      equipmentTagNumber: 'SYN-TAG-7',
+      profitCenterName: 'SYN PROFIT CENTRE',
       fieldCode: 'MANUFACTURER',
-      fieldLabel: 'Manufacturer',
-      sapField: null,
+      targetLabel: 'Manufacturer',
+      targetTable: 'equipment',
+      columnName: 'manufacturer',
+      className: null,
+      characteristicName: null,
+      changeAction: 'SET',
+      targetKey: 'H:equipment.manufacturer',
       oldValue: 'OLD',
       newValue: 'NEW',
       reason: 'nameplate',
@@ -429,14 +473,19 @@ describe('getRequestQueue', () => {
       returnRecipient: null,
       ageHours: 3,
       photoCount: 0,
+      sapStatus: null,
+      inHeaterPopulation: true,
+      approvedAtUtc: null,
+      closedAtUtc: null,
+      lastBuildRunId: null,
       updatedAtUtc: '2026-11-17T08:00:00.000Z',
       canApprove: true,
     });
-    expect(r.rows[1]).toMatchObject({ requestId: 42, canApprove: false, note: 'TBD', photoCount: 2 });
+    expect(r.rows[1]).toMatchObject({ requestId: 42, canApprove: false, note: 'TBD', photoCount: 2, inHeaterPopulation: false });
     expect(r.facets).toEqual([
-      { kind: 'PROFIT_CENTER', value: 'OP RES DB NM', label: 'OP RES DB NM', n: 9 },
-      { kind: 'FIELD', value: 'HEAT_DUTY', label: 'Heat duty (MMBTU/hr)', n: 4 },
-      { kind: 'RULE', value: 'HEATER_DUTY', label: 'HEATER_DUTY', n: 2 },
+      { kind: 'PROFIT_CENTER', value: 'SYN PC', label: 'SYN PC', n: 9 },
+      { kind: 'TARGET', value: 'H:equipment.manufacturer', label: 'Manufacturer', n: 4 },
+      { kind: 'SAP_STATUS', value: 'PendingSAP', label: 'PendingSAP', n: 2 },
     ]);
   });
 
@@ -453,7 +502,7 @@ describe('getRequestQueue', () => {
     makePool({ 'app.usp_request_queue': { recordsets: [] } });
     const r = await runRequestQueue(queueInput(), TOKEN, getSqlToken);
     expect(r).toMatchObject({ ok: true, totalMatches: 0, hasMore: false, rows: [], facets: [] });
-    expect(r.counts).toEqual({ responsible: 0, accountable: 0, returned: 0, approved: 0, rejected: 0, mine: 0 });
+    expect(r.counts).toEqual(ZERO_COUNTS);
   });
 
   it('logs the tab and counts only', async () => {
@@ -475,28 +524,25 @@ describe('getRequestDetail', () => {
       [
         { event_id: '1', event_type: 'CREATED', approval_stage: null, actor: 'someone.else@example.test', actor_group: null, occurred_at_utc: new Date('2026-11-17T08:00:00Z'), comments: 'please check', status_from: null, status_to: 'PENDING_RESPONSIBLE' },
         { event_id: 2, event_type: 'RESPONSIBLE_APPROVED', approval_stage: 'RESPONSIBLE', actor: 'approver@example.test', actor_group: 'G-R', occurred_at_utc: new Date('2026-11-17T09:00:00Z'), comments: null, status_from: 'PENDING_RESPONSIBLE', status_to: 'PENDING_ACCOUNTABLE', decided_as: 'ADMIN', same_person_both_stages: 1, returned_to: null },
-        { event_id: 3, event_type: 'RETURNED', approval_stage: 'ACCOUNTABLE', actor: 'approver@example.test', actor_group: 'G-A', occurred_at_utc: new Date('2026-11-17T10:00:00Z'), comments: 'fix', status_from: 'PENDING_ACCOUNTABLE', status_to: 'RETURNED', decided_as: 'GROUP_MEMBER', same_person_both_stages: false, returned_to: 'fixer@example.test' },
+        { event_id: 3, event_type: 'APPLIED', approval_stage: null, actor: 'system:apply', actor_group: null, occurred_at_utc: new Date('2026-11-17T10:01:00Z'), comments: null, status_from: 'APPROVED', status_to: 'APPLIED', gold_build_run_id: 12, gold_event_id: '77', decided_as: null, same_person_both_stages: false, returned_to: null },
       ],
       [relatedRaw()],
       [{ route_id: 4, entity_type: 'EQUIPMENT', request_action: 'UPDATE', field_or_characteristic: '*', class_scope: 'ANY', responsible_role: 'Operations-IOC', accountable_role: 'SAPBusinessSupport' }],
       [
         {
           entity_type: 'EQUIPMENT',
+          atlas_entity_id: -7,
           equipment_number: 'SYN-EQ-0007',
-          equipment_description: 'Heater 7',
-          equipment_tag_number: 'TAG-7',
+          description: 'SYN heater 7',
+          equipment_tag_number: 'SYN-TAG-7',
           functional_location: 'SYN-FL-7',
-          floc_description: 'Furnace 7',
-          equip_class: 'FIRED_HEATER',
-          profit_center_name: 'OP RES DB NM',
-          manufacturer: 'OLD',
-          model_number: 'M1',
-          manufacturer_serial_number: 'S1',
-          equipment_user_status: 'OPER',
-          golden_version_id: '3',
-          last_changed_at_utc: new Date('2026-11-16T12:00:00Z'),
-          field_current_value: 'OLD',
-          field_unit: null,
+          profit_center_name: 'SYN PROFIT CENTRE',
+          primary_class: 'SYN_HEATER',
+          sap_sync_status: 'PendingSAP',
+          target_current_value: 'NEW',
+          target_unit: null,
+          sap_value_current: 'OLD',
+          golden_version_id: 3, // a version-1 column: must not reach the browser
         },
       ],
       [
@@ -510,7 +556,9 @@ describe('getRequestDetail', () => {
           can_approve: 0,
           approve_blocked_reason: 'A sentence for Approve only.',
           can_resubmit: 0,
+          can_provide_value: 0,
           can_cancel: 1,
+          can_retry_apply: 1,
           return_to_type: 'USER',
           return_to: 'someone.else@example.test',
           return_to_label: 'Someone Else',
@@ -541,22 +589,32 @@ describe('getRequestDetail', () => {
     expect(r.request).toMatchObject({
       requestId: 41,
       requestRef: 'CR-000041',
-      requestStatus: 'APPROVED',
-      classCode: 'FIRED_HEATER',
+      requestStatus: 'APPLIED',
+      statusGroup: 'SAP_FLOW',
+      atlasEntityId: -7,
+      targetKey: 'H:equipment.manufacturer',
+      sapStatus: 'PendingSAP',
+      classCode: 'SYN_HEATER',
       routeId: 4,
       creationComment: 'please check',
       lastDecisionBy: 'approver@example.test',
       lastDecisionAtUtc: '2026-11-17T10:00:00.000Z',
-      mergeOutcome: 'ERROR',
-      mergedAtUtc: null,
-      goldenVersionId: null,
-      evolveBatchId: null,
+      applyOutcome: 'APPLIED',
+      appliedAtUtc: '2026-11-17T10:01:00.000Z',
+      appliedBuildRunId: 12,
+      approvedValue: 'NEW',
+      sapValueCurrent: 'OLD',
+      sapSyncStatus: 'PendingSAP',
+      exportBatchId: null,
+      exportSheetName: null,
+      exportExcelRow: null,
+      exportLineStatus: null,
     });
     expect(r.request).not.toHaveProperty('canApprove');
     expect(r.events).toEqual([
-      { eventId: 1, eventType: 'CREATED', approvalStage: null, actor: 'someone.else@example.test', actorGroup: null, occurredAtUtc: '2026-11-17T08:00:00.000Z', comments: 'please check', statusFrom: null, statusTo: 'PENDING_RESPONSIBLE', decidedAs: null, samePersonBothStages: false, returnedTo: null },
-      { eventId: 2, eventType: 'RESPONSIBLE_APPROVED', approvalStage: 'RESPONSIBLE', actor: 'approver@example.test', actorGroup: 'G-R', occurredAtUtc: '2026-11-17T09:00:00.000Z', comments: null, statusFrom: 'PENDING_RESPONSIBLE', statusTo: 'PENDING_ACCOUNTABLE', decidedAs: 'ADMIN', samePersonBothStages: true, returnedTo: null },
-      { eventId: 3, eventType: 'RETURNED', approvalStage: 'ACCOUNTABLE', actor: 'approver@example.test', actorGroup: 'G-A', occurredAtUtc: '2026-11-17T10:00:00.000Z', comments: 'fix', statusFrom: 'PENDING_ACCOUNTABLE', statusTo: 'RETURNED', decidedAs: 'GROUP_MEMBER', samePersonBothStages: false, returnedTo: 'fixer@example.test' },
+      { eventId: 1, eventType: 'CREATED', approvalStage: null, actor: 'someone.else@example.test', actorGroup: null, occurredAtUtc: '2026-11-17T08:00:00.000Z', comments: 'please check', statusFrom: null, statusTo: 'PENDING_RESPONSIBLE', goldBuildRunId: null, goldEventId: null, decidedAs: null, samePersonBothStages: false, returnedTo: null },
+      { eventId: 2, eventType: 'RESPONSIBLE_APPROVED', approvalStage: 'RESPONSIBLE', actor: 'approver@example.test', actorGroup: 'G-R', occurredAtUtc: '2026-11-17T09:00:00.000Z', comments: null, statusFrom: 'PENDING_RESPONSIBLE', statusTo: 'PENDING_ACCOUNTABLE', goldBuildRunId: null, goldEventId: null, decidedAs: 'ADMIN', samePersonBothStages: true, returnedTo: null },
+      { eventId: 3, eventType: 'APPLIED', approvalStage: null, actor: 'system:apply', actorGroup: null, occurredAtUtc: '2026-11-17T10:01:00.000Z', comments: null, statusFrom: 'APPROVED', statusTo: 'APPLIED', goldBuildRunId: 12, goldEventId: 77, decidedAs: null, samePersonBothStages: false, returnedTo: null },
     ]);
     expect(r.related).toEqual([
       {
@@ -564,33 +622,31 @@ describe('getRequestDetail', () => {
         requestRef: 'CR-000040',
         requestStatus: 'PENDING_ACCOUNTABLE',
         isOpen: true,
-        equipmentId: 7,
+        entityType: 'EQUIPMENT',
+        atlasEntityId: -7,
         functionalLocation: 'SYN-FL-7',
         fieldCode: 'MANUFACTURER',
-        fieldLabel: 'Manufacturer',
+        targetLabel: 'Manufacturer',
+        targetKey: 'H:equipment.manufacturer',
         sourceLabel: 'Field submission',
         requestedAtUtc: '2026-11-16T09:00:00.000Z',
-        otherOpenRequestsSameField: 1,
+        otherOpenRequestsSameTarget: 1,
       },
     ]);
     expect(r.route).toEqual({ routeId: 4, entityType: 'EQUIPMENT', requestAction: 'UPDATE', fieldOrCharacteristic: '*', classScope: 'ANY', responsibleRole: 'Operations-IOC', accountableRole: 'SAPBusinessSupport' });
     expect(r.gold).toEqual({
       entityType: 'EQUIPMENT',
+      atlasEntityId: -7,
       equipmentNumber: 'SYN-EQ-0007',
-      equipmentDescription: 'Heater 7',
-      equipmentTagNumber: 'TAG-7',
+      description: 'SYN heater 7',
+      equipmentTagNumber: 'SYN-TAG-7',
       functionalLocation: 'SYN-FL-7',
-      flocDescription: 'Furnace 7',
-      equipClass: 'FIRED_HEATER',
-      profitCenterName: 'OP RES DB NM',
-      manufacturer: 'OLD',
-      modelNumber: 'M1',
-      manufacturerSerialNumber: 'S1',
-      equipmentUserStatus: 'OPER',
-      goldenVersionId: 3,
-      lastChangedAtUtc: '2026-11-16T12:00:00.000Z',
-      fieldCurrentValue: 'OLD',
-      fieldUnit: null,
+      profitCenterName: 'SYN PROFIT CENTRE',
+      primaryClass: 'SYN_HEATER',
+      sapSyncStatus: 'PendingSAP',
+      targetCurrentValue: 'NEW',
+      targetUnit: null,
+      sapValueCurrent: 'OLD',
     });
     expect(r.checks).toEqual([
       { order: 1, code: 'ASSOCIATION_MATCH', checkStatus: 'PASS', message: 'ok', checkedAtUtc: '2026-11-17T10:00:00.000Z' },
@@ -602,7 +658,9 @@ describe('getRequestDetail', () => {
       canApprove: false,
       approveBlockedReason: 'A sentence for Approve only.',
       canResubmit: false,
+      canProvideValue: false,
       canCancel: true,
+      canRetryApply: true,
       returnToType: 'USER',
       returnTo: 'someone.else@example.test',
       returnToLabel: 'Someone Else',
@@ -616,7 +674,7 @@ describe('getRequestDetail', () => {
   });
 
   it('shows a request without a route, gold row or viewer as nulls, and missing sets as empty lists', async () => {
-    makePool({ 'app.usp_request_detail': sets([detailRowRaw()], [], [], [], [], [], []) });
+    makePool({ 'app.usp_request_detail': sets([detailRowRaw()], [], [], [], [], [], [], []) });
     const r = await runRequestDetail(41, TOKEN, getSqlToken);
     expect(r).toMatchObject({ ok: true, events: [], related: [], route: null, gold: null, checks: [], viewer: null, returnCandidates: [] });
     expect(r.request?.requestId).toBe(41);
@@ -625,12 +683,13 @@ describe('getRequestDetail', () => {
     expect(await runRequestDetail(41, TOKEN, getSqlToken)).toMatchObject({ ok: true, request: null, events: [], viewer: null });
   });
 
-  it('reads the viewer flags as booleans whatever the driver gives (bit, 0 / 1, text)', async () => {
-    const viewer = (v: unknown) => sets([detailRowRaw()], [], [], [], [], [], [{ can_decide: v, can_approve: v, can_resubmit: v, can_cancel: v }]);
+  it('reads the viewer flags as booleans whatever the driver gives (bit, 0 / 1, null)', async () => {
+    const viewer = (v: unknown) =>
+      sets([detailRowRaw()], [], [], [], [], [], [{ can_decide: v, can_approve: v, can_resubmit: v, can_provide_value: v, can_cancel: v, can_retry_apply: v }], []);
     makePool({ 'app.usp_request_detail': viewer(true) });
-    expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canDecide: true, canApprove: true, canResubmit: true, canCancel: true });
+    expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canDecide: true, canApprove: true, canResubmit: true, canProvideValue: true, canCancel: true, canRetryApply: true });
     makePool({ 'app.usp_request_detail': viewer(0) });
-    expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canDecide: false, canApprove: false, canResubmit: false, canCancel: false });
+    expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canDecide: false, canApprove: false, canProvideValue: false, canRetryApply: false });
     makePool({ 'app.usp_request_detail': viewer(null) });
     expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canDecide: false, canApprove: false });
   });
@@ -675,34 +734,82 @@ describe('getMyNotifications', () => {
 // ---------------------------------------------------------------------------
 
 describe('getRequestFormOptions', () => {
-  it('maps the drop-down values, the person\'s rights and the fields they may not request', async () => {
+  const targetRaw = {
+    target_code: 'C:SYN_HEATER:FIRED_UNFIRED',
+    target_kind: 'C',
+    field_code: null,
+    label: 'Fired or unfired',
+    target_table: 'equipment_characteristic',
+    column_name: null,
+    class_name: 'SYN_HEATER',
+    characteristic_name: 'FIRED_UNFIRED',
+    change_action: 'SET',
+    data_type: 'CODE',
+    max_length: 30,
+    decimals: null,
+    unit: null,
+    list_source: 'CLASS_CHARACTERISTIC',
+    current_value: 'FIRED',
+    is_key_field: 0,
+    is_admin_only: 0,
+    is_blocked: 1,
+    blocked_reason: 'Only an admin may ask to change this by hand.',
+    display_group: 'CHARACTERISTICS',
+    display_order: '20',
+  };
+
+  it('sends the object and the person, and maps the targets, the drop-down values and the rights', async () => {
     const { calls } = makePool({
       'app.usp_request_form_options': sets(
+        [targetRaw],
         [
-          { field_code: 'FIRED_UNFIRED', allowed_value: 'FIRED', display_order: 1 },
-          { field_code: 'FIRED_UNFIRED', allowed_value: 'UNFIRED', display_order: '2' },
+          { target_code: 'C:SYN_HEATER:FIRED_UNFIRED', value: 'FIRED', description: 'Fired', sort_order: 1 },
+          { target_code: 'C:SYN_HEATER:FIRED_UNFIRED', value: 'UNFIRED', description: null, sort_order: '2' },
         ],
-        [{ can_submit: 1, is_admin: 0 }],
-        [{ field_code: 'EQUIP_CLASS', reason: 'Only an admin may ask to change this field by hand.' }]
+        [{ can_submit: 1, is_admin: 0 }]
       ),
     });
-    const r = await runRequestFormOptions(TOKEN, getSqlToken);
+    const r = await runRequestFormOptions({ entityType: 'floc', atlasEntityId: -1001 }, TOKEN, getSqlToken);
     expect(calls[1]).toEqual({
       proc: 'app.usp_request_form_options',
-      inputs: { actor_email: EMAIL },
-      types: { actor_email: sql.NVarChar(256) },
+      inputs: { actor_email: EMAIL, entity_type: 'FLOC', atlas_entity_id: -1001 },
+      types: { actor_email: sql.NVarChar(256), entity_type: sql.NVarChar(10), atlas_entity_id: sql.Int },
     });
     expect(r).toMatchObject({ ok: true, canSubmit: true, isAdmin: false });
-    expect(r.allowedValues).toEqual([
-      { fieldCode: 'FIRED_UNFIRED', value: 'FIRED', order: 1 },
-      { fieldCode: 'FIRED_UNFIRED', value: 'UNFIRED', order: 2 },
+    expect(r.targets).toEqual([
+      {
+        targetCode: 'C:SYN_HEATER:FIRED_UNFIRED',
+        targetKind: 'C',
+        fieldCode: null,
+        label: 'Fired or unfired',
+        targetTable: 'equipment_characteristic',
+        columnName: null,
+        className: 'SYN_HEATER',
+        characteristicName: 'FIRED_UNFIRED',
+        changeAction: 'SET',
+        dataType: 'CODE',
+        maxLength: 30,
+        decimals: null,
+        unit: null,
+        listSource: 'CLASS_CHARACTERISTIC',
+        currentValue: 'FIRED',
+        isKeyField: false,
+        isAdminOnly: false,
+        isBlocked: true,
+        blockedReason: 'Only an admin may ask to change this by hand.',
+        displayGroup: 'CHARACTERISTICS',
+        displayOrder: 20,
+      },
     ]);
-    expect(r.blockedFields).toEqual([{ fieldCode: 'EQUIP_CLASS', reason: 'Only an admin may ask to change this field by hand.' }]);
+    expect(r.values).toEqual([
+      { targetCode: 'C:SYN_HEATER:FIRED_UNFIRED', value: 'FIRED', description: 'Fired', order: 1 },
+      { targetCode: 'C:SYN_HEATER:FIRED_UNFIRED', value: 'UNFIRED', description: null, order: 2 },
+    ]);
   });
 
   it('treats a person row that is missing as no rights', async () => {
     makePool({ 'app.usp_request_form_options': sets([], [], []) });
-    expect(await runRequestFormOptions(TOKEN, getSqlToken)).toMatchObject({ ok: true, canSubmit: false, isAdmin: false, allowedValues: [], blockedFields: [] });
+    expect(await runRequestFormOptions(ENTITY, TOKEN, getSqlToken)).toMatchObject({ ok: true, canSubmit: false, isAdmin: false, targets: [], values: [] });
   });
 });
 
@@ -711,20 +818,30 @@ describe('getRequestFormOptions', () => {
 // ---------------------------------------------------------------------------
 
 describe('getEquipmentRequests', () => {
-  it('sends the heater id (0 is a valid heater) and maps the total and the rows', async () => {
+  it('sends the object by ATLAS id (no e-mail: open visibility) and maps the total and the rows with their SAP status', async () => {
     const { calls } = makePool({
-      'app.usp_equipment_requests': sets([{ total_count: 120 }], [relatedRaw(), relatedRaw({ request_id: 39, request_ref: 'CR-000039', request_status: 'APPROVED', is_open: 0, other_open_requests_same_field: 0 })]),
+      'app.usp_equipment_requests': sets(
+        [{ total_count: 120 }],
+        [
+          relatedRaw({ status_group: 'OPEN', sap_status: null }),
+          relatedRaw({ request_id: 39, request_ref: 'CR-000039', request_status: 'APPLIED', status_group: 'SAP_FLOW', sap_status: 'PendingSAP', is_open: 0, other_open_requests_same_target: 0, entity_type: 'FLOC', atlas_entity_id: -1007 }),
+        ]
+      ),
     });
-    const r = await runEquipmentRequests(0, TOKEN, getSqlToken);
-    expect(calls[1]).toEqual({ proc: 'app.usp_equipment_requests', inputs: { equipment_id: 0 }, types: { equipment_id: sql.Int } });
+    const r = await runEquipmentRequests({ entityType: 'equipment', atlasEntityId: 0 }, TOKEN, getSqlToken);
+    expect(calls[1]).toEqual({
+      proc: 'app.usp_equipment_requests',
+      inputs: { entity_type: 'EQUIPMENT', atlas_entity_id: 0 },
+      types: { entity_type: sql.NVarChar(10), atlas_entity_id: sql.Int },
+    });
     expect(r).toMatchObject({ ok: true, totalCount: 120 });
     expect(r.rows).toHaveLength(2);
-    expect(r.rows[0]).toMatchObject({ requestId: 40, isOpen: true, otherOpenRequestsSameField: 1 });
-    expect(r.rows[1]).toMatchObject({ requestId: 39, requestStatus: 'APPROVED', isOpen: false, otherOpenRequestsSameField: 0 });
+    expect(r.rows[0]).toMatchObject({ requestId: 40, isOpen: true, statusGroup: 'OPEN', sapStatus: null, otherOpenRequestsSameTarget: 1 });
+    expect(r.rows[1]).toMatchObject({ requestId: 39, requestStatus: 'APPLIED', isOpen: false, statusGroup: 'SAP_FLOW', sapStatus: 'PendingSAP', entityType: 'FLOC', atlasEntityId: -1007 });
   });
 
-  it('answers an unknown heater with no rows', async () => {
+  it('answers an unknown object with no rows', async () => {
     makePool({ 'app.usp_equipment_requests': sets([{ total_count: 0 }], []) });
-    expect(await runEquipmentRequests(99, TOKEN, getSqlToken)).toMatchObject({ ok: true, totalCount: 0, rows: [] });
+    expect(await runEquipmentRequests(ENTITY, TOKEN, getSqlToken)).toMatchObject({ ok: true, totalCount: 0, rows: [] });
   });
 });

@@ -21,6 +21,9 @@ import {
   runRequestChecks,
   runRequestEvidence,
   runResubmitRequest,
+  ATLAS_ID_MAX,
+  ATLAS_ID_MIN,
+  TARGET_CODE,
   type CreateRequestInput,
 } from './requests.js';
 
@@ -77,9 +80,8 @@ const business = (calls: Call[]) => calls.filter((c) => c.proc !== 'app.usp_iden
 const create = (over: Partial<CreateRequestInput> = {}): CreateRequestInput => ({
   source: 'manual',
   entityType: 'equipment',
-  equipmentId: 4,
-  functionalLocation: '',
-  fieldCode: 'MANUFACTURER',
+  atlasEntityId: -4,
+  targetCode: ' F:MANUFACTURER ',
   oldValue: ' OLD MFR ',
   newValue: ' NEW MFR ',
   reason: 'nameplate says so',
@@ -99,9 +101,8 @@ describe('input checks (types, sizes, words; never business rules)', () => {
     expect(checkCreate(create())).toEqual({
       source: 'MANUAL',
       entityType: 'EQUIPMENT',
-      equipmentId: 4,
-      functionalLocation: null,
-      fieldCode: 'MANUFACTURER',
+      atlasEntityId: -4,
+      targetCode: 'F:MANUFACTURER',
       oldValue: 'OLD MFR',
       newValue: 'NEW MFR',
       reason: 'nameplate says so',
@@ -110,20 +111,25 @@ describe('input checks (types, sizes, words; never business rules)', () => {
     });
   });
 
-  it('accepts heater id 0 (the stub\'s first heater) and a FLOC request with -1', () => {
-    expect(checkCreate(create({ equipmentId: 0 })).equipmentId).toBe(0);
-    const floc = checkCreate(create({ entityType: 'FLOC', equipmentId: -1, functionalLocation: ' SYN-FL-1 ', fieldCode: 'FLOC_CLASS' }));
-    expect(floc).toMatchObject({ entityType: 'FLOC', equipmentId: null, functionalLocation: 'SYN-FL-1' });
+  it('accepts any int ATLAS id (negative ids are the mirror\'s synthetic rows) and every target kind', () => {
+    for (const id of [ATLAS_ID_MIN, -1, 0, ATLAS_ID_MAX]) expect(checkCreate(create({ atlasEntityId: id })).atlasEntityId).toBe(id);
+    for (const code of ['F:MANUFACTURER', 'H:equipment.model_number', 'C:*:FIRED_UNFIRED', 'C:SYN_CLASS:HEAT DUTY', 'K:SYN_CLASS']) {
+      expect(TARGET_CODE.test(code)).toBe(true);
+      expect(checkCreate(create({ targetCode: code })).targetCode).toBe(code);
+    }
+    expect(checkCreate(create({ entityType: 'floc', atlasEntityId: -1001 }))).toMatchObject({ entityType: 'FLOC', atlasEntityId: -1001 });
   });
-
   it.each<[string, Partial<CreateRequestInput>]>([
     ['a source the system alone may use', { source: 'BUSINESS_RULE' }],
     ['an unknown entity type', { entityType: 'ROOM' }],
-    ['a negative heater id', { equipmentId: -1 }],
-    ['a heater id with decimals', { equipmentId: 1.5 }],
-    ['a heater id that is text', { equipmentId: '4' as unknown as number }],
-    ['a FLOC request without a location', { entityType: 'FLOC', equipmentId: -1, functionalLocation: ' ' }],
-    ['a field that is not a code', { fieldCode: 'manufacturer; DROP TABLE x' }],
+    ['an id below the int range', { atlasEntityId: ATLAS_ID_MIN - 1 }],
+    ['an id above the int range', { atlasEntityId: ATLAS_ID_MAX + 1 }],
+    ['an id with decimals', { atlasEntityId: 1.5 }],
+    ['an id that is text', { atlasEntityId: '4' as unknown as number }],
+    ['no target', { targetCode: ' ' }],
+    ['a target of an unknown kind', { targetCode: 'X:MANUFACTURER' }],
+    ['a target with SQL in it', { targetCode: "F:MANUFACTURER'; DROP TABLE x" }],
+    ['a target over 200 characters', { targetCode: 'F:' + 'x'.repeat(199) }],
     ['no new value', { newValue: '   ' }],
     ['no reason', { reason: '' }],
     ['a new value over 400 characters', { newValue: 'x'.repeat(401) }],
@@ -192,7 +198,7 @@ describe('every function', () => {
   it('returns a procedure\'s refusal as REFUSED with its own words and number (never thrown)', async () => {
     makePool({ 'app.usp_request_decide': refusal(50141, 'You are not an active member of the group for this stage (X).') });
     const r = await runDecideRequest({ requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
-    expect(r).toMatchObject({ ok: false, status: 'REFUSED', errorCode: 50141, userId: ID, needsMerge: false, merge: null });
+    expect(r).toMatchObject({ ok: false, status: 'REFUSED', errorCode: 50141, userId: ID, needsApply: false, apply: null });
     expect(r.error).toBe('You are not an active member of the group for this stage (X).');
   });
 
@@ -227,13 +233,12 @@ describe('createChangeRequest', () => {
       inputs: {
         source_type: 'MANUAL',
         entity_type: 'EQUIPMENT',
-        field_code: 'MANUFACTURER',
-        new_value: 'NEW MFR',
+        atlas_entity_id: -4,
+        target_code: 'F:MANUFACTURER',
         reason: 'nameplate says so',
         requested_by: EMAIL,
-        equipment_id: 4,
-        functional_location: null,
         old_value: 'OLD MFR',
+        new_value: 'NEW MFR',
         comment: 'check',
         evidence_json: null,
         emit_result: 1,
@@ -260,22 +265,23 @@ describe('createChangeRequest', () => {
     expect(r).toMatchObject({ ok: true, outcome: 'DUPLICATE_SUPPRESSED', requestId: 9 });
   });
 
-  it('sends a FLOC request with its location and no heater', async () => {
+  it('sends a FLOC request by its ATLAS FLOC id', async () => {
     const { calls } = makePool({ 'app.usp_request_create': { recordset: [{ request_id: 2, request_ref: 'CR-000002', outcome: 'CREATED', responsible_group: 'a', accountable_group: 'b' }] } });
-    await runCreateRequest(create({ entityType: 'FLOC', equipmentId: -1, functionalLocation: 'SYN-FL-1', fieldCode: 'FLOC_CLASS' }), TOKEN, getSqlToken);
-    expect(calls[1]?.inputs).toMatchObject({ entity_type: 'FLOC', equipment_id: null, functional_location: 'SYN-FL-1' });
+    await runCreateRequest(create({ entityType: 'FLOC', atlasEntityId: -1001, targetCode: 'F:FLOC_DESCRIPTION' }), TOKEN, getSqlToken);
+    expect(calls[1]?.inputs).toMatchObject({ entity_type: 'FLOC', atlas_entity_id: -1001, target_code: 'F:FLOC_DESCRIPTION' });
   });
 });
 
-describe('decideRequest and the merge', () => {
+describe('decideRequest and the apply in gold', () => {
   const decided = (over: Record<string, unknown> = {}) => ({
-    recordset: [{ request_id: 5, request_ref: 'CR-000005', decision: 'APPROVE', previous_status: 'PENDING_ACCOUNTABLE', new_status: 'APPROVED', stage: 'ACCOUNTABLE', needs_merge: true, ...over }],
+    recordset: [{ request_id: 5, request_ref: 'CR-000005', decision: 'APPROVE', previous_status: 'PENDING_ACCOUNTABLE', new_status: 'APPROVED', stage: 'ACCOUNTABLE', needs_apply: true, ...over }],
   });
+  const APPROVE = { requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' };
 
-  it('a first-stage approval is only the decision: no merge is attempted', async () => {
-    const { calls } = makePool({ 'app.usp_request_decide': decided({ new_status: 'PENDING_ACCOUNTABLE', stage: 'RESPONSIBLE', needs_merge: false }) });
+  it('a first-stage approval is only the decision: no apply is attempted', async () => {
+    const { calls } = makePool({ 'app.usp_request_decide': decided({ new_status: 'PENDING_ACCOUNTABLE', stage: 'RESPONSIBLE', needs_apply: false }) });
     const r = await runDecideRequest({ requestId: 5, decision: 'approve', comment: ' ok ', expectedStatus: 'PENDING_RESPONSIBLE', returnTo: '' }, TOKEN, getSqlToken);
-    expect(r).toMatchObject({ ok: true, newStatus: 'PENDING_ACCOUNTABLE', stage: 'RESPONSIBLE', needsMerge: false, merge: null });
+    expect(r).toMatchObject({ ok: true, newStatus: 'PENDING_ACCOUNTABLE', stage: 'RESPONSIBLE', needsApply: false, apply: null });
     expect(calls.map((c) => c.proc)).toEqual(['app.usp_identity_resolve', 'app.usp_request_decide']);
     expect(calls[1]?.inputs).toEqual({
       request_id: '5',
@@ -289,86 +295,61 @@ describe('decideRequest and the merge', () => {
     });
   });
 
-  it('a final approval then asks gold to merge and records the answer', async () => {
+  it('a final approval then applies the change in gold, and the status is the apply\'s', async () => {
     const { calls } = makePool({
       'app.usp_request_decide': decided(),
-      'gold.usp_apply_approved_change': { recordset: [{ outcome: 'applied', message: 'done', golden_version_id: 7 }] },
-      'app.usp_request_record_merge': { recordset: [{ request_id: 5, request_ref: 'CR-000005', recorded: 'MERGED' }] },
+      'app.usp_request_apply_approved': { recordset: [{ outcome: 'APPLIED', sync_status: 'PendingSAP', new_status: 'APPLIED', build_run_id: 7, message: null }] },
     });
-    const r = await runDecideRequest({ requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
-    expect(r).toMatchObject({ ok: true, newStatus: 'APPROVED', needsMerge: true });
-    expect(r.merge).toEqual({ outcome: 'APPLIED', message: 'done', goldenVersionId: 7, recorded: 'MERGED', error: null });
-    expect(calls.map((c) => c.proc)).toEqual([
-      'app.usp_identity_resolve',
-      'app.usp_request_decide',
-      'gold.usp_apply_approved_change',
-      'app.usp_request_record_merge',
-    ]);
-    expect(calls[2]?.inputs).toEqual({ request_id: '5', actor: 'system:merge' });
-    expect(calls[3]?.inputs).toEqual({ request_id: '5', outcome: 'APPLIED', message: 'done', golden_version_id: 7, actor: 'system:merge' });
+    const r = await runDecideRequest(APPROVE, TOKEN, getSqlToken);
+    expect(r).toMatchObject({ ok: true, newStatus: 'APPLIED', needsApply: true });
+    expect(r.apply).toEqual({ outcome: 'APPLIED', syncStatus: 'PendingSAP', newStatus: 'APPLIED', buildRunId: 7, message: null });
+    expect(calls.map((c) => c.proc)).toEqual(['app.usp_identity_resolve', 'app.usp_request_decide', 'app.usp_request_apply_approved']);
+    expect(calls[2]?.inputs).toEqual({ request_id: '5', actor: EMAIL, emit_result: 1 });
   });
 
-  it('the merge stub answering ERROR leaves the approval standing and is recorded', async () => {
-    const { calls } = makePool({
+  it('a STALE apply leaves the approval standing and reports it', async () => {
+    makePool({
       'app.usp_request_decide': decided(),
-      'gold.usp_apply_approved_change': { recordset: [{ outcome: 'ERROR', message: 'merge not yet implemented', golden_version_id: null }] },
-      'app.usp_request_record_merge': { recordset: [{ recorded: 'COMMENTED' }] },
+      'app.usp_request_apply_approved': { recordset: [{ outcome: 'STALE', sync_status: 'Stale', new_status: 'STALE', build_run_id: 8, message: 'value moved' }] },
     });
-    const r = await runDecideRequest({ requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
-    expect(r.ok).toBe(true);
-    expect(r.newStatus).toBe('APPROVED');
-    expect(r.merge).toEqual({ outcome: 'ERROR', message: 'merge not yet implemented', goldenVersionId: null, recorded: 'COMMENTED', error: null });
-    expect(calls[3]?.inputs).toMatchObject({ outcome: 'ERROR', golden_version_id: null });
+    const r = await runDecideRequest(APPROVE, TOKEN, getSqlToken);
+    expect(r).toMatchObject({ ok: true, status: 'OK', newStatus: 'STALE', apply: { outcome: 'STALE', message: 'value moved' } });
   });
 
-  it('a merge that cannot be called, or answers something unknown, is reported as ERROR and still recorded', async () => {
+  it('an apply that cannot be called is reported as ERROR inside pply, the approval stands', async () => {
     makePool({
       'app.usp_request_decide': decided(),
-      'gold.usp_apply_approved_change': Object.assign(new Error('Could not find stored procedure'), { number: 2812 }),
-      'app.usp_request_record_merge': { recordset: [{ recorded: 'COMMENTED' }] },
+      'app.usp_request_apply_approved': Object.assign(new Error('Could not find stored procedure'), { number: 2812 }),
     });
-    const r = await runDecideRequest({ requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
-    expect(r.ok).toBe(true);
-    expect(r.merge).toMatchObject({ outcome: 'ERROR', recorded: 'COMMENTED', error: null });
-    expect(r.merge?.message).toContain('could not be called (2812)');
-
-    makePool({
-      'app.usp_request_decide': decided(),
-      'gold.usp_apply_approved_change': { recordset: [{ outcome: 'MAYBE', message: null, golden_version_id: null }] },
-      'app.usp_request_record_merge': { recordset: [{ recorded: 'COMMENTED' }] },
-    });
-    const r2 = await runDecideRequest({ requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
-    expect(r2.merge).toMatchObject({ outcome: 'ERROR', message: 'The merge answered "MAYBE".' });
-  });
-
-  it('a failure to record the merge outcome is reported inside `merge`, not as a failed approval', async () => {
-    makePool({
-      'app.usp_request_decide': decided(),
-      'gold.usp_apply_approved_change': { recordset: [{ outcome: 'STALE', message: 'value moved', golden_version_id: null }] },
-      'app.usp_request_record_merge': refusal(50182, 'Only an approved request has a merge to record.'),
-    });
-    const r = await runDecideRequest({ requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
+    const r = await runDecideRequest(APPROVE, TOKEN, getSqlToken);
     expect(r).toMatchObject({ ok: true, status: 'OK', newStatus: 'APPROVED' });
-    expect(r.merge).toMatchObject({ outcome: 'STALE', recorded: null });
-    expect(r.merge?.error).toContain('could not be recorded (50182)');
+    expect(r.apply).toMatchObject({ outcome: 'ERROR', syncStatus: null, newStatus: 'APPROVED', buildRunId: null });
+    expect(r.apply?.message).toContain('could not be applied in gold (2812)');
+    expect(JSON.stringify(r)).not.toContain('sql-token-value');
   });
 
-  it('a refused approval never reaches the merge', async () => {
+  it('an empty apply answer is an ERROR, never a silent success', async () => {
+    makePool({ 'app.usp_request_decide': decided(), 'app.usp_request_apply_approved': { recordset: [] } });
+    const r = await runDecideRequest(APPROVE, TOKEN, getSqlToken);
+    expect(r.apply?.outcome).toBe('ERROR');
+    expect(r.newStatus).toBe('APPROVED');
+  });
+  it('a refused approval never reaches the apply', async () => {
     const { calls } = makePool({ 'app.usp_request_decide': refusal(50144, 'Approval is blocked by failed checks: OLD_VALUE_CURRENT.') });
     const r = await runDecideRequest({ requestId: 5, decision: 'APPROVE', comment: '', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
     expect(r).toMatchObject({ ok: false, status: 'REFUSED', errorCode: 50144 });
-    expect(calls.some((c) => c.proc.startsWith('gold.'))).toBe(false);
+    expect(calls.some((c) => c.proc === 'app.usp_request_apply_approved')).toBe(false);
   });
 
-  it('reject and return send their comment and never merge', async () => {
-    const { calls } = makePool({ 'app.usp_request_decide': decided({ decision: 'RETURN', new_status: 'RETURNED', needs_merge: false }) });
+  it('reject and return send their comment and never apply', async () => {
+    const { calls } = makePool({ 'app.usp_request_decide': decided({ decision: 'RETURN', new_status: 'RETURNED', needs_apply: false }) });
     const r = await runDecideRequest({ requestId: 5, decision: 'RETURN', comment: 'wrong spelling', expectedStatus: '', returnTo: '' }, TOKEN, getSqlToken);
-    expect(r).toMatchObject({ newStatus: 'RETURNED', needsMerge: false, merge: null });
+    expect(r).toMatchObject({ newStatus: 'RETURNED', needsApply: false, apply: null });
     expect(calls[1]?.inputs).toMatchObject({ decision: 'RETURN', comment: 'wrong spelling', expected_status: null, return_recipient_type: null, return_recipient: null });
   });
 
   it('sends a picked return recipient as a USER; the procedure checks who it may be', async () => {
-    const { calls } = makePool({ 'app.usp_request_decide': decided({ decision: 'RETURN', new_status: 'RETURNED', needs_merge: false }) });
+    const { calls } = makePool({ 'app.usp_request_decide': decided({ decision: 'RETURN', new_status: 'RETURNED', needs_apply: false }) });
     const r = await runDecideRequest({ requestId: 5, decision: 'RETURN', comment: 'check it', expectedStatus: '', returnTo: ' someone@example.test ' }, TOKEN, getSqlToken);
     expect(r).toMatchObject({ ok: true, newStatus: 'RETURNED' });
     expect(calls[1]?.inputs).toMatchObject({ return_recipient_type: 'USER', return_recipient: 'someone@example.test' });
@@ -389,33 +370,57 @@ describe('decideRequest and the merge', () => {
 });
 
 describe('bulkApprove', () => {
-  it('sends the distinct ids to the one procedure, approves, and merges only the final approvals', async () => {
+  const bulk = {
+    recordset: [
+      { request_id: 5, request_ref: 'CR-000005', outcome: 'DECIDED', new_status: 'APPROVED', needs_apply: true, reason: null },
+      { request_id: 6, request_ref: 'CR-000006', outcome: 'DECIDED', new_status: 'PENDING_ACCOUNTABLE', needs_apply: false, reason: null },
+      { request_id: 7, request_ref: 'CR-000007', outcome: 'SKIPPED', new_status: null, needs_apply: false, reason: 'Approval is blocked by failed checks: OLD_VALUE_CURRENT.' },
+      { request_id: 8, request_ref: 'CR-000008', outcome: 'DECIDED', new_status: 'APPROVED', needs_apply: true, reason: null },
+    ],
+  };
+
+  it('sends the distinct ids to the one procedure, then applies only the final approvals in one batch call', async () => {
     const { calls } = makePool({
-      'app.usp_request_bulk_decide': {
+      'app.usp_request_bulk_decide': bulk,
+      'app.usp_request_apply_approved_batch': {
         recordset: [
-          { request_id: 5, request_ref: 'CR-000005', outcome: 'DECIDED', new_status: 'APPROVED', needs_merge: true, reason: null },
-          { request_id: 6, request_ref: 'CR-000006', outcome: 'DECIDED', new_status: 'PENDING_ACCOUNTABLE', needs_merge: false, reason: null },
-          { request_id: 7, request_ref: 'CR-000007', outcome: 'SKIPPED', new_status: null, needs_merge: false, reason: 'Approval is blocked by failed checks: OLD_VALUE_CURRENT.' },
+          { request_id: 5, outcome: 'APPLIED', sync_status: 'PendingSAP', new_status: 'APPLIED', build_run_id: 3, message: null },
+          { request_id: 8, outcome: 'DEFERRED', sync_status: null, new_status: 'APPROVED', build_run_id: null, message: 'time budget spent' },
         ],
       },
-      'gold.usp_apply_approved_change': { recordset: [{ outcome: 'APPLIED', message: null, golden_version_id: 3 }] },
-      'app.usp_request_record_merge': { recordset: [{ recorded: 'MERGED' }] },
     });
-    const r = await runBulkApprove({ requestIds: '5, 6,7,5', comment: ' bulk ' }, TOKEN, getSqlToken);
-    expect(r).toMatchObject({ ok: true, decided: 2, skipped: 1 });
-    expect(r.results.map((x) => [x.requestId, x.outcome, x.merge?.outcome ?? null])).toEqual([
-      [5, 'DECIDED', 'APPLIED'],
-      [6, 'DECIDED', null],
-      [7, 'SKIPPED', null],
+    const r = await runBulkApprove({ requestIds: '5, 6,7,5,8', comment: ' bulk ' }, TOKEN, getSqlToken);
+    expect(r).toMatchObject({ ok: true, decided: 3, skipped: 1 });
+    expect(r.results.map((x) => [x.requestId, x.outcome, x.newStatus, x.apply?.outcome ?? null])).toEqual([
+      [5, 'DECIDED', 'APPLIED', 'APPLIED'],
+      [6, 'DECIDED', 'PENDING_ACCOUNTABLE', null],
+      [7, 'SKIPPED', null, null],
+      [8, 'DECIDED', 'APPROVED', 'DEFERRED'],
     ]);
     expect(r.results[2]?.reason).toContain('OLD_VALUE_CURRENT');
-    expect(calls[1]).toEqual({
-      proc: 'app.usp_request_bulk_decide',
-      inputs: { request_ids: '5,6,7', actor_email: EMAIL, decision: 'APPROVE', comment: 'bulk' },
-    });
-    expect(calls.filter((c) => c.proc === 'gold.usp_apply_approved_change')).toHaveLength(1);
+    expect(calls[1]).toEqual({ proc: 'app.usp_request_bulk_decide', inputs: { request_ids: '5,6,7,8', actor_email: EMAIL, decision: 'APPROVE', comment: 'bulk' } });
+    expect(calls.filter((c) => c.proc === 'app.usp_request_apply_approved_batch')).toEqual([
+      { proc: 'app.usp_request_apply_approved_batch', inputs: { request_ids: '5,8', actor: EMAIL } },
+    ]);
   });
 
+  it('makes no apply call when nothing reached the final approval', async () => {
+    const { calls } = makePool({ 'app.usp_request_bulk_decide': { recordset: [bulk.recordset[1]] } });
+    const r = await runBulkApprove({ requestIds: '6', comment: '' }, TOKEN, getSqlToken);
+    expect(r).toMatchObject({ ok: true, decided: 1, skipped: 0 });
+    expect(calls.some((c) => c.proc === 'app.usp_request_apply_approved_batch')).toBe(false);
+  });
+
+  it('reports a failed batch call on every final approval, never as a failed bulk approval', async () => {
+    makePool({ 'app.usp_request_bulk_decide': bulk, 'app.usp_request_apply_approved_batch': refusal(2812, 'Could not find stored procedure') });
+    const r = await runBulkApprove({ requestIds: '5,6,7,8', comment: '' }, TOKEN, getSqlToken);
+    expect(r).toMatchObject({ ok: true, status: 'OK', decided: 3 });
+    expect(r.results.filter((x) => x.apply !== null).map((x) => [x.requestId, x.apply?.outcome, x.apply?.newStatus])).toEqual([
+      [5, 'ERROR', 'APPROVED'],
+      [8, 'ERROR', 'APPROVED'],
+    ]);
+    expect(r.results[0]?.apply?.message).toContain('could not be called (2812)');
+  });
   it('returns a refusal of the whole call (for example an empty list) as REFUSED', async () => {
     makePool({ 'app.usp_request_bulk_decide': refusal(50152, 'At most 100 requests can be decided at once.') });
     const r = await runBulkApprove({ requestIds: '1', comment: '' }, TOKEN, getSqlToken);

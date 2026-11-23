@@ -19,7 +19,9 @@ vi.mock('@/lib/rayfin-client', () => ({
 import { ActError } from '@/lib/act-answer';
 
 import { fetchEquipmentRequests, fetchFormOptions, submitChangeRequest } from './change-request-api';
-import { requestRow } from './test-fixtures';
+import { FIRED_VALUES, formOptions, requestRow } from './test-fixtures';
+
+const ENTITY = { entityType: 'EQUIPMENT', atlasEntityId: -7 } as const;
 
 const OK = { ok: true, status: 'OK', error: null, errorCode: null };
 const REFUSED = { ok: false, status: 'REFUSED', error: 'Only an admin may ask to change this field by hand.', errorCode: 50113 };
@@ -36,21 +38,17 @@ describe('fetchFormOptions', () => {
       ...OK,
       canSubmit: true,
       isAdmin: false,
-      allowedValues: [{ fieldCode: 'FIRED_UNFIRED', value: 'FIRED', order: 1 }],
-      blockedFields: [{ fieldCode: 'EQUIP_CLASS', reason: 'Only an admin may change this field.' }],
+      targets: formOptions().targets,
+      values: FIRED_VALUES(),
       timing: { connectMs: 1, queryMs: 1, totalMs: 2 },
     });
-    expect(await fetchFormOptions()).toEqual({
-      canSubmit: true,
-      isAdmin: false,
-      allowedValues: [{ fieldCode: 'FIRED_UNFIRED', value: 'FIRED', order: 1 }],
-      blockedFields: [{ fieldCode: 'EQUIP_CLASS', reason: 'Only an admin may change this field.' }],
-    });
+    expect(await fetchFormOptions(ENTITY)).toEqual({ canSubmit: true, isAdmin: false, targets: formOptions().targets, values: FIRED_VALUES() });
+    expect(formInvoke).toHaveBeenCalledWith(ENTITY);
   });
 
   it("throws the function's own words when the answer is not ok", async () => {
     formInvoke.mockResolvedValue({ ...REFUSED, status: 'NOT_REGISTERED', error: 'Your sign-in is not linked to a person yet.', errorCode: null });
-    await expect(fetchFormOptions()).rejects.toThrow('Your sign-in is not linked to a person yet.');
+    await expect(fetchFormOptions(ENTITY)).rejects.toThrow('Your sign-in is not linked to a person yet.');
   });
 });
 
@@ -58,9 +56,8 @@ describe('submitChangeRequest', () => {
   const args = {
     source: 'MANUAL',
     entityType: 'EQUIPMENT',
-    equipmentId: 7,
-    functionalLocation: '',
-    fieldCode: 'MANUFACTURER',
+    atlasEntityId: -7,
+    targetCode: 'F:MANUFACTURER',
     oldValue: 'A',
     newValue: 'B',
     reason: 'why',
@@ -84,14 +81,14 @@ describe('submitChangeRequest', () => {
 });
 
 describe('fetchEquipmentRequests', () => {
-  it('asks for one heater and returns the count and the rows', async () => {
+  it('asks for one object and returns the count and the rows', async () => {
     requestsInvoke.mockResolvedValue({ ...OK, totalCount: 3, rows: [requestRow(1)] });
-    expect(await fetchEquipmentRequests(7)).toEqual({ totalCount: 3, rows: [requestRow(1)] });
-    expect(requestsInvoke).toHaveBeenCalledWith({ equipmentId: 7 });
+    expect(await fetchEquipmentRequests(ENTITY)).toEqual({ totalCount: 3, rows: [requestRow(1)] });
+    expect(requestsInvoke).toHaveBeenCalledWith(ENTITY);
   });
 
   it('throws when the answer is not ok', async () => {
     requestsInvoke.mockResolvedValue({ ...REFUSED, status: 'FAILED', error: 'Could not read the requests (1): boom', errorCode: 1 });
-    await expect(fetchEquipmentRequests(7)).rejects.toThrow('Could not read the requests');
+    await expect(fetchEquipmentRequests(ENTITY)).rejects.toThrow('Could not read the requests');
   });
 });

@@ -19,14 +19,22 @@
    (explicit profit-centre list beats ALL_ORCM). No route or no group: 'UNROUTED',
    which admins see on S-13.
 
+   Version 2 (MIG-2, FINAL_PLAN_2.0/09 section 3.7): a request names a target, not only a field, so a route's
+   field_or_characteristic is matched against the request's field code, then its characteristic name, then its
+   header column name (@characteristic_name and @column_name, both optional: a caller that passes only the field
+   code gets exactly the version-1 answer). Among FIELD routes, a match on the field code wins over a match on the
+   characteristic, which wins over a match on the column.
+
    Reads only; changes nothing. Never raises on unknown input: it answers NONE / UNROUTED.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_route_resolve
-    @entity_type        nvarchar(10),
-    @request_action     nvarchar(10),
-    @profit_center_name nvarchar(40),
-    @field_code         nvarchar(64) = NULL,
-    @class_code         nvarchar(30) = NULL
+    @entity_type         nvarchar(10),
+    @request_action      nvarchar(10),
+    @profit_center_name  nvarchar(40),
+    @field_code          nvarchar(64)  = NULL,
+    @class_code          nvarchar(30)  = NULL,
+    @characteristic_name nvarchar(30)  = NULL,
+    @column_name         nvarchar(128) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -45,11 +53,18 @@ BEGIN
     WHERE r.is_active = 1
       AND r.entity_type = @entity_type
       AND r.request_action = @request_action
-      AND (r.field_or_characteristic = N'*' OR r.field_or_characteristic = @field_code)
+      AND (   r.field_or_characteristic = N'*'
+           OR r.field_or_characteristic = @field_code
+           OR r.field_or_characteristic = @characteristic_name
+           OR r.field_or_characteristic = @column_name)
       AND (r.class_scope = N'ANY'
            OR EXISTS (SELECT 1 FROM app.approval_route_class AS c WHERE c.route_id = r.route_id AND c.class_code = @class_code))
     ORDER BY (CASE WHEN r.field_or_characteristic <> N'*' THEN 2 ELSE 0 END
               + CASE WHEN r.class_scope = N'LIST' THEN 1 ELSE 0 END) DESC,
+             CASE WHEN r.field_or_characteristic = @field_code THEN 0
+                  WHEN r.field_or_characteristic = @characteristic_name THEN 1
+                  WHEN r.field_or_characteristic = @column_name THEN 2
+                  ELSE 3 END,
              r.route_id;
 
     DECLARE @resp_role nvarchar(64), @resp_group nvarchar(64), @acc_role nvarchar(64), @acc_group nvarchar(64);

@@ -5,16 +5,17 @@ import { hrefFor } from '@/app/router';
 import { badge, button, card } from '@/components/ui';
 import { BLANK, formatUtc, isBlank, orBlank } from '@/lib/format';
 import { errorText } from '@/lib/act-answer';
+import { sapStatusText } from '@/lib/request-status';
 
 import type { CheckRow, EventRow, RelatedRow, RequestView } from './request-api';
 import {
   actorText,
+  applyWording,
   checkBadge,
   checkLabel,
   describeRoute,
   eventLabel,
   isClosed,
-  mergeWording,
   oldValueMismatch,
   parseEvidence,
   stageLabel,
@@ -156,7 +157,7 @@ const TH = 'px-300 py-200 font-semibold';
 
 function RequestPanel({ view }: { view: RequestView }) {
   const { request, gold, related, evidence, evidenceError } = view;
-  const unit = gold?.fieldUnit ?? null;
+  const unit = gold?.targetUnit ?? null;
   const parsed = parseEvidence(evidence?.detailsJson);
 
   return (
@@ -168,13 +169,13 @@ function RequestPanel({ view }: { view: RequestView }) {
           <ValueBox label="Proposed value" value={valueText(request.newValue, unit)} />
         </div>
         <dl className="mt-400 grid gap-300 md:grid-cols-2">
-          <Item label="Field">
-            {orBlank(request.fieldLabel ?? request.fieldCode)}
-            {request.sapField ? (
+          <Item label="What changes">
+            {orBlank(request.targetLabel || request.fieldCode)}
+            {request.columnName || request.characteristicName ? (
               <>
                 {' '}
-                <span className="id-plate" title="The SAP field this changes">
-                  {request.sapField}
+                <span className="id-plate" title="The gold column or class characteristic this changes">
+                  {request.columnName ?? `${request.className ?? ''} ${request.characteristicName ?? ''}`.trim()}
                 </span>
               </>
             ) : null}
@@ -272,13 +273,13 @@ function RelatedTable({ rows }: { rows: readonly RelatedRow[] }) {
                   <td className="px-300 py-200">
                     <StatusBadge status={row.requestStatus} />
                   </td>
-                  <td className="px-300 py-200">{orBlank(row.fieldLabel ?? row.fieldCode)}</td>
+                  <td className="px-300 py-200">{orBlank(row.targetLabel || row.fieldCode)}</td>
                   <td className="px-300 py-200">{row.sourceLabel}</td>
                   <td className="px-300 py-200 text-muted-foreground">{formatUtc(row.requestedAtUtc)}</td>
                   <td className="px-300 py-200">
-                    {row.otherOpenRequestsSameField > 0 ? (
+                    {row.otherOpenRequestsSameTarget > 0 ? (
                       <span className={badge.warning} title="Other open requests target the same field">
-                        overlaps {row.otherOpenRequestsSameField} open
+                        overlaps {row.otherOpenRequestsSameTarget} open
                       </span>
                     ) : (
                       <span className="text-muted-foreground">{BLANK}</span>
@@ -298,7 +299,7 @@ function RelatedTable({ rows }: { rows: readonly RelatedRow[] }) {
 
 function EquipmentPanel({ view, checks, onRecheck }: { view: RequestView; checks: readonly CheckRow[]; onRecheck: () => Promise<void> }) {
   const { request, gold } = view;
-  const unit = gold?.fieldUnit ?? null;
+  const unit = gold?.targetUnit ?? null;
   const mismatch = oldValueMismatch(checks);
   const closed = isClosed(request.requestStatus);
   const isFloc = gold?.entityType === 'FLOC';
@@ -312,17 +313,12 @@ function EquipmentPanel({ view, checks, onRecheck }: { view: RequestView; checks
           <dl className="grid gap-300 md:grid-cols-2 xl:grid-cols-3">
             <Item label="Equipment number"><Plate value={gold.equipmentNumber} /></Item>
             <Item label="Engineering tag"><Plate value={gold.equipmentTagNumber} /></Item>
-            <Item label="Description">{orBlank(gold.equipmentDescription)}</Item>
+            <Item label="Description">{orBlank(gold.description)}</Item>
             <Item label="Functional location (FLOC)"><Plate value={gold.functionalLocation} /></Item>
-            <Item label="FLOC description">{orBlank(gold.flocDescription)}</Item>
-            <Item label="Equipment class">{orBlank(gold.equipClass)}</Item>
-            <Item label="Manufacturer">{orBlank(gold.manufacturer)}</Item>
-            <Item label="Model number">{orBlank(gold.modelNumber)}</Item>
-            <Item label="Serial number">{orBlank(gold.manufacturerSerialNumber)}</Item>
-            <Item label="Equipment status">{orBlank(gold.equipmentUserStatus)}</Item>
+            <Item label="Primary class">{orBlank(gold.primaryClass)}</Item>
             <Item label="Profit centre">{orBlank(gold.profitCenterName)}</Item>
-            <Item label="Golden record version">{orBlank(gold.goldenVersionId)}</Item>
-            <Item label="Last approved change">{gold.lastChangedAtUtc ? formatUtc(gold.lastChangedAtUtc) : 'none yet (SAP baseline)'}</Item>
+            <Item label="SAP sync">{sapStatusText(gold.sapSyncStatus) ?? 'no ATLAS change pending'}</Item>
+            <Item label="Value in SAP">{valueText(gold.sapValueCurrent, unit)}</Item>
           </dl>
         )}
       </Section>
@@ -330,7 +326,7 @@ function EquipmentPanel({ view, checks, onRecheck }: { view: RequestView; checks
       <Section title="The field being changed" hint="Blank means no value is held, not zero.">
         <div className="flex flex-wrap items-center gap-400">
           <ValueBox label="Value the requester saw" value={valueText(request.oldValue, unit)} />
-          <ValueBox label="Value in the golden record now" value={valueText(gold?.fieldCurrentValue, unit)} />
+          <ValueBox label="Value in the golden record now" value={valueText(gold?.targetCurrentValue, unit)} />
           <ValueBox label="Proposed value" value={valueText(request.newValue, unit)} />
         </div>
         {mismatch !== null ? (
@@ -451,7 +447,7 @@ function EvidencePanel({ view }: { view: RequestView }) {
 function AuditPanel({ view }: { view: RequestView }) {
   const { request, route } = view;
   const events = [...view.events].sort((a, b) => a.eventId - b.eventId);
-  const merge = mergeWording(request.mergeOutcome);
+  const apply = applyWording(request.applyOutcome);
 
   return (
     <div className="space-y-400">
@@ -490,14 +486,18 @@ function AuditPanel({ view }: { view: RequestView }) {
             {request.lastDecisionBy ? `${actorText(request.lastDecisionBy)}, ${formatUtc(request.lastDecisionAtUtc)}` : 'No decision yet'}
           </Item>
           <Item label="Golden record">
-            <span className={merge.tone === 'warning' ? 'text-warning-foreground' : undefined}>{merge.text}</span>
-            {request.mergedAtUtc ? <span className="block text-muted-foreground">Applied {formatUtc(request.mergedAtUtc)}</span> : null}
-            {request.goldenVersionId !== null ? <span className="block text-muted-foreground">Golden record version {request.goldenVersionId}</span> : null}
+            <span className={apply.tone === 'warning' ? 'text-warning-foreground' : undefined}>{apply.text}</span>
+            {request.appliedAtUtc ? <span className="block text-muted-foreground">Applied {formatUtc(request.appliedAtUtc)}</span> : null}
+            {request.appliedBuildRunId !== null ? <span className="block text-muted-foreground">Gold build run {request.appliedBuildRunId}</span> : null}
           </Item>
-          {request.exportedAtUtc ? (
-            <Item label="Exported for SAP">
-              {formatUtc(request.exportedAtUtc)}
-              {request.evolveBatchId !== null ? <span className="block text-muted-foreground">Batch {request.evolveBatchId}, row {orBlank(request.evolveRowNumber)}</span> : null}
+          <Item label="SAP">
+            {sapStatusText(request.sapSyncStatus) ?? 'Not in the SAP flow yet'}
+            {!isBlank(request.sapValueCurrent) ? <span className="block text-muted-foreground">SAP holds {request.sapValueCurrent}</span> : null}
+          </Item>
+          {request.exportBatchId !== null ? (
+            <Item label="EVOLVE file (the upload sheet sent to SAP)">
+              Batch {request.exportBatchId}, sheet {orBlank(request.exportSheetName)}, row {orBlank(request.exportExcelRow)}
+              {!isBlank(request.exportLineStatus) ? <span className="block text-muted-foreground">Line status {request.exportLineStatus}</span> : null}
             </Item>
           ) : null}
         </dl>

@@ -11,7 +11,7 @@ import {
   criteriaKey,
   facetOptions,
   hasFilters,
-  mergeNote,
+  applyNote,
   noteView,
   orderedSelection,
   pruneSelection,
@@ -30,13 +30,14 @@ import {
 
 const criteria = (query: string) => criteriaFromQuery(new URLSearchParams(query));
 
-describe('the six tabs', () => {
+describe('the seven tabs', () => {
   it('are the client\'s tabs, in order, each with its own count', () => {
     expect(QUEUE_TABS.map((t) => [t.id, t.label, t.countKey])).toEqual([
       ['RESPONSIBLE', 'My Responsible', 'responsible'],
       ['ACCOUNTABLE', 'My Accountable', 'accountable'],
       ['RETURNED', 'Returned to me', 'returned'],
-      ['APPROVED', 'Approved', 'approved'],
+      ['IN_SAP_FLOW', 'In SAP flow', 'inSapFlow'],
+      ['CLOSED', 'Closed', 'closed'],
       ['REJECTED', 'Rejected', 'rejected'],
       ['MY_REQUESTS', 'My Requests', 'mine'],
     ]);
@@ -47,7 +48,7 @@ describe('the six tabs', () => {
   });
 
   it('apply the age filter only where requests are open', () => {
-    expect(QUEUE_TABS.filter((t) => !t.ageApplies).map((t) => t.id)).toEqual(['APPROVED', 'REJECTED']);
+    expect(QUEUE_TABS.filter((t) => !t.ageApplies).map((t) => t.id)).toEqual(['IN_SAP_FLOW', 'CLOSED', 'REJECTED']);
   });
 
   it('each explain an empty list, starting with the client\'s own sentence where one exists', () => {
@@ -61,7 +62,7 @@ describe('the six tabs', () => {
   it('fall back to the first tab for an unknown word', () => {
     expect(tabById('NONSENSE').id).toBe('RESPONSIBLE');
     expect(tabById(null).id).toBe('RESPONSIBLE');
-    expect(tabById('APPROVED').id).toBe('APPROVED');
+    expect(tabById('IN_SAP_FLOW').id).toBe('IN_SAP_FLOW');
   });
 });
 
@@ -70,8 +71,10 @@ describe('criteria and the address', () => {
     expect(criteria('')).toEqual({
       tab: 'RESPONSIBLE',
       profitCenter: '',
-      fieldCode: '',
+      target: '',
       ruleId: '',
+      sapStatus: '',
+      heatersOnly: false,
       minAgeHours: 0,
       noteOnly: false,
       pageSize: DEFAULT_PAGE_SIZE,
@@ -79,11 +82,13 @@ describe('criteria and the address', () => {
   });
 
   it('read every part of the address', () => {
-    expect(criteria('tab=ACCOUNTABLE&pc=OP%20EOR&field=HEAT_DUTY&rule=HEATER_DUTY&age=72&note=1&size=50')).toEqual({
+    expect(criteria('tab=ACCOUNTABLE&pc=SYN%20PC&target=F:HEAT_DUTY&rule=SYN_RULE&sap=Mismatch&heaters=1&age=72&note=1&size=50')).toEqual({
       tab: 'ACCOUNTABLE',
-      profitCenter: 'OP EOR',
-      fieldCode: 'HEAT_DUTY',
-      ruleId: 'HEATER_DUTY',
+      profitCenter: 'SYN PC',
+      target: 'F:HEAT_DUTY',
+      ruleId: 'SYN_RULE',
+      sapStatus: 'Mismatch',
+      heatersOnly: true,
       minAgeHours: 72,
       noteOnly: true,
       pageSize: 50,
@@ -95,19 +100,19 @@ describe('criteria and the address', () => {
     expect(c).toMatchObject({ tab: 'RESPONSIBLE', minAgeHours: 0, noteOnly: false, pageSize: DEFAULT_PAGE_SIZE, profitCenter: '' });
   });
 
-  it('drop an age that means nothing on the approved and rejected tabs', () => {
-    expect(criteria('tab=APPROVED&age=72').minAgeHours).toBe(0);
+  it('drop an age that means nothing on the SAP-flow, closed and rejected tabs', () => {
+    expect(criteria('tab=IN_SAP_FLOW&age=72').minAgeHours).toBe(0);
     expect(criteria('tab=REJECTED&age=24').minAgeHours).toBe(0);
     expect(criteria('tab=RETURNED&age=24').minAgeHours).toBe(24);
-    expect(hasFilters(criteria('tab=APPROVED&age=72'))).toBe(false);
+    expect(hasFilters(criteria('tab=CLOSED&age=72'))).toBe(false);
   });
 
   it('write only what differs from the default, and never the row offset', () => {
     expect(queryFromCriteria(criteria(''))).toEqual({
-      tab: undefined, pc: undefined, field: undefined, rule: undefined, age: undefined, note: undefined, size: undefined,
+      tab: undefined, pc: undefined, target: undefined, rule: undefined, sap: undefined, heaters: undefined, age: undefined, note: undefined, size: undefined,
     });
-    const q = queryFromCriteria(criteria('tab=RETURNED&pc=OP%20EOR&age=24&note=1&size=100'));
-    expect(q).toEqual({ tab: 'RETURNED', pc: 'OP EOR', field: undefined, rule: undefined, age: '24', note: '1', size: '100' });
+    const q = queryFromCriteria(criteria('tab=RETURNED&pc=SYN%20PC&age=24&note=1&size=100'));
+    expect(q).toEqual({ tab: 'RETURNED', pc: 'SYN PC', target: undefined, rule: undefined, sap: undefined, heaters: undefined, age: '24', note: '1', size: '100' });
     expect(Object.keys(q)).not.toContain('offset');
   });
 
@@ -117,20 +122,22 @@ describe('criteria and the address', () => {
       criteriaKey(base),
       criteriaKey(criteria('tab=RETURNED')),
       criteriaKey(criteria('pc=X')),
-      criteriaKey(criteria('field=X')),
+      criteriaKey(criteria('target=X')),
+      criteriaKey(criteria('sap=X')),
+      criteriaKey(criteria('heaters=1')),
       criteriaKey(criteria('rule=X')),
       criteriaKey(criteria('age=24')),
       criteriaKey(criteria('note=1')),
       criteriaKey(criteria('size=50')),
     ]);
-    expect(keys.size).toBe(8);
+    expect(keys.size).toBe(10);
   });
 
   it('know when a filter is on, and clear them all while keeping the tab and page size', () => {
     expect(hasFilters(criteria('tab=RETURNED&size=50'))).toBe(false);
-    for (const q of ['pc=X', 'field=X', 'rule=X', 'age=24', 'note=1']) expect(hasFilters(criteria(q))).toBe(true);
-    const cleared = withoutFilters(criteria('tab=RETURNED&size=50&pc=X&field=Y&rule=Z&age=24&note=1'));
-    expect(cleared).toMatchObject({ tab: 'RETURNED', pageSize: 50, profitCenter: '', fieldCode: '', ruleId: '', minAgeHours: 0, noteOnly: false });
+    for (const q of ['pc=X', 'target=X', 'rule=X', 'sap=X', 'heaters=1', 'age=24', 'note=1']) expect(hasFilters(criteria(q))).toBe(true);
+    const cleared = withoutFilters(criteria('tab=RETURNED&size=50&pc=X&target=Y&rule=Z&sap=S&heaters=1&age=24&note=1'));
+    expect(cleared).toMatchObject({ tab: 'RETURNED', pageSize: 50, profitCenter: '', target: '', ruleId: '', sapStatus: '', heatersOnly: false, minAgeHours: 0, noteOnly: false });
   });
 
   it('start another tab with no filter, because the filter choices belong to the tab\'s own rows', () => {
@@ -171,7 +178,8 @@ describe('describing a row', () => {
     expect(statusView('PENDING_RESPONSIBLE')).toEqual({ label: 'Awaiting responsible', tone: 'warning' });
     expect(statusView('PENDING_ACCOUNTABLE')).toEqual({ label: 'Awaiting accountable', tone: 'warning' });
     expect(statusView('RETURNED').tone).toBe('info');
-    expect(statusView('APPROVED').tone).toBe('success');
+    expect(statusView('APPROVED').tone).toBe('info');
+    expect(statusView('SAP_VERIFIED').tone).toBe('success');
     expect(statusView('CANCELLED').label).toBe('Withdrawn');
     expect(statusView('SOMETHING_NEW')).toEqual({ label: 'something new', tone: 'neutral' });
   });
@@ -262,19 +270,27 @@ describe('paging text', () => {
 
 describe('the bulk result', () => {
   it('says nothing about a request whose update of the golden record went through', () => {
-    const a = bulkAnswer([{ id: 1, merge: { outcome: 'APPLIED', message: 'ok' } }, { id: 2, merge: { outcome: 'ALREADY_APPLIED', message: null } }]);
-    expect(a.results.map(mergeNote)).toEqual([null, null]);
+    const a = bulkAnswer([{ id: 1, apply: { outcome: 'APPLIED', message: 'ok' } }, { id: 2, apply: { outcome: 'ALREADY_APPLIED', message: null } }]);
+    expect(a.results.map(applyNote)).toEqual([null, null]);
   });
 
-  it('says the update is pending, with the merge\'s own words, when it did not complete', () => {
-    const a = bulkAnswer([{ id: 1, merge: { outcome: 'ERROR', message: 'merge not yet implemented' } }]);
-    expect(mergeNote(a.results[0]!)).toBe('approved; update of the golden record pending: merge not yet implemented');
+  it('says the update is pending, in the server words, when it did not complete', () => {
+    const a = bulkAnswer([{ id: 1, apply: { outcome: 'ERROR', message: 'gold build not reachable' } }]);
+    expect(applyNote(a.results[0]!)).toBe('approved; not yet in gold: gold build not reachable');
   });
 
-  it('falls back to the outcome when the merge gave no message, and says nothing for a request that was not approved', () => {
-    const a = bulkAnswer([{ id: 1, merge: { outcome: 'STALE', message: null } }, { id: 2, reason: 'checks failed', merge: { outcome: 'ERROR', message: 'x' } }, { id: 3 }]);
-    expect(mergeNote(a.results[0]!)).toBe('approved; update of the golden record pending: STALE');
-    expect(mergeNote(a.results[1]!)).toBeNull();
-    expect(mergeNote(a.results[2]!)).toBeNull(); // a final approval always has a merge; a first-stage one has none
+  it('words a stale and a deferred apply, and says nothing for a request that was not approved', () => {
+    const a = bulkAnswer([
+      { id: 1, apply: { outcome: 'STALE', message: null } },
+      { id: 2, reason: 'checks failed', apply: { outcome: 'ERROR', message: 'x' } },
+      { id: 3 },
+      { id: 4, apply: { outcome: 'DEFERRED', message: null } },
+      { id: 5, apply: { outcome: 'NOT_ELIGIBLE', message: null } },
+    ]);
+    expect(applyNote(a.results[0]!)).toMatch(/stale/);
+    expect(applyNote(a.results[1]!)).toBeNull();
+    expect(applyNote(a.results[2]!)).toBeNull(); // a first-stage approval has no apply
+    expect(applyNote(a.results[3]!)).toMatch(/nightly build/);
+    expect(applyNote(a.results[4]!)).toBe('approved; not yet in gold: NOT_ELIGIBLE');
   });
 });

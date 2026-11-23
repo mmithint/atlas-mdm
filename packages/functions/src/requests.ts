@@ -1,21 +1,18 @@
 /**
- * The request write path's functions (APP-3; FINAL PLAN/01 section 2.2 and 6.8, 03 APP-3 step 7).
+ * The request write path's functions (APP-3; MIG-3 on the version-2 contract, FINAL_PLAN_2.0/03 sections 4.2 to 4.4, 6.3).
  *
- *   createChangeRequest  -> app.usp_request_create
- *   decideRequest        -> app.usp_request_decide, then (after a final approval) the merge into gold
- *                           gold.usp_apply_approved_change and app.usp_request_record_merge
- *   bulkApprove          -> app.usp_request_bulk_decide (+ a merge per final approval)
- *   resubmitRequest      -> app.usp_request_resubmit
+ *   createChangeRequest  -> app.usp_request_create          (an ATLAS id and a target code from getRequestFormOptions)
+ *   decideRequest        -> app.usp_request_decide, then, after a final approval, app.usp_request_apply_approved
+ *   bulkApprove          -> app.usp_request_bulk_decide, then app.usp_request_apply_approved_batch (time budget)
+ *   resubmitRequest      -> app.usp_request_resubmit          (also "provide a value" for a NEEDS_VALUE request)
  *   cancelRequest        -> app.usp_request_cancel
- *   getRequestChecks     -> app.usp_request_checks      (a read, for the approver's screen)
- *   getRequestEvidence   -> app.usp_request_evidence    (a read, the snapshot kept on the CREATED event)
+ *   getRequestChecks     -> app.usp_request_checks            (a read)
+ *   getRequestEvidence   -> app.usp_request_evidence          (a read)
  *
- * Functions are thin (decision D-03): they check their inputs, find out who is calling (the verified token's user
- * id, never anything the browser says), run ONE business procedure and hand the answer back as typed data. The
- * shared runner and the answer envelope (ok, status, error, errorCode, userId, timing; failures are returned,
- * never thrown) live in runner.ts since APP-4, where they are described. The merge after a final approval is the
- * one extra step here, and it is the plan's own: 01 section 2.2, "the merge is a separate step after the approval
- * commits".
+ * Functions are thin (D-03): they check their inputs, find out who is calling (the verified token, never the browser's
+ * word), run ONE business procedure and hand the answer back. The apply after a final approval is the one accepted
+ * second call (03 section 4.4): the approval commits first and is never undone by the apply; the apply's failure is
+ * reported in `apply`, not thrown.
  *
  * Names and counts only in the log: an e-mail address, a value or a reason can be client data.
  */
@@ -24,10 +21,8 @@ import type { ConnectionPool } from 'mssql';
 
 import { describeSqlError } from './sql.js';
 import {
-  FIELD_CODE,
   InputError,
   act,
-  clip,
   invalid,
   num,
   on,
@@ -46,16 +41,16 @@ import {
 // The answers (flat on purpose: the generated contract in types.ts is compared with them)
 // ---------------------------------------------------------------------------
 
-/** What the merge into gold answered, and whether the app recorded it. */
-export interface MergeResult {
-  /** APPLIED, STALE, ALREADY_APPLIED, NOT_ELIGIBLE or ERROR (also when the call itself failed). */
+/** What applying the approved change in gold answered (app.usp_request_apply_approved). */
+export interface ApplyResult {
+  /** APPLIED, ALREADY_APPLIED, STALE, NOT_ELIGIBLE, ERROR, DEFERRED (bulk: the time budget was spent), or SKIPPED. */
   outcome: string;
+  /** Gold's sync status: PendingSAP, AtlasOnly, Stale, ...; null when gold did not answer. */
+  syncStatus: string | null;
+  /** The request's status afterwards: APPLIED, ATLAS_ONLY, STALE, or still APPROVED. */
+  newStatus: string | null;
+  buildRunId: number | null;
   message: string | null;
-  goldenVersionId: number | null;
-  /** MERGED, MERGE_STALE, COMMENTED or ALREADY_RECORDED; null when recording failed (see `error`). */
-  recorded: string | null;
-  /** Why the merge or its recording could not be completed; null when both worked. */
-  error: string | null;
 }
 
 export interface CreateRequestResult {
@@ -67,7 +62,7 @@ export interface CreateRequestResult {
   timing: Timing;
   requestId: number | null;
   requestRef: string | null;
-  /** CREATED, DUPLICATE_SUPPRESSED (the open request that already proposes it is returned) or BLOCKED_INCOMPATIBLE. */
+  /** CREATED, DUPLICATE_SUPPRESSED (the request that already proposes it is returned) or BLOCKED_INCOMPATIBLE. */
   outcome: string | null;
   responsibleGroup: string | null;
   accountableGroup: string | null;
@@ -86,9 +81,9 @@ export interface DecideRequestResult {
   previousStatus: string | null;
   newStatus: string | null;
   stage: string | null;
-  /** True when this was the final approval and the merge into gold was attempted (see `merge`). */
-  needsMerge: boolean;
-  merge: MergeResult | null;
+  /** True when this was the final approval: app.approved_change was written and the apply was attempted (`apply`). */
+  needsApply: boolean;
+  apply: ApplyResult | null;
 }
 
 export interface BulkRow {
@@ -99,7 +94,7 @@ export interface BulkRow {
   newStatus: string | null;
   /** Why it was skipped (the refusal text of the decision procedure); null when decided. */
   reason: string | null;
-  merge: MergeResult | null;
+  apply: ApplyResult | null;
 }
 
 export interface BulkApproveResult {
@@ -179,17 +174,21 @@ export interface RequestEvidenceResult {
 // ---------------------------------------------------------------------------
 
 const MAX_BULK = 100;
+/** ATLAS ids: int; negative ids are the dev mirror's synthetic rows (D-32), so they are valid. */
+export const ATLAS_ID_MIN = -2_147_483_648;
+export const ATLAS_ID_MAX = 2_147_483_647;
+/** F:<field>, H:<table>.<column>, C:<class|*>:<characteristic>, K:<class> (03 section 4.2). The procedure checks the list. */
+export const TARGET_CODE = /^[FHCK]:[A-Za-z0-9_.*:+ -]{1,197}$/;
 
 export interface CreateRequestInput {
   /** MANUAL (desktop) or FIELD (field view). Rule and import requests are made by the system, never from the browser. */
   source: string;
   entityType: string;
-  /** The heater; use -1 for a FLOC request. 0 is a valid heater id. */
-  equipmentId: number;
-  /** The FLOC (FLOC requests); empty for a heater. */
-  functionalLocation: string;
-  fieldCode: string;
-  /** The value the person saw; empty when the field was blank. */
+  /** The ATLAS id of the equipment or FLOC (atlas_equipment_id / atlas_floc_id). */
+  atlasEntityId: number;
+  /** A target code from getRequestFormOptions. */
+  targetCode: string;
+  /** The value the person saw; empty = the current golden value (the procedure reads it). */
   oldValue: string;
   newValue: string;
   reason: string;
@@ -201,9 +200,8 @@ export interface CreateRequestInput {
 interface CheckedCreate {
   source: string;
   entityType: string;
-  equipmentId: number | null;
-  functionalLocation: string | null;
-  fieldCode: string;
+  atlasEntityId: number;
+  targetCode: string;
   oldValue: string | null;
   newValue: string;
   reason: string;
@@ -214,21 +212,14 @@ interface CheckedCreate {
 export function checkCreate(input: CreateRequestInput): CheckedCreate {
   const source = word('The source', input.source, ['MANUAL', 'FIELD']);
   const entityType = word('The entity type', input.entityType, ['EQUIPMENT', 'FLOC']);
-  const functionalLocation = text('The functional location', input.functionalLocation, 40);
-  let equipmentId: number | null = null;
-  if (entityType === 'EQUIPMENT') {
-    equipmentId = whole('The heater id', input.equipmentId, 0, 2_147_483_647);
-  } else if (functionalLocation === '') {
-    throw new InputError('The functional location is required for a location request.');
-  }
-  const fieldCode = text('The field', input.fieldCode, 64, true);
-  if (!FIELD_CODE.test(fieldCode)) throw new InputError('The field is not a field code.');
+  const atlasEntityId = whole('The ATLAS id', input.atlasEntityId, ATLAS_ID_MIN, ATLAS_ID_MAX);
+  const targetCode = text('The target', input.targetCode, 200, true);
+  if (!TARGET_CODE.test(targetCode)) throw new InputError('The target is not a target code.');
   return {
     source,
     entityType,
-    equipmentId,
-    functionalLocation: entityType === 'FLOC' ? functionalLocation : null,
-    fieldCode,
+    atlasEntityId,
+    targetCode,
     oldValue: orNull(text('The old value', input.oldValue, 400)),
     newValue: text('The new value', input.newValue, 400, true),
     reason: text('The reason', input.reason, 400, true),
@@ -237,60 +228,39 @@ export function checkCreate(input: CreateRequestInput): CheckedCreate {
   };
 }
 
-const MERGE_OUTCOMES = ['APPLIED', 'STALE', 'ALREADY_APPLIED', 'NOT_ELIGIBLE', 'ERROR'] as const;
-
 // ---------------------------------------------------------------------------
-// The merge into gold, after a final approval (01 section 2.2, 6.5)
+// The apply in gold, after a final approval (03 section 4.4)
 // ---------------------------------------------------------------------------
 
 /**
- * Asks gold to apply an APPROVED request and records the answer on the request's history. Neither step can undo
- * the approval, and neither throws: a failure of either comes back in the result, because the approval has already
- * committed (01 section 2.2: "an approval is never rolled back because a merge found a stale value").
- * The data engineer's real procedure replaces the stub (answers ERROR "merge not yet implemented") with the same
- * signature, so this code does not change when it arrives.
+ * Applies ONE approved request in gold (the stand-in until gate G2) through app.usp_request_apply_approved, which maps
+ * the answer to the request's status. Never throws: the approval has already committed, so a failure is reported.
  */
-export async function mergeAfterApproval(pool: ConnectionPool, requestId: number): Promise<MergeResult> {
-  let outcome = 'ERROR';
-  let message: string | null = null;
-  let goldenVersionId: number | null = null;
+export async function applyAfterApproval(pool: ConnectionPool, requestId: number, actor: string): Promise<ApplyResult> {
   try {
-    const merged = await pool
+    const r = await pool
       .request()
       .input('request_id', sql.BigInt, String(requestId))
-      .input('actor', sql.NVarChar(256), 'system:merge')
-      .execute<Row>('gold.usp_apply_approved_change');
-    const row = merged.recordset?.[0];
-    const answered = (str(row?.['outcome']) ?? '').toUpperCase();
-    outcome = (MERGE_OUTCOMES as readonly string[]).includes(answered) ? answered : 'ERROR';
-    message = str(row?.['message']);
-    if (outcome === 'ERROR' && answered !== 'ERROR') message = `The merge answered "${answered || 'nothing'}".`;
-    goldenVersionId = num(row?.['golden_version_id']);
-  } catch (err) {
-    const info = describeSqlError(err);
-    message = `The merge could not be called (${info.number ?? 'no error number'}): ${info.message}`;
-    console.error(`merge after approval failed: ${info.number ?? 'no number'}`);
-  }
-
-  try {
-    const recorded = await pool
-      .request()
-      .input('request_id', sql.BigInt, String(requestId))
-      .input('outcome', sql.NVarChar(16), outcome)
-      .input('message', sql.NVarChar(400), message === null ? null : clip(message, 400))
-      .input('golden_version_id', sql.Int, goldenVersionId)
-      .input('actor', sql.NVarChar(256), 'system:merge')
-      .execute<Row>('app.usp_request_record_merge');
-    return { outcome, message, goldenVersionId, recorded: str(recorded.recordset?.[0]?.['recorded']), error: null };
-  } catch (err) {
-    const info = describeSqlError(err);
-    console.error(`recording the merge failed: ${info.number ?? 'no number'}`);
+      .input('actor', sql.NVarChar(256), actor)
+      .input('emit_result', sql.Bit, 1)
+      .execute<Row>('app.usp_request_apply_approved');
+    const row = r.recordset?.[0];
     return {
-      outcome,
-      message,
-      goldenVersionId,
-      recorded: null,
-      error: `The merge outcome could not be recorded (${info.number ?? 'no error number'}): ${info.message}`,
+      outcome: str(row?.['outcome']) ?? 'ERROR',
+      syncStatus: str(row?.['sync_status']),
+      newStatus: str(row?.['new_status']),
+      buildRunId: num(row?.['build_run_id']),
+      message: str(row?.['message']),
+    };
+  } catch (err) {
+    const info = describeSqlError(err);
+    console.error(`apply after approval failed: ${info.number ?? 'no number'}`);
+    return {
+      outcome: 'ERROR',
+      syncStatus: null,
+      newStatus: 'APPROVED',
+      buildRunId: null,
+      message: `The change was approved but could not be applied in gold (${info.number ?? 'no error number'}): ${info.message}`,
     };
   }
 }
@@ -324,13 +294,12 @@ export async function runCreateRequest(
       .request()
       .input('source_type', sql.NVarChar(20), c.source)
       .input('entity_type', sql.NVarChar(10), c.entityType)
-      .input('field_code', sql.NVarChar(64), c.fieldCode)
-      .input('new_value', sql.NVarChar(400), c.newValue)
+      .input('atlas_entity_id', sql.Int, c.atlasEntityId)
+      .input('target_code', sql.NVarChar(200), c.targetCode)
       .input('reason', sql.NVarChar(400), c.reason)
       .input('requested_by', sql.NVarChar(256), email)
-      .input('equipment_id', sql.Int, c.equipmentId)
-      .input('functional_location', sql.NVarChar(40), c.functionalLocation)
       .input('old_value', sql.NVarChar(400), c.oldValue)
+      .input('new_value', sql.NVarChar(400), c.newValue)
       .input('comment', sql.NVarChar(1000), c.comment)
       .input('evidence_json', sql.NVarChar(4000), c.evidenceJson)
       .input('emit_result', sql.Bit, 1)
@@ -357,8 +326,8 @@ const EMPTY_DECIDE = {
   previousStatus: null,
   newStatus: null,
   stage: null,
-  needsMerge: false,
-  merge: null,
+  needsApply: false,
+  apply: null,
 } as const;
 
 export interface DecideInput {
@@ -369,10 +338,7 @@ export interface DecideInput {
   comment: string;
   /** The status the screen showed; the procedure refuses when the request has moved on. Empty = do not check. */
   expectedStatus: string;
-  /**
-   * RETURN only: the e-mail of the person to return it to (one of the detail's `returnCandidates`). Empty = the
-   * default recipient. The procedure checks it (app.fn_return_candidates); refused with 50137 otherwise.
-   */
+  /** RETURN only: the e-mail of the person to return it to (one of the detail's `returnCandidates`). Empty = the default. */
   returnTo: string;
 }
 
@@ -407,18 +373,18 @@ export async function runDecideRequest(
       .input('emit_result', sql.Bit, 1)
       .execute<Row>('app.usp_request_decide');
     const row = r.recordset?.[0];
-    const needsMerge = on(row?.['needs_merge']);
-    // The decision has committed. Only now is the merge attempted; its failure is reported, not thrown.
-    const merge = needsMerge ? await mergeAfterApproval(pool, id) : null;
+    const needsApply = on(row?.['needs_apply']);
+    // The decision has committed (with app.approved_change). Only now is the change applied in gold.
+    const apply = needsApply ? await applyAfterApproval(pool, id, email) : null;
     return {
       requestId: num(row?.['request_id']),
       requestRef: str(row?.['request_ref']),
       decision: str(row?.['decision']),
       previousStatus: str(row?.['previous_status']),
-      newStatus: str(row?.['new_status']),
+      newStatus: apply?.newStatus ?? str(row?.['new_status']),
       stage: str(row?.['stage']),
-      needsMerge,
-      merge,
+      needsApply,
+      apply,
     };
   });
 }
@@ -471,18 +437,49 @@ export async function runBulkApprove(
 
     const results: BulkRow[] = [];
     for (const row of r.recordset ?? []) {
-      const requestId = num(row['request_id']);
       const decided = str(row['outcome']) === 'DECIDED';
-      // Every final approval is merged on its own, one after the other, as a single approval is.
-      const merge = decided && on(row['needs_merge']) && requestId !== null ? await mergeAfterApproval(pool, requestId) : null;
       results.push({
-        requestId,
+        requestId: num(row['request_id']),
         requestRef: str(row['request_ref']),
         outcome: decided ? 'DECIDED' : 'SKIPPED',
         newStatus: str(row['new_status']),
         reason: str(row['reason']),
-        merge,
+        apply: null,
       });
+    }
+
+    // The final approvals have committed. Apply them in one batch call within the time budget (the rest: DEFERRED,
+    // applied by the nightly build). A failure of the batch call is reported on every row, never thrown.
+    const toApply = (r.recordset ?? []).filter((row) => str(row['outcome']) === 'DECIDED' && on(row['needs_apply'])).map((row) => num(row['request_id']));
+    if (toApply.length > 0) {
+      try {
+        const b = await pool
+          .request()
+          .input('request_ids', sql.NVarChar(4000), toApply.join(','))
+          .input('actor', sql.NVarChar(256), email)
+          .execute<Row>('app.usp_request_apply_approved_batch');
+        for (const a of b.recordset ?? []) {
+          const target = results.find((x) => x.requestId === num(a['request_id']));
+          if (!target) continue;
+          target.apply = {
+            outcome: str(a['outcome']) ?? 'ERROR',
+            syncStatus: str(a['sync_status']),
+            newStatus: str(a['new_status']),
+            buildRunId: num(a['build_run_id']),
+            message: str(a['message']),
+          };
+          target.newStatus = target.apply.newStatus ?? target.newStatus;
+        }
+      } catch (err) {
+        const info = describeSqlError(err);
+        console.error(`bulk apply failed: ${info.number ?? 'no number'}`);
+        for (const x of results) {
+          if (toApply.includes(x.requestId)) {
+            x.apply = { outcome: 'ERROR', syncStatus: null, newStatus: 'APPROVED', buildRunId: null,
+              message: `Approved, but the apply in gold could not be called (${info.number ?? 'no error number'}): ${info.message}` };
+          }
+        }
+      }
     }
     const decidedCount = results.filter((x) => x.outcome === 'DECIDED').length;
     return { decided: decidedCount, skipped: results.length - decidedCount, results };

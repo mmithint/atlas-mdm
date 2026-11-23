@@ -333,7 +333,7 @@ JOIN sys.objects o ON o.object_id = c.object_id AND o.type = N'U'
 JOIN sys.schemas s ON s.schema_id = o.schema_id AND s.name = N'app'
 JOIN sys.types t ON t.user_type_id = c.user_type_id;
 
-DECLARE @table nvarchar(128), @detail nvarchar(2000), @mismatch int;
+DECLARE @table nvarchar(128), @detail nvarchar(2000), @mismatch int, @ncols int;
 
 DECLARE table_cursor CURSOR LOCAL FAST_FORWARD FOR
     SELECT DISTINCT table_name FROM #expected ORDER BY table_name;
@@ -411,8 +411,10 @@ BEGIN
             SET @mismatch += 1;
         END
 
+        -- PRINT takes plain values only (Fabric engine rule 2, Msg 1046): count first
+        SET @ncols = (SELECT COUNT(*) FROM #expected WHERE table_name = @table);
         IF @mismatch = 0
-            PRINT 'OK  t_app_schema ' + @table + ': ' + CAST((SELECT COUNT(*) FROM #expected WHERE table_name = @table) AS varchar(10)) + ' columns match';
+            PRINT 'OK  t_app_schema ' + @table + ': ' + CAST(@ncols AS varchar(10)) + ' columns match';
         ELSE
             SET @failed += 1;
     END

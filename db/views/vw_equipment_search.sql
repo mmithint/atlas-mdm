@@ -1,71 +1,87 @@
 /* =====================================================================
-   app.vw_equipment_search      APP-2; FINAL PLAN/09 section 9; screens S-4 (search),
-                                S-6 (field view finds a heater with it)
+   app.vw_equipment_search      MIG-3 rewrite (FINAL_PLAN_2.0/09 section 9.2; decision D-34); screens S-4, S-6
    Single statement per file; CREATE OR ALTER, safe to run again.
+   Second-level view: reads first-level views and app tables only. Read through app.usp_equipment_search (D-17).
 
-   One row per heater: every column of gold.vw_equipment_current (FINAL PLAN/01 section
-   6.1, in the same order, same names, same types) plus three counters for the result list:
-
-     open_request_count  change requests on this heater that are still open (status not
-                         APPROVED, REJECTED or CANCELLED), counting requests on the heater
-                         itself and requests on its functional location (FLOC)
-     invalid_rule_count  NULL until APP-5. It will count the published rules whose latest
-                         successful run flags this heater (app.vw_equipment_rule_status).
-                         NULL means "not computed yet", not zero: the screen shows a dash
-                         ("blank values show as blank, never as zero", REF-13 to 21).
-                         APP-5 replaces this one line with the real count.
-     verification_pct    gold.vw_verification_score.verification_pct (0 to 100), NULL when
-                         the heater has no score row
-
-   The gold columns are listed without a CAST on purpose: they keep exactly the types the
-   contract gives them (db/tests/t_gold_contract.sql guards that), so a longer value from
-   the data engineer can never be cut short here. t_equipment_search.sql checks the types.
-
-   Key: equipment_id (ISNULL makes the view report it as never NULL, which the connector
-   needs for a declared key). Exposed through the connector: no nvarchar(max).
-   Reads gold.vw_equipment_current, gold.vw_verification_score and app.change_request.
+   One row per gold equipment (every equipment of ORCM, heaters or not; in_heater_population marks the heater
+   population, the search's default, D-34). Key: atlas_equipment_id, reported not nullable.
+     equipment_number_text      the SAP number as text, so it can be searched and filtered like the other columns
+     equipment_tag_number       the Tech ID (V-09, D-51)
+     atlas_floc_id, functional_location, floc_description   the FLOC the equipment is installed at
+     parent_functional_location the FLOC above it (gold.floc.parent_atlas_floc_id, V-25): the facility drill-down
+     primary_equip_class, class_count   app.vw_primary_class (H-20); primary_floc_class: the FLOC's primary class
+     in_heater_population, population_subgroup   membership of the population in setting HEATER_POPULATION_CODE
+     fired_unfired, heat_duty   the current values of the catalogue's FIRED_UNFIRED and HEAT_DUTY characteristics
+                                (any class; [INFERRED] names, V-10, WA-14 / WA-15)
+     open_request_count         decision-open requests on the equipment or on its FLOC
+     pending_sap_count          its approved requests not yet verified in SAP (APPROVED, APPLIED, SUBMITTED, SAP_MISMATCH,
+                                SAP_REJECTED)
+     invalid_rule_count         NULL until APP-5 (NULL = not computed, shown as a dash, never as zero)
+     verification_pct           NULL until APP-9a (app.vw_verification_score)
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_equipment_search
 AS
 SELECT
-    ISNULL(e.equipment_id, 0) AS equipment_id,
+    ISNULL(e.atlas_equipment_id, 0)                                   AS atlas_equipment_id,
     e.equipment_number,
+    CAST(CONVERT(nvarchar(20), e.equipment_number) AS nvarchar(20))   AS equipment_number_text,
     e.equipment_description,
-    e.functional_location,
-    e.floc_description,
-    e.superior_functional_location,
     e.equipment_tag_number,
-    e.equip_class,
+    e.functional_location,
+    e.atlas_floc_id,
+    f.functional_location_description                                 AS floc_description,
+    pf.functional_location                                            AS parent_functional_location,
+    pe.primary_class                                                  AS primary_equip_class,
+    CAST(ISNULL(pe.class_count, 0) AS int)                            AS class_count,
     e.class_type,
     e.object_type,
-    e.floc_class,
-    e.tech_object_type,
+    pfl.primary_class                                                 AS primary_floc_class,
     e.manufacturer,
     e.model_number,
     e.manufacturer_serial_number,
-    e.fired_unfired,
-    e.heat_duty_mmbtu_hr,
-    e.heat_duty_source,
     e.equipment_user_status,
-    e.floc_user_status,
+    e.user_status_primary,
     e.profit_center_name,
     e.planner_group,
-    e.heater_population_method,
-    e.golden_version_id,
-    e.last_changed_at_utc,
-    e.baseline_as_of_utc,
-    CAST(ISNULL(oc.n, 0) AS int)  AS open_request_count,
-    CAST(NULL AS int)             AS invalid_rule_count,
-    v.verification_pct            AS verification_pct
-FROM gold.vw_equipment_current AS e
-OUTER APPLY
-(
-    SELECT COUNT(*) AS n
-    FROM app.change_request AS r
-    WHERE r.request_status <> N'APPROVED'
-      AND r.request_status <> N'REJECTED'
-      AND r.request_status <> N'CANCELLED'
-      AND (r.equipment_id = e.equipment_id
-           OR (r.entity_type = N'FLOC' AND r.functional_location = e.functional_location))
-) AS oc
-LEFT JOIN gold.vw_verification_score AS v ON v.equipment_id = e.equipment_id;
+    e.planning_plant,
+    e.criticality,
+    e.record_origin,
+    e.sap_sync_status,
+    e.is_deleted,
+    e.is_inactive,
+    CAST(CASE WHEN pm.atlas_entity_id IS NULL THEN 0 ELSE 1 END AS bit) AS in_heater_population,
+    pm.subgroup                                                       AS population_subgroup,
+    CAST(fu.v AS nvarchar(70))                                        AS fired_unfired,
+    CAST(hd.v AS nvarchar(70))                                        AS heat_duty,
+    CAST(ISNULL(oc.n, 0) AS int)                                      AS open_request_count,
+    CAST(ISNULL(ps.n, 0) AS int)                                      AS pending_sap_count,
+    CAST(NULL AS int)                                                 AS invalid_rule_count,
+    CAST(NULL AS decimal(5,2))                                        AS verification_pct,
+    e.rebuilt_at_utc
+FROM app.vw_gold_equipment AS e
+LEFT JOIN app.vw_gold_floc AS f ON f.atlas_floc_id = e.atlas_floc_id
+LEFT JOIN app.vw_gold_floc AS pf ON pf.atlas_floc_id = f.parent_atlas_floc_id
+LEFT JOIN app.vw_primary_class AS pe ON pe.entity_type = N'EQUIPMENT' AND pe.atlas_entity_id = e.atlas_equipment_id
+LEFT JOIN app.vw_primary_class AS pfl ON pfl.entity_type = N'FLOC' AND pfl.atlas_entity_id = e.atlas_floc_id
+LEFT JOIN app.vw_gold_population_member AS pm
+       ON pm.entity_type = N'EQUIPMENT' AND pm.atlas_entity_id = e.atlas_equipment_id
+      AND pm.population_code = ISNULL((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'HEATER_POPULATION_CODE'), N'POV_HEATER')
+OUTER APPLY (SELECT TOP (1) c.characteristic_value AS v
+             FROM app.vw_gold_equipment_characteristic AS c
+             JOIN app.field_catalog AS fc ON fc.field_code = N'FIRED_UNFIRED' AND fc.characteristic_name = c.characteristic
+             WHERE c.atlas_equipment_id = e.atlas_equipment_id AND c.value_seq = 1
+             ORDER BY c.equip_class) AS fu
+OUTER APPLY (SELECT TOP (1) c.characteristic_value AS v
+             FROM app.vw_gold_equipment_characteristic AS c
+             JOIN app.field_catalog AS fc ON fc.field_code = N'HEAT_DUTY' AND fc.characteristic_name = c.characteristic
+             WHERE c.atlas_equipment_id = e.atlas_equipment_id AND c.value_seq = 1
+             ORDER BY c.equip_class) AS hd
+OUTER APPLY (SELECT COUNT(*) AS n
+             FROM app.change_request AS r
+             WHERE r.request_status IN (N'NEEDS_VALUE', N'PENDING_RESPONSIBLE', N'PENDING_ACCOUNTABLE', N'RETURNED')
+               AND (   (r.entity_type = N'EQUIPMENT' AND r.atlas_entity_id = e.atlas_equipment_id)
+                    OR (r.entity_type = N'FLOC' AND r.atlas_entity_id = e.atlas_floc_id))) AS oc
+OUTER APPLY (SELECT COUNT(*) AS n
+             FROM app.change_request AS r
+             WHERE r.request_status IN (N'APPROVED', N'APPLIED', N'SUBMITTED', N'SAP_MISMATCH', N'SAP_REJECTED')
+               AND r.entity_type = N'EQUIPMENT' AND r.atlas_entity_id = e.atlas_equipment_id) AS ps;

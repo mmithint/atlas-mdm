@@ -16,6 +16,7 @@ import {
   checkSearch,
   runEquipmentDetail,
   runEquipmentSearch,
+  runFlocDetail,
   type SearchRequest,
 } from './equipment.js';
 
@@ -73,17 +74,18 @@ const request = (over: Partial<SearchRequest> = {}): SearchRequest => ({
   sortDirection: 'desc',
   offset: 50,
   pageSize: 25,
+  population: 'POV_HEATER',
+  filtersJson: '',
   ...over,
 });
 
 const heaterRaw = {
-  equipment_id: 4,
+  atlas_equipment_id: -4,
   equipment_number: 'SYN-EQ-0004',
   equipment_tag_number: 'SYN-TAG-0004',
-  heat_duty_mmbtu_hr: 1.5,
-  golden_version_id: 1,
-  last_changed_at_utc: null,
-  baseline_as_of_utc: new Date('2000-01-01T00:00:00Z'),
+  heat_duty: '1.5',
+  is_deleted: null,
+  rebuilt_at_utc: new Date('2000-01-01T00:00:00Z'),
   open_request_count: 2,
   invalid_rule_count: null,
   verification_pct: 60,
@@ -97,8 +99,8 @@ beforeEach(() => {
 });
 
 describe('the contract sizes (FINAL PLAN/01 section 6.1 and 09 section 9)', () => {
-  it('carries 26, 29, 15, 9 and 7 columns', () => {
-    expect(COLUMN_COUNTS).toEqual({ equipment: 26, search: 29, floc: 15, fieldValue: 9, ownership: 7 });
+  it('carries the version-2 column counts', () => {
+    expect(COLUMN_COUNTS).toEqual({ search: 36, installedAt: 8, classRow: 5, characteristic: 11, openChange: 10, ownership: 7, flocDetail: 14 });
   });
 });
 
@@ -113,7 +115,15 @@ describe('checkSearch', () => {
       sortDirection: 'DESC',
       offset: 50,
       pageSize: 25,
+      population: 'POV_HEATER',
+      filtersJson: null,
     });
+  });
+
+  it('turns the filter boxes into snake_case JSON and checks the population', () => {
+    const c = checkSearch(request({ population: 'all', filtersJson: JSON.stringify([{ column: 'manufacturer', text: ' SYN ' }]) }));
+    expect(c.population).toBe('ALL');
+    expect(c.filtersJson).toBe('[{"column":"manufacturer","text":"SYN"}]');
   });
 
   it.each<[string, Partial<SearchRequest>]>([
@@ -131,6 +141,11 @@ describe('checkSearch', () => {
     ['a facility over 40 characters', { facility: 'x'.repeat(41) }],
     ['a search text that is not text', { searchText: 42 as unknown as string }],
     ['a page size that is not a number', { pageSize: '50' as unknown as number }],
+    ['an unknown population', { population: 'SOME' }],
+    ['filters that are not JSON', { filtersJson: '{oops' }],
+    ['filters that are not a list', { filtersJson: '{}' }],
+    ['a filter column with SQL in it', { filtersJson: '[{"column":"x; DROP","text":"a"}]' }],
+    ['more than 20 filters', { filtersJson: JSON.stringify(Array.from({ length: 21 }, () => ({ column: 'manufacturer', text: 'a' }))) }],
   ])('refuses %s', (_label, over) => {
     expect(() => checkSearch(request(over))).toThrow(/Invalid search/);
   });
@@ -176,6 +191,8 @@ describe('runEquipmentSearch', () => {
         sort_direction: 'DESC',
         offset: 50,
         page_size: 25,
+        filters_json: null,
+        population: 'POV_HEATER',
       },
       outputs: ['total_matches', 'has_more', 'truncated'],
     });
@@ -189,11 +206,11 @@ describe('runEquipmentSearch', () => {
     const r = await runEquipmentSearch(request(), TOKEN, getSqlToken);
     expect(r.rows).toHaveLength(1);
     const row = r.rows[0]!;
-    expect(row.equipmentId).toBe(4);
+    expect(row.atlasEquipmentId).toBe(-4);
     expect(row.equipmentTagNumber).toBe('SYN-TAG-0004');
-    expect(row.heatDutyMmbtuHr).toBe(1.5);
-    expect(row.lastChangedAtUtc).toBeNull();
-    expect(row.baselineAsOfUtc).toBe('2000-01-01T00:00:00.000Z');
+    expect(row.heatDuty).toBe('1.5');
+    expect(row.isDeleted).toBeNull();
+    expect(row.rebuiltAtUtc).toBe('2000-01-01T00:00:00.000Z');
     expect(row.manufacturer).toBeNull(); // not in the database row: a blank, never undefined
     expect(row.openRequestCount).toBe(2);
     expect(row.invalidRuleCount).toBeNull();
@@ -242,31 +259,16 @@ describe('runEquipmentSearch', () => {
 });
 
 describe('runEquipmentDetail', () => {
-  const flocRaw = { functional_location: 'SYN-FL-0004', level1_id: 'SYN-ORG', level2_id: 'SYN-BU-02', golden_version_id: 1 };
-  const valueRaw = {
-    equipment_field_key: '4|HEAT_DUTY',
-    equipment_id: 4,
-    field_code: 'HEAT_DUTY',
-    current_value: '1.5000',
-    baseline_value: '1.5000',
-    unit: 'MMBTU/hr',
-    value_source: 'STATED',
-    last_request_id: BigInt(123456789012),
-    last_changed_at_utc: new Date('2026-11-14T10:00:00Z'),
-  };
-  const ownerRaw = {
-    field_ownership_key: 'EQUIPMENT|HEAT_DUTY',
-    entity_type: 'EQUIPMENT',
-    field_code: 'HEAT_DUTY',
-    label: 'Heat duty',
-    responsible_role: 'Operations-IOC',
-    accountable_role: 'SAPBusinessSupport',
-    route_id: 3,
-  };
+  const flocRaw = { atlas_floc_id: -1004, functional_location: 'SYN-FL-0004', primary_floc_class: 'SYN_FLOC' };
+  const classRaw = { class_seq: 1, class_name: 'SYN_HEATER', class_description: null, is_primary: true, sap_sync_status: 'InSync' };
+  const charRaw = { class_name: 'SYN_HEATER', characteristic: 'SYN_CHAR', data_type: 'CHAR', current_value: 'A', has_value_list: false, has_definition: true };
+  const changeRaw = { request_id: BigInt(12), request_ref: 'CR-000012', request_status: 'APPLIED', status_group: 'SAP_FLOW', target_label: 'Manufacturer', target_key: 'F:MANUFACTURER', sap_status: 'PendingSAP', requested_at_utc: new Date('2026-11-14T10:00:00Z') };
+  const ownerRaw = { field_ownership_key: 'EQUIPMENT|HEAT_DUTY', entity_type: 'EQUIPMENT', field_code: 'HEAT_DUTY', label: 'Heat duty', responsible_role: 'Operations-IOC', accountable_role: 'SAPBusinessSupport', route_id: 3 };
+  const six = () => ({ recordsets: [[heaterRaw], [flocRaw], [classRaw], [charRaw], [changeRaw], [ownerRaw]] });
 
   it('refuses a caller who is not signed in, and a bad id, before touching the database', async () => {
-    expect((await runEquipmentDetail(4, undefined, getSqlToken)).error).toMatch(/not signed in/);
-    for (const bad of [-1, 1.5, Number.NaN, 2_147_483_648, '4' as unknown as number]) {
+    expect((await runEquipmentDetail(-4, undefined, getSqlToken)).error).toMatch(/not signed in/);
+    for (const bad of [1.5, Number.NaN, 2_147_483_648, -2_147_483_649, '4' as unknown as number]) {
       const r = await runEquipmentDetail(bad, TOKEN, getSqlToken);
       expect(r.error).toMatch(/Invalid request/);
       expect(r.found).toBe(false);
@@ -277,80 +279,88 @@ describe('runEquipmentDetail', () => {
   it('says what it received when it refuses an id, without printing an object\'s contents', async () => {
     const said = async (value: unknown) => (await runEquipmentDetail(value as number, TOKEN, getSqlToken)).error;
     expect(await said('4')).toContain('received string 4');
-    expect(await said(-3)).toContain('received number -3');
     expect(await said(null)).toContain('received null');
-    expect(await said(undefined)).toContain('received undefined');
     const object = await said({ accessToken: 'secret-value', Tokens: {} });
     expect(object).toContain('an object with the keys accessToken, Tokens');
     expect(object).not.toContain('secret-value');
   });
 
-  it('accepts id 0 and the largest int: the stub\'s first heater is id 0 (found 15 Nov), and existence is the procedure\'s answer', async () => {
-    for (const id of [0, 2_147_483_647]) {
-      const { calls } = makePool({ recordsets: [[], [], [], []] });
+  it('accepts negative (synthetic), zero and the largest int ids: existence is the procedure\'s answer', async () => {
+    for (const id of [-2_147_483_648, -4, 0, 2_147_483_647]) {
+      const { calls } = makePool({ recordsets: [[], [], [], [], [], []] });
       const r = await runEquipmentDetail(id, TOKEN, getSqlToken);
       expect(r.error).toBeNull();
-      expect(calls[0]?.inputs).toEqual({ equipment_id: id });
+      expect(calls[0]).toEqual({ proc: 'app.usp_equipment_detail', inputs: { atlas_equipment_id: id }, outputs: [] });
     }
   });
 
-  it('runs the one procedure with the id', async () => {
-    const { calls } = makePool({ recordsets: [[], [], [], []] });
-    await runEquipmentDetail(4, TOKEN, getSqlToken);
-    expect(calls).toEqual([{ proc: 'app.usp_equipment_detail', inputs: { equipment_id: 4 }, outputs: [] }]);
-  });
-
-  it('maps the four result sets', async () => {
-    makePool({ recordsets: [[heaterRaw], [flocRaw], [valueRaw], [ownerRaw]] });
-    const r = await runEquipmentDetail(4, TOKEN, getSqlToken);
+  it('maps the six result sets', async () => {
+    makePool(six());
+    const r = await runEquipmentDetail(-4, TOKEN, getSqlToken);
+    expect(r.error).toBeNull();
     expect(r.found).toBe(true);
-    expect(r.heater?.equipmentNumber).toBe('SYN-EQ-0004');
-    expect(Object.keys(r.heater ?? {})).toHaveLength(COLUMN_COUNTS.equipment);
-    expect(r.floc?.functionalLocation).toBe('SYN-FL-0004');
-    expect(r.floc?.level1Id).toBe('SYN-ORG'); // level1_id -> level1Id
-    expect(r.floc?.level3Id).toBeNull();
-    expect(Object.keys(r.floc ?? {})).toHaveLength(COLUMN_COUNTS.floc);
-    expect(r.fieldValues).toHaveLength(1);
-    expect(r.fieldValues[0]?.lastRequestId).toBe('123456789012'); // bigint travels as text
-    expect(r.fieldValues[0]?.lastChangedAtUtc).toBe('2026-11-14T10:00:00.000Z');
-    expect(r.ownership[0]).toMatchObject({ fieldCode: 'HEAT_DUTY', responsibleRole: 'Operations-IOC', routeId: 3 });
-    expect(Object.keys(r.ownership[0] ?? {})).toHaveLength(COLUMN_COUNTS.ownership);
+    expect(r.equipment?.equipmentNumber).toBe('SYN-EQ-0004');
+    expect(Object.keys(r.equipment ?? {})).toHaveLength(COLUMN_COUNTS.search);
+    expect(r.floc).toMatchObject({ atlasFlocId: -1004, functionalLocation: 'SYN-FL-0004', flocDescription: null });
+    expect(Object.keys(r.floc ?? {})).toHaveLength(COLUMN_COUNTS.installedAt);
+    expect(r.classes[0]).toEqual({ classSeq: 1, className: 'SYN_HEATER', classDescription: null, isPrimary: true, sapSyncStatus: 'InSync' });
+    expect(r.characteristics[0]).toMatchObject({ characteristic: 'SYN_CHAR', currentValue: 'A', unit: null });
+    expect(Object.keys(r.characteristics[0] ?? {})).toHaveLength(COLUMN_COUNTS.characteristic);
+    expect(r.openChanges[0]).toMatchObject({ requestId: '12', sapStatus: 'PendingSAP', requestedAtUtc: '2026-11-14T10:00:00.000Z' });
+    expect(r.ownership[0]).toMatchObject({ fieldCode: 'HEAT_DUTY', routeId: 3 });
   });
 
-  it('says "not found" for an id with no heater, and still carries the owners', async () => {
-    makePool({ recordsets: [[], [], [], [ownerRaw]] });
-    const r = await runEquipmentDetail(999999, TOKEN, getSqlToken);
-    expect(r.found).toBe(false);
-    expect(r.heater).toBeNull();
-    expect(r.floc).toBeNull();
-    expect(r.fieldValues).toEqual([]);
+  it('says "not found" for an id with no equipment, and still carries the owners', async () => {
+    makePool({ recordsets: [[], [], [], [], [], [ownerRaw]] });
+    const r = await runEquipmentDetail(-999999, TOKEN, getSqlToken);
+    expect(r).toMatchObject({ found: false, equipment: null, floc: null, classes: [], characteristics: [] });
     expect(r.ownership).toHaveLength(1);
   });
 
-  it('copes with a heater that has no location row', async () => {
-    makePool({ recordsets: [[heaterRaw], [], [valueRaw], [ownerRaw]] });
-    const r = await runEquipmentDetail(4, TOKEN, getSqlToken);
-    expect(r.found).toBe(true);
-    expect(r.floc).toBeNull();
-  });
-
-  it('closes the connection when the database fails, and returns the failure as `error`', async () => {
+  it('closes the connection when the database fails, and returns the failure as error, without the token', async () => {
     const { close } = makePool(null, new Error('boom'));
-    const r = await runEquipmentDetail(4, TOKEN, getSqlToken);
-    expect(r.error).toMatch(/Could not read the equipment/);
-    expect(r.error).toContain('boom');
-    expect(r).toMatchObject({ found: false, heater: null, floc: null, fieldValues: [], ownership: [] });
+    const r = await runEquipmentDetail(-4, TOKEN, getSqlToken);
+    expect(r.error).toMatch(/Could not read the equipment.*boom/);
+    expect(r.error).not.toContain('sql-token-value');
+    expect(r).toMatchObject({ found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [] });
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('returns a mistake while shaping the answer as `error` too, so it is never lost', async () => {
-    makePool({ recordsets: [[heaterRaw], [], [null], []] }); // a field-value row that is not a row at all
-    const r = await runEquipmentDetail(4, TOKEN, getSqlToken);
-    expect(r.error).not.toBeNull();
+  it('returns a mistake while shaping the answer as error too, so it is never lost', async () => {
+    makePool({ recordsets: [[heaterRaw], [], [null], [], [], []] });
+    expect((await runEquipmentDetail(-4, TOKEN, getSqlToken)).error).not.toBeNull();
+  });
+});
+
+describe('runFlocDetail', () => {
+  const flocRaw = { atlas_floc_id: -1004, functional_location: 'SYN-FL-0004', parent_atlas_floc_id: -1000, hierarchy_depth: 3, latitude: null };
+  const equipRaw = { atlas_equipment_id: -4, equipment_number: 'SYN-EQ-0004', in_heater_population: true, open_request_count: 1, extra: 1 };
+  const childRaw = { atlas_floc_id: -1005, functional_location: 'SYN-FL-0005', flocDescription: null };
+
+  it('refuses a caller who is not signed in, and a bad id, before touching the database', async () => {
+    expect((await runFlocDetail(-1004, undefined, getSqlToken)).error).toMatch(/not signed in/);
+    expect((await runFlocDetail(1.5, TOKEN, getSqlToken)).error).toMatch(/Invalid request/);
+    expect(openPool).not.toHaveBeenCalled();
   });
 
-  it('answers a good read with error null', async () => {
-    makePool({ recordsets: [[heaterRaw], [flocRaw], [valueRaw], [ownerRaw]] });
-    expect((await runEquipmentDetail(4, TOKEN, getSqlToken)).error).toBeNull();
+  it('runs the one procedure and maps the six result sets', async () => {
+    const { calls } = makePool({ recordsets: [[flocRaw], [], [], [equipRaw], [childRaw], []] });
+    const r = await runFlocDetail(-1004, TOKEN, getSqlToken);
+    expect(calls).toEqual([{ proc: 'app.usp_floc_detail', inputs: { atlas_floc_id: -1004 }, outputs: [] }]);
+    expect(r.error).toBeNull();
+    expect(r.found).toBe(true);
+    expect(r.floc).toMatchObject({ atlasFlocId: -1004, parentAtlasFlocId: -1000, hierarchyDepth: 3, latitude: null });
+    expect(Object.keys(r.floc ?? {})).toHaveLength(COLUMN_COUNTS.flocDetail);
+    expect(r.equipment[0]).toEqual({ atlasEquipmentId: -4, equipmentNumber: 'SYN-EQ-0004', equipmentDescription: null, equipmentTagNumber: null, primaryEquipClass: null, inHeaterPopulation: true, openRequestCount: 1 });
+    expect(r.children[0]?.functionalLocation).toBe('SYN-FL-0005');
+  });
+
+  it('says "not found" for an unknown FLOC and returns a failure as error', async () => {
+    makePool({ recordsets: [[], [], [], [], [], []] });
+    expect((await runFlocDetail(-9, TOKEN, getSqlToken)).found).toBe(false);
+    const { close } = makePool(null, new Error('boom'));
+    const r = await runFlocDetail(-9, TOKEN, getSqlToken);
+    expect(r.error).toContain('boom');
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,48 +1,43 @@
 /* =====================================================================
-   app.usp_request_decide       APP-3; FINAL PLAN/01 section 2.2 (write path), 03 APP-3 step 3;
-                                tests: db/tests/t_request_lifecycle.sql
+   app.usp_request_decide       APP-3; MIG-2 rewrite (FINAL_PLAN_2.0/03 sections 4.3, 5; decision D-31);
+                                tests: db/tests/t_request_lifecycle.sql, t_apply_approved.sql, t_request_approval_rules.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Needs: app.fn_stage_eligibility, app.fn_request_checks, app.usp_notification_enqueue.
+   Needs: app.fn_stage_eligibility, app.fn_request_checks, app.fn_return_candidates, app.usp_notification_enqueue,
+   app.vw_rules_business_rule, app.approved_change (+ _value), app.new_record_value.
 
-   One approver decides one request: APPROVE, REJECT or RETURN. All the rules live here (the function
-   only identifies the caller). In order; a refusal is a THROW and nothing is written:
+   One approver decides one request: APPROVE, REJECT or RETURN. All the rules live here (the function only identifies
+   the caller). In order; a refusal is a THROW and nothing is written:
 
      50131 the actor must be a person's e-mail (never a system:... name)      50132 unknown decision
      50133 no such request                                                     50134 not waiting for a decision
+           (only PENDING_RESPONSIBLE and PENDING_ACCOUNTABLE; a NEEDS_VALUE request first needs its value)
      50135 @expected_status given and the request has moved on (the screen is out of date)
      50136 REJECT and RETURN need a comment
      50141 not an active member of the group the request was routed to for this stage (an admin is exempt)
-     50142 no role of the person has the stage's flag with a scope that covers the profit centre (an admin is
-           exempt)
-     (50143, "the same person may not approve both stages", is retired: client, 18 Nov 2026, answers Q-479.
-      Whoever is eligible at the second stage may approve it, also when they approved the first: an admin, or
-      a member of both routed groups. The event records how: decided_as ADMIN or GROUP_MEMBER, and
-      same_person_both_stages = true.)
-     50144 APPROVE blocked by a FAILED approval check (app.fn_request_checks rows 1 to 5; NOT_CHECKED does
-           not block; a stale request can still be REJECTED or RETURNED)
-     50137 RETURN to someone who is not allowed (client, 18 Nov 2026, answers Q-465). @return_recipient names
-           ONE person, who must be in app.fn_return_candidates for this request and this actor: the submitter,
-           an active member of either routed group (registered), or the actor themselves. Without
-           @return_recipient the request goes where it went before (the default): the submitter of a field or
-           manual request, the rule's resolution group for a rule request, the responsible group for another
-           request raised by system:... . @return_recipient_type, when given, must be USER with a person, or
-           GROUP with exactly that default group.
+     50142 no role of the person has the stage's flag with a scope that covers the profit centre (an admin is exempt)
+     50144 APPROVE blocked by a FAILED approval check (app.fn_request_checks rows 1 to 5; NOT_CHECKED does not block; a
+           stale request can still be REJECTED or RETURNED)
+     50137 RETURN to someone who is not allowed (Q-465): @return_recipient is ONE person from app.fn_return_candidates,
+           or the default: the submitter of a field or manual request, the rule's resolution group for a rule request,
+           the responsible group for another system request
      50149 somebody else changed the request between the read and the write (row_version)
 
-   What it writes, in ONE transaction: the new status, the event (type, stage, actor, group, comment,
-   status before and after, the check results as JSON), and the notifications:
-     APPROVE at RESPONSIBLE   -> PENDING_ACCOUNTABLE, event RESPONSIBLE_APPROVED, group notified
-     APPROVE at ACCOUNTABLE   -> APPROVED, event ACCOUNTABLE_APPROVED, requester notified; needs_merge = 1
-     REJECT                   -> REJECTED, event REJECTED, requester notified with the comment
-     RETURN                   -> RETURNED, event RETURNED, the recipient notified with the comment (not when the
-                                 actor returned it to themselves)
-   The merge into gold is NOT done here: it is a separate step after the approval commits (01 section 2.2).
-   The function calls gold.usp_apply_approved_change when needs_merge = 1 and records the outcome with
-   app.usp_request_record_merge.
+   What it writes, in ONE transaction: the new status, the event (type, stage, actor, group, comment, status before and
+   after, the check results as JSON), the notifications, and at the final approval the contract rows:
+     APPROVE at RESPONSIBLE  -> PENDING_ACCOUNTABLE, event RESPONSIBLE_APPROVED, accountable group notified
+     APPROVE at ACCOUNTABLE  -> APPROVED, approved_at_utc, event ACCOUNTABLE_APPROVED, requester notified, and
+                                ONE ROW IN app.approved_change (09 section 4.4; old_value NULL for ADD_CLASS and
+                                CREATE_EQUIPMENT; class = value for ADD_CLASS, H-05); for CREATE_EQUIPMENT also the
+                                attribute rows of app.new_record_value into app.approved_change_value (D-43).
+                                A NEW_CHARACTERISTIC request writes no contract row and closes here (closed_at_utc).
+     REJECT                  -> REJECTED (closed), event REJECTED, requester notified with the comment
+     RETURN                  -> RETURNED, event RETURNED, the recipient notified (not when the actor returned it to
+                                themselves)
+   Applying the change in gold is NOT done here: it is a separate call after the approval commits (03 section 4.4),
+   app.usp_request_apply_approved, which the function makes when needs_apply = 1.
 
-   Result: ONE row (request_id, request_ref, decision, previous_status, new_status, stage, needs_merge) when
-   @emit_result = 1 (the default), and always @o_new_status and @o_needs_merge. app.usp_request_bulk_decide
-   passes @emit_result = 0. Do not call this procedure from INSERT ... EXEC; read the OUTPUT parameters.
+   Result: ONE row (request_id, request_ref, decision, previous_status, new_status, stage, needs_apply) when
+   @emit_result = 1 (the default), and always @o_new_status and @o_needs_apply. Do not call it from INSERT ... EXEC.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_request_decide
     @request_id            bigint,
@@ -54,7 +49,7 @@ CREATE OR ALTER PROCEDURE app.usp_request_decide
     @return_recipient      nvarchar(256)  = NULL,
     @emit_result           bit            = 1,
     @o_new_status          nvarchar(24)   = NULL OUTPUT,
-    @o_needs_merge         bit            = NULL OUTPUT
+    @o_needs_apply         bit            = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -71,10 +66,10 @@ BEGIN
 
     /* ---- the request -------------------------------------------------------------- */
     DECLARE @status nvarchar(24), @rg nvarchar(64), @ag nvarchar(64), @pc nvarchar(40), @source nvarchar(20);
-    DECLARE @rule nvarchar(64), @rv int, @by nvarchar(256), @ref nvarchar(12), @rowver binary(8);
+    DECLARE @rule nvarchar(64), @rv int, @by nvarchar(256), @ref nvarchar(12), @rowver binary(8), @action nvarchar(16);
     SELECT @status = r.request_status, @rg = r.responsible_group, @ag = r.accountable_group, @pc = r.profit_center_name,
            @source = r.source_type, @rule = r.source_rule_id, @rv = r.source_rule_version, @by = r.requested_by,
-           @ref = r.request_ref, @rowver = r.row_version
+           @ref = r.request_ref, @rowver = r.row_version, @action = r.change_action
     FROM app.change_request AS r
     WHERE r.request_id = @request_id;
     IF @status IS NULL
@@ -110,7 +105,6 @@ BEGIN
         SET @msg = N'No role of yours allows the ' + @stage + N' stage for ' + ISNULL(@pc, N'this profit centre') + N'.';
         THROW 50142, @msg, 1;
     END
-    -- how this person qualified, for the history: a group member with the flag, or an admin who is not
     DECLARE @decided_as nvarchar(12) = CASE WHEN @is_member = 1 AND @has_flag = 1 THEN N'GROUP_MEMBER' ELSE N'ADMIN' END;
     DECLARE @same_person bit = CASE WHEN @dec = N'APPROVE' AND @stage = N'ACCOUNTABLE'
                                      AND EXISTS (SELECT 1 FROM app.change_request_event AS ev
@@ -143,21 +137,14 @@ BEGIN
         IF @source = N'BUSINESS_RULE'
         BEGIN
             SET @rtype = N'GROUP';
-            SELECT @rrec = br.resolution_group FROM app.business_rules AS br WHERE br.rule_id = @rule AND br.rule_version = @rv;
+            SELECT @rrec = br.resolution_group FROM app.vw_rules_business_rule AS br WHERE br.rule_id = @rule AND br.rule_version = @rv;
             IF @rrec IS NULL SET @rrec = @rg;
         END
         ELSE IF LEFT(@by, 7) <> N'system:'
-        BEGIN
-            SET @rtype = N'USER';
-            SET @rrec = @by;
-        END
+            SELECT @rtype = N'USER', @rrec = @by;
         ELSE
-        BEGIN
-            SET @rtype = N'GROUP';
-            SET @rrec = @rg;
-        END
+            SELECT @rtype = N'GROUP', @rrec = @rg;
 
-        -- a chosen recipient (client, 18 Nov 2026): one person from app.fn_return_candidates, or the default group
         DECLARE @want_type nvarchar(10) = NULLIF(UPPER(LTRIM(RTRIM(@return_recipient_type))), N'');
         DECLARE @want nvarchar(256) = NULLIF(LOWER(LTRIM(RTRIM(@return_recipient))), N'');
         IF @want IS NOT NULL OR @want_type IS NOT NULL
@@ -176,13 +163,14 @@ BEGIN
                    OR @want IS NULL
                    OR NOT EXISTS (SELECT 1 FROM app.fn_return_candidates(@request_id, @actor) AS c WHERE c.user_email = @want)
                     THROW 50137, N'A request can only be returned to its submitter, to a registered member of one of its two approval groups, or to yourself.', 1;
-                SET @rtype = N'USER';
-                SET @rrec = @want;
+                SELECT @rtype = N'USER', @rrec = @want;
             END
         END
     END
 
     /* ---- write ---------------------------------------------------------------------- */
+    DECLARE @now datetime2(3) = SYSUTCDATETIME();
+    DECLARE @final bit = CASE WHEN @dec = N'APPROVE' AND @stage = N'ACCOUNTABLE' THEN 1 ELSE 0 END;
     DECLARE @new_status nvarchar(24) = CASE WHEN @dec = N'REJECT' THEN N'REJECTED'
                                             WHEN @dec = N'RETURN' THEN N'RETURNED'
                                             WHEN @stage = N'RESPONSIBLE' THEN N'PENDING_ACCOUNTABLE'
@@ -191,18 +179,19 @@ BEGIN
                                             WHEN @dec = N'RETURN' THEN N'RETURNED'
                                             WHEN @stage = N'RESPONSIBLE' THEN N'RESPONSIBLE_APPROVED'
                                             ELSE N'ACCOUNTABLE_APPROVED' END;
+    DECLARE @closes bit = CASE WHEN @dec = N'REJECT' OR (@final = 1 AND @source = N'NEW_CHARACTERISTIC') THEN 1 ELSE 0 END;
+    DECLARE @writes_contract bit = CASE WHEN @final = 1 AND @source <> N'NEW_CHARACTERISTIC' THEN 1 ELSE 0 END;
     DECLARE @details nvarchar(max) =
         (SELECT @stage AS stage, @dec AS decision, @decided_as AS decided_as,
                 CAST(@same_person AS bit) AS same_person_both_stages, JSON_QUERY(@checks_json) AS checks,
-                @rtype AS return_recipient_type, @rrec AS return_recipient
+                @rtype AS return_recipient_type, @rrec AS return_recipient,
+                CASE WHEN @writes_contract = 1 THEN CAST(1 AS bit) END AS approved_change_written
          FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     DECLARE @req_mail nvarchar(256) = CASE WHEN @by = @actor THEN NULL ELSE @by END;
     DECLARE @ret_mail nvarchar(256) = CASE WHEN @rtype = N'USER' AND @rrec <> @actor THEN @rrec ELSE NULL END;
     DECLARE @ret_group nvarchar(64) = CASE WHEN @rtype = N'GROUP' THEN @rrec ELSE NULL END;
-    DECLARE @what nvarchar(400) = (SELECT TOP (1) ISNULL(fc.label, r.field_code) + N' of ' + ISNULL(r.equipment_number, r.functional_location)
-                                   FROM app.change_request AS r
-                                   LEFT JOIN app.field_catalog AS fc ON fc.field_code = r.field_code
-                                   WHERE r.request_id = @request_id);
+    DECLARE @what nvarchar(400) = (SELECT TOP (1) r.target_label + N' of ' + ISNULL(CAST(r.equipment_number AS nvarchar(20)), ISNULL(r.functional_location, N'a new record'))
+                                   FROM app.change_request AS r WHERE r.request_id = @request_id);
     DECLARE @own bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     DECLARE @event_id bigint, @ek nvarchar(60), @t nvarchar(200), @b nvarchar(1000);
 
@@ -211,7 +200,9 @@ BEGIN
 
         UPDATE app.change_request
         SET request_status = @new_status,
-            updated_at_utc = SYSUTCDATETIME(),
+            updated_at_utc = @now,
+            approved_at_utc = CASE WHEN @final = 1 THEN @now ELSE approved_at_utc END,
+            closed_at_utc = CASE WHEN @closes = 1 THEN @now ELSE closed_at_utc END,
             return_recipient_type = @rtype,
             return_recipient = @rrec
         WHERE request_id = @request_id AND request_status = @status AND row_version = @rowver;
@@ -219,37 +210,68 @@ BEGIN
             THROW 50149, N'Somebody else changed this request at the same moment: reload it and try again.', 1;
 
         INSERT INTO app.change_request_event
-            (request_id, event_type, approval_stage, actor, actor_group, comments, status_from, status_to, event_details_json)
+            (request_id, event_type, approval_stage, actor, actor_group, occurred_at_utc, comments, status_from, status_to, event_details_json)
         VALUES
-            (@request_id, @event_type, @stage, @actor, @grp, @cmt, @status, @new_status, @details);
+            (@request_id, @event_type, @stage, @actor, @grp, @now, @cmt, @status, @new_status, @details);
         SET @event_id = SCOPE_IDENTITY();
         SET @ek = N'E' + CAST(@event_id AS nvarchar(20));
+
+        /* the contract row the gold build reads (D-31), in the approval transaction */
+        IF @writes_contract = 1
+        BEGIN
+            INSERT INTO app.approved_change
+                (change_request_id, entity_type, atlas_entity_id, target_table, column_name, class_name, characteristic_name,
+                 change_action, old_value, new_value, approved_by, approved_at_utc)
+            SELECT r.request_id, r.entity_type, r.atlas_entity_id, r.target_table, r.column_name,
+                   CASE WHEN r.change_action = N'ADD_CLASS' THEN ISNULL(r.class_name, r.new_value) ELSE r.class_name END,
+                   r.characteristic_name, r.change_action,
+                   CASE WHEN r.change_action IN (N'ADD_CLASS', N'CREATE_EQUIPMENT') THEN NULL ELSE r.old_value END,
+                   r.new_value, @actor, @now
+            FROM app.change_request AS r
+            WHERE r.request_id = @request_id;
+
+            IF @action = N'CREATE_EQUIPMENT'
+                INSERT INTO app.approved_change_value
+                    (change_request_id, seq, target_table, column_name, class_name, characteristic_name, change_action, new_value)
+                SELECT @request_id,
+                       ROW_NUMBER() OVER (ORDER BY CASE WHEN m.target_table = N'equipment' THEN 0 WHEN m.target_table = N'equipment_class' THEN 1 ELSE 2 END, v.field_code),
+                       m.target_table, m.column_name, m.class_name, m.characteristic_name, m.change_action, v.value
+                FROM app.new_record_value AS v
+                CROSS APPLY (SELECT CASE WHEN v.field_code LIKE N'H:%' THEN N'equipment' ELSE fc.target_table END AS target_table,
+                                    CASE WHEN v.field_code LIKE N'H:%' THEN SUBSTRING(v.field_code, 3, 128) ELSE fc.column_name END AS column_name,
+                                    CASE WHEN fc.change_action = N'ADD_CLASS' THEN v.value WHEN fc.class_rule = N'NAMED' THEN fc.class_name END AS class_name,
+                                    fc.characteristic_name,
+                                    ISNULL(fc.change_action, N'SET') AS change_action
+                             FROM (SELECT 1 AS one) AS o
+                             LEFT JOIN app.field_catalog AS fc ON fc.field_code = v.field_code) AS m
+                WHERE v.request_id = @request_id AND v.value IS NOT NULL AND m.target_table IS NOT NULL;
+        END
 
         IF @dec = N'APPROVE' AND @stage = N'RESPONSIBLE'
         BEGIN
             SET @t = N'Request ' + @ref + N' needs your approval';
-            SET @b = LEFT(@ref + N': ' + @what + N' passed the responsible stage and now waits for the accountable stage.', 1000);
+            SET @b = LEFT(@ref + N': ' + ISNULL(@what, N'') + N' passed the responsible stage and now waits for the accountable stage.', 1000);
             EXEC app.usp_notification_enqueue @topic = N'REQUEST_PENDING_ACCOUNTABLE', @request_id = @request_id, @event_key = @ek,
                                               @title = @t, @body = @b, @recipient_group = @ag;
         END
         ELSE IF @dec = N'APPROVE'
         BEGIN
             SET @t = N'Request ' + @ref + N' was approved';
-            SET @b = LEFT(@ref + N': ' + @what + N' was approved by both stages.', 1000);
+            SET @b = LEFT(@ref + N': ' + ISNULL(@what, N'') + N' was approved by both stages.', 1000);
             EXEC app.usp_notification_enqueue @topic = N'REQUEST_APPROVED', @request_id = @request_id, @event_key = @ek,
                                               @title = @t, @body = @b, @recipient_email = @req_mail;
         END
         ELSE IF @dec = N'REJECT'
         BEGIN
             SET @t = N'Request ' + @ref + N' was rejected';
-            SET @b = LEFT(@ref + N': ' + @what + N' was rejected. Comment: ' + @cmt, 1000);
+            SET @b = LEFT(@ref + N': ' + ISNULL(@what, N'') + N' was rejected. Comment: ' + @cmt, 1000);
             EXEC app.usp_notification_enqueue @topic = N'REQUEST_REJECTED', @request_id = @request_id, @event_key = @ek,
                                               @title = @t, @body = @b, @recipient_email = @req_mail;
         END
         ELSE
         BEGIN
             SET @t = N'Request ' + @ref + N' was returned to you';
-            SET @b = LEFT(@ref + N': ' + @what + N' was returned. Comment: ' + @cmt, 1000);
+            SET @b = LEFT(@ref + N': ' + ISNULL(@what, N'') + N' was returned. Comment: ' + @cmt, 1000);
             EXEC app.usp_notification_enqueue @topic = N'REQUEST_RETURNED', @request_id = @request_id, @event_key = @ek,
                                               @title = @t, @body = @b, @recipient_email = @ret_mail, @recipient_group = @ret_group;
         END
@@ -262,9 +284,9 @@ BEGIN
     END CATCH;
 
     SET @o_new_status = @new_status;
-    SET @o_needs_merge = CASE WHEN @new_status = N'APPROVED' THEN 1 ELSE 0 END;
+    SET @o_needs_apply = @writes_contract;
 
     IF @emit_result = 1
         SELECT @request_id AS request_id, @ref AS request_ref, @dec AS decision, @status AS previous_status,
-               @new_status AS new_status, @stage AS stage, @o_needs_merge AS needs_merge;
+               @new_status AS new_status, @stage AS stage, @o_needs_apply AS needs_apply;
 END

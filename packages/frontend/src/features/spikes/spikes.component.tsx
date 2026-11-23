@@ -55,10 +55,12 @@ async function runReadTiming() {
         searchColumn: 'equipmentTagNumber',
         searchText: '',
         facility: '',
-        sortColumn: 'equipmentId',
+        sortColumn: 'atlasEquipmentId',
         sortDirection: 'asc',
         offset: 0,
         pageSize: 50,
+        population: 'POV_HEATER',
+        filtersJson: '',
         ...over,
       })
     );
@@ -71,16 +73,16 @@ async function runReadTiming() {
     page: async (cursor, size) => {
       const offset = cursor ? Number(cursor) : 0;
       const answer = await search({ offset, pageSize: size });
-      firstHeaterId ??= answer.rows[0]?.equipmentId;
+      firstHeaterId ??= answer.rows[0]?.atlasEquipmentId;
       return {
-        keys: answer.rows.map((row) => row.equipmentId),
+        keys: answer.rows.map((row) => row.atlasEquipmentId),
         hasNext: answer.hasMore,
         endCursor: answer.hasMore ? String(offset + answer.rows.length) : null,
         serverMs: answer.timing.totalMs,
       };
     },
     filtered: async () => {
-      const answer = await search({ searchText: 'SYN-TAG-1', sortColumn: 'equipmentTagNumber', sortDirection: 'desc' });
+      const answer = await search({ filtersJson: JSON.stringify([{ column: 'equipmentTagNumber', text: 'SYN-TAG-1' }]), sortColumn:'equipmentTagNumber', sortDirection: 'desc' });
       return { rows: answer.rows.length, serverMs: answer.timing.totalMs };
     },
     bestMatch: async () => {
@@ -91,7 +93,7 @@ async function runReadTiming() {
       const equipmentId = firstHeaterId;
       if (equipmentId === undefined) return { rows: 0, serverMs: null };
       try {
-        const answer = unwrapRead(await functions.getEquipmentDetail.invoke({ equipmentId }));
+        const answer = unwrapRead(await functions.getEquipmentDetail.invoke({ atlasEquipmentId: equipmentId }));
         return { rows: answer.found ? 1 : 0, serverMs: answer.timing.totalMs };
       } catch (error) {
         // Say what this side sent, so a refusal can be traced to the browser or the platform.
@@ -107,21 +109,20 @@ async function runReadTiming() {
 // the signed-in person (the server finds out who from the token; nothing here sends an e-mail address).
 
 /** The field the scratch request changes: Manufacturer is a plain text field every heater has. */
-const SCRATCH_FIELD = 'MANUFACTURER';
+const SCRATCH_FIELD = 'F:MANUFACTURER';
 
 async function runScratchCreate(heaterId: number) {
   const { functions } = await getRayfinClient();
   // The value the person "saw" comes from the same detail read the heater screen uses.
-  const detail = unwrapRead(await functions.getEquipmentDetail.invoke({ equipmentId: heaterId }));
-  if (!detail.found || detail.heater === null) return { ok: false, error: `Heater ${String(heaterId)} was not found.` };
+  const detail = unwrapRead(await functions.getEquipmentDetail.invoke({ atlasEquipmentId: heaterId }));
+  if (!detail.found || detail.equipment === null) return { ok: false, error: `Heater ${String(heaterId)} was not found.` };
   const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
   return functions.createChangeRequest.invoke({
     source: 'MANUAL',
     entityType: 'EQUIPMENT',
-    equipmentId: heaterId,
-    functionalLocation: '',
-    fieldCode: SCRATCH_FIELD,
-    oldValue: detail.heater.manufacturer ?? '',
+    atlasEntityId: heaterId,
+    targetCode: SCRATCH_FIELD,
+    oldValue: detail.equipment.manufacturer ?? '',
     newValue: `SCRATCH ${stamp}`,
     reason: 'APP-3 scratch call from the spikes page',
     comment: '',

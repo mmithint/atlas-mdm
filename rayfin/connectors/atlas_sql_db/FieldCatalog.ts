@@ -2,11 +2,14 @@ import { entity, int, text, boolean, role } from '@microsoft/rayfin-core';
 import { Source } from '@microsoft/rayfin-connectors';
 
 // app.field_catalog: the fields the app shows, verifies and lets users change
-// (FINAL PLAN/09 section 2.2; the 13 rows of version 1 are in 01 section 6.2).
+// (FINAL_PLAN_2.0/09 section 2.2, version 2 since migration 0009).
 // A TABLE with a real primary key (field_code). Read only (decision D-02).
-// Only the columns the screens need are mapped: the SAP mapping columns the data
-// engineer fills (sap_object, sap_table, sap_column, characteristic_name, gold_column)
-// stay out of the browser.
+// Only the columns the screens need are mapped. The target columns of version 2
+// (target_table, column_name, class_rule, class_name, characteristic_name,
+// change_action, domain_name, domain_parent_column) stay out of the browser: the
+// request form gets its targets from getRequestFormOptions (app.fn_request_targets).
+// 0009 dropped sap_object, sap_table, sap_column and gold_column; none was mapped,
+// so this file did not change shape in MIG-2/MIG-3.
 @role('authenticated', ['read'])
 @entity()
 export class FieldCatalog extends Source({

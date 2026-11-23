@@ -7,8 +7,10 @@ import {
 import {
   runEquipmentDetail,
   runEquipmentSearch,
+  runFlocDetail,
   type EquipmentDetailResult,
   type EquipmentSearchResult,
+  type FlocDetailResult,
 } from './equipment.js';
 import { runOxygptProbe, SECRET_API_KEY, SECRET_MODEL_ID, type OxygptProbeResult } from './oxygpt.js';
 import { loadMyProfile, type MyProfile } from './profile.js';
@@ -85,10 +87,12 @@ udf.func(
     sortDirection: string,
     offset: number,
     pageSize: number,
+    population: string,
+    filtersJson: string,
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<EquipmentSearchResult> =>
     runEquipmentSearch(
-      { mode, searchColumn, searchText, facility, sortColumn, sortDirection, offset, pageSize },
+      { mode, searchColumn, searchText, facility, sortColumn, sortDirection, offset, pageSize, population, filtersJson },
       await trustedAccessToken(ctx),
       () => ctx.Tokens.Sql
     ),
@@ -98,10 +102,21 @@ udf.func(
 udf.func(
   'getEquipmentDetail',
   async (
-    equipmentId: number,
+    atlasEquipmentId: number,
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<EquipmentDetailResult> =>
-    runEquipmentDetail(equipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+    runEquipmentDetail(atlasEquipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// MIG-3: one functional location (the FLOC panel and screen). Reads only.
+udf.func(
+  'getFlocDetail',
+  async (
+    atlasFlocId: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<FlocDetailResult> =>
+    runFlocDetail(atlasFlocId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 
@@ -114,9 +129,8 @@ udf.func(
   async (
     source: string,
     entityType: string,
-    equipmentId: number,
-    functionalLocation: string,
-    fieldCode: string,
+    atlasEntityId: number,
+    targetCode: string,
     oldValue: string,
     newValue: string,
     reason: string,
@@ -125,7 +139,7 @@ udf.func(
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<CreateRequestResult> =>
     runCreateRequest(
-      { source, entityType, equipmentId, functionalLocation, fieldCode, oldValue, newValue, reason, comment, evidenceJson },
+      { source, entityType, atlasEntityId, targetCode, oldValue, newValue, reason, comment, evidenceJson },
       await trustedAccessToken(ctx),
       () => ctx.Tokens.Sql
     ),
@@ -206,8 +220,10 @@ udf.func(
   async (
     tab: string,
     profitCenter: string,
-    fieldCode: string,
+    target: string,
     ruleId: string,
+    sapStatus: string,
+    population: string,
     minAgeHours: number,
     noteOnly: number,
     offset: number,
@@ -215,7 +231,7 @@ udf.func(
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<RequestQueueResult> =>
     runRequestQueue(
-      { tab, profitCenter, fieldCode, ruleId, minAgeHours, noteOnly, offset, pageSize },
+      { tab, profitCenter, target, ruleId, sapStatus, population, minAgeHours, noteOnly, offset, pageSize },
       await trustedAccessToken(ctx),
       () => ctx.Tokens.Sql
     ),
@@ -243,17 +259,22 @@ udf.func(
 udf.func(
   'getRequestFormOptions',
   async (
+    entityType: string,
+    atlasEntityId: number,
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
-  ): Promise<RequestFormOptionsResult> => runRequestFormOptions(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  ): Promise<RequestFormOptionsResult> =>
+    runRequestFormOptions({ entityType, atlasEntityId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 
 udf.func(
   'getEquipmentRequests',
   async (
-    equipmentId: number,
+    entityType: string,
+    atlasEntityId: number,
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
-  ): Promise<EquipmentRequestsResult> => runEquipmentRequests(equipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  ): Promise<EquipmentRequestsResult> =>
+    runEquipmentRequests({ entityType, atlasEntityId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 

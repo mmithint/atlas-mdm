@@ -41,9 +41,11 @@ export async function fetchQueue(criteria: QueueCriteria, offset: number): Promi
     await client.functions.getRequestQueue.invoke({
       tab: criteria.tab,
       profitCenter: criteria.profitCenter,
-      fieldCode: criteria.fieldCode,
+      target: criteria.target,
       ruleId: criteria.ruleId,
-      // The age filter counts hours OPEN; on the approved and rejected tabs it means nothing and is not sent.
+      sapStatus: criteria.sapStatus,
+      population: criteria.heatersOnly ? 'HEATER' : '',
+      // The age filter counts hours OPEN; on the SAP-flow, closed and rejected tabs it means nothing and is not sent.
       minAgeHours: tabById(criteria.tab).ageApplies ? criteria.minAgeHours : 0,
       noteOnly: criteria.noteOnly ? 1 : 0,
       offset,

@@ -1,89 +1,71 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildFieldRows, displayValue, flocLevels, type CatalogFieldInput } from './detail-model';
+import { characteristicLines, displayValue, fieldLines, type CharacteristicInput } from './detail-model';
+import { buildTargetChoices } from './request-dialog-model';
+import { formOptions, target } from './test-fixtures';
 
-const catalog: CatalogFieldInput[] = [
-  { fieldCode: 'EQUIPMENT_TAG_NUMBER', label: 'Engineering tag', displayGroup: 'ADDITIONAL', displayOrder: 6, isEditable: true },
-  { fieldCode: 'HEAT_DUTY', label: 'Heat duty (MMBTU/hr)', dataType: 'DECIMAL', unit: 'MMBTU/hr', displayGroup: 'KEY', displayOrder: 5, isEditable: true, isKeyVerificationField: true },
-  { fieldCode: 'MANUFACTURER', label: 'Manufacturer', displayGroup: 'KEY', displayOrder: 1, isEditable: true, isKeyVerificationField: true },
-  { fieldCode: 'FLOC_CLASS', label: 'FLOC class', entityType: 'FLOC', displayGroup: 'ADDITIONAL', displayOrder: 13 },
-];
+const choices = () => buildTargetChoices(formOptions().targets, []);
 
-const values = [
-  { fieldCode: 'MANUFACTURER', currentValue: 'SYNTHETIC MFR A', baselineValue: 'SYNTHETIC MFR A', valueSource: 'STATED' },
-  { fieldCode: 'HEAT_DUTY', currentValue: '2.5000', baselineValue: '2.5000', unit: 'MMBTU/hr', valueSource: 'STATED' },
-  { fieldCode: 'EQUIPMENT_TAG_NUMBER', currentValue: null, baselineValue: null, valueSource: 'MISSING' },
-];
-
-const ownership = [
-  { fieldCode: 'MANUFACTURER', responsibleRole: 'Operations-IOC', accountableRole: 'SAPBusinessSupport' },
-  { fieldCode: 'HEAT_DUTY', responsibleRole: 'Operations-IOC', accountableRole: 'SAPBusinessSupport' },
-];
-
-describe('buildFieldRows', () => {
-  const rows = buildFieldRows(catalog, values, ownership, { flocClass: 'HEATER' });
-
-  it('lists key fields first, then the additional ones, each in catalogue order', () => {
-    expect(rows.map((r) => r.fieldCode)).toEqual(['MANUFACTURER', 'HEAT_DUTY', 'EQUIPMENT_TAG_NUMBER', 'FLOC_CLASS']);
-    expect(rows.map((r) => r.group)).toEqual(['KEY', 'KEY', 'ADDITIONAL', 'ADDITIONAL']);
-  });
-
-  it('shows decimals without trailing zeros and keeps the unit', () => {
-    const duty = rows.find((r) => r.fieldCode === 'HEAT_DUTY');
-    expect(duty?.current).toBe('2.5');
-    expect(duty?.baseline).toBe('2.5');
-    expect(duty?.unit).toBe('MMBTU/hr');
-    expect(duty?.isKeyVerificationField).toBe(true);
-  });
-
-  it('keeps a missing value null (shown as a dash), never zero', () => {
-    const tag = rows.find((r) => r.fieldCode === 'EQUIPMENT_TAG_NUMBER');
-    expect(tag?.current).toBeNull();
-    expect(tag?.valueSource).toBe('MISSING');
-    expect(tag?.changedFromBaseline).toBe(false);
-  });
-
-  it('adds who answers first and who signs off second, and leaves them null when no route matches', () => {
-    expect(rows.find((r) => r.fieldCode === 'MANUFACTURER')).toMatchObject({ responsibleRole: 'Operations-IOC', accountableRole: 'SAPBusinessSupport' });
-    expect(rows.find((r) => r.fieldCode === 'FLOC_CLASS')).toMatchObject({ responsibleRole: null, accountableRole: null });
-  });
-
-  it('reads a FLOC field from the heater row when the long-form view has no row for it', () => {
-    const floc = rows.find((r) => r.fieldCode === 'FLOC_CLASS');
-    expect(floc?.current).toBe('HEATER');
-    expect(floc?.baseline).toBeNull();
-    expect(floc?.changedFromBaseline).toBe(false);
-  });
-
-  it('flags a value that an approved change moved away from the SAP baseline', () => {
-    const changed = buildFieldRows(
-      catalog,
-      [{ fieldCode: 'MANUFACTURER', currentValue: 'NEW MAKER', baselineValue: 'OLD MAKER', valueSource: 'CORRECTED' }],
-      [],
-      {}
-    );
-    expect(changed.find((r) => r.fieldCode === 'MANUFACTURER')?.changedFromBaseline).toBe(true);
-  });
-
-  it('returns a row for every catalogue field even when no value arrived', () => {
-    const empty = buildFieldRows(catalog, [], [], {});
-    expect(empty).toHaveLength(catalog.length);
-    expect(empty.every((r) => r.current === null)).toBe(true);
-  });
-});
+function char(over: Partial<CharacteristicInput> = {}): CharacteristicInput {
+  return {
+    className: 'SYN_HEATER_CLASS',
+    characteristic: 'FIRED_UNFIRED',
+    description: 'Fired or unfired',
+    dataType: 'CHAR',
+    unit: null,
+    currentValue: 'FIRED',
+    sapSyncStatus: null,
+    hasDefinition: true,
+    ...over,
+  };
+}
 
 describe('displayValue', () => {
-  it('trims decimals only for DECIMAL fields', () => {
+  it('keeps blanks blank and trims trailing zeros of numbers only', () => {
+    expect(displayValue(null, 'TEXT')).toBeNull();
+    expect(displayValue('  ', 'TEXT')).toBeNull();
     expect(displayValue('2.5000', 'DECIMAL')).toBe('2.5');
     expect(displayValue('2.5000', 'TEXT')).toBe('2.5000');
-    expect(displayValue('  ', 'TEXT')).toBeNull();
-    expect(displayValue(undefined, 'DECIMAL')).toBeNull();
   });
 });
 
-describe('flocLevels', () => {
-  it('returns the filled hierarchy levels, top level first', () => {
-    expect(flocLevels({ level1Id: 'ORG', level2Id: 'BU-01', level3Id: '', level4Id: null, level5Id: 'SYS', level6Id: undefined })).toEqual(['ORG', 'BU-01', 'SYS']);
-    expect(flocLevels(null)).toEqual([]);
+describe('fieldLines', () => {
+  it('splits the FIELDS targets into key and additional, in the server order', () => {
+    const all = buildTargetChoices(
+      [target(), target({ targetCode: 'F:MODEL_NUMBER', fieldCode: 'MODEL_NUMBER', label: 'Model', isKeyField: false }), ...formOptions().targets.slice(2)],
+      []
+    );
+    const lines = fieldLines(all);
+    expect(lines.key.map((c) => c.targetCode)).toEqual(['F:MANUFACTURER']);
+    expect(lines.additional.map((c) => c.targetCode)).toEqual(['F:MODEL_NUMBER']);
+  });
+
+  it('leaves characteristics and classes out', () => {
+    const lines = fieldLines(choices());
+    expect([...lines.key, ...lines.additional].every((c) => c.group === 'FIELDS')).toBe(true);
+  });
+});
+
+describe('characteristicLines', () => {
+  it('links a characteristic to the target that changes it', () => {
+    const [line] = characteristicLines([char()], choices());
+    expect(line?.targetCode).toBe('C:SYN_HEATER_CLASS:FIRED_UNFIRED');
+    expect(line?.label).toBe('Fired or unfired');
+    expect(line?.value).toBe('FIRED');
+  });
+
+  it('has no target when the server offers none, and keeps a value without a SAP definition', () => {
+    const [line] = characteristicLines([char({ characteristic: 'SYN_ATLAS_ONLY', description: null, hasDefinition: false })], choices());
+    expect(line?.targetCode).toBeNull();
+    expect(line?.label).toBe('SYN_ATLAS_ONLY');
+    expect(line?.hasDefinition).toBe(false);
+  });
+
+  it('sorts by class then label', () => {
+    const lines = characteristicLines(
+      [char({ className: 'SYN_B', description: 'b' }), char({ className: 'SYN_A', description: 'z' }), char({ className: 'SYN_A', description: 'a' })],
+      []
+    );
+    expect(lines.map((l) => `${l.className}/${l.label}`)).toEqual(['SYN_A/a', 'SYN_A/z', 'SYN_B/b']);
   });
 });

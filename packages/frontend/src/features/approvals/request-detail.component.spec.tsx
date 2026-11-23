@@ -36,14 +36,14 @@ describe('the page', () => {
     expect(screen.getByText('open for 5 hours')).toBeInTheDocument();
     expect(screen.getByTitle('Equipment number')).toHaveTextContent('SYN-EQ-0007');
     expect(screen.getByTitle('Functional location')).toHaveTextContent('SYN-FL-0007');
-    expect(screen.getByTitle('SAP field this changes')).toHaveTextContent('HERST');
+    expect(screen.getByTitle('Gold column this changes')).toHaveTextContent('manufacturer');
     expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '#/approvals');
-    expect(screen.getByRole('link', { name: 'Open the heater' })).toHaveAttribute('href', '#/equipment/7');
+    expect(screen.getByRole('link', { name: 'Open the equipment' })).toHaveAttribute('href', '#/equipment/-7');
   });
 
   it('does not offer a heater link for a location request, and does not say a closed request is open', async () => {
-    await show(requestView({ request: detailRow({ entityType: 'FLOC', equipmentId: null, requestStatus: 'APPROVED', approvalStage: null }) }));
-    expect(screen.queryByRole('link', { name: 'Open the heater' })).toBeNull();
+    await show(requestView({ request: detailRow({ entityType: 'FLOC', atlasEntityId: null, requestStatus: 'APPROVED', approvalStage: null }) }));
+    expect(screen.queryByRole('link', { name: 'Open the equipment' })).toBeNull();
     expect(screen.queryByText(/open for/)).toBeNull();
   });
 
@@ -117,7 +117,7 @@ describe('tab "Request & related"', () => {
   });
 
   it('lists the related requests, each linking to its own page, with an overlap badge only where there is one', async () => {
-    await show(requestView({ related: [relatedRow(5, { otherOpenRequestsSameField: 2 }), relatedRow(6, { requestStatus: 'APPROVED', isOpen: false })] }));
+    await show(requestView({ related: [relatedRow(5, { otherOpenRequestsSameTarget: 2 }), relatedRow(6, { requestStatus: 'APPROVED', isOpen: false })] }));
     const table = within(panel()).getByRole('table', { name: 'Related requests' });
     expect(within(table).getByRole('link', { name: 'CR-000005' })).toHaveAttribute('href', '#/requests/5');
     expect(within(table).getByRole('link', { name: 'CR-000006' })).toHaveAttribute('href', '#/requests/6');
@@ -134,12 +134,12 @@ describe('tab "Request & related"', () => {
 
 describe('tab "Equipment & FLOC"', () => {
   it('shows the golden values now and the value the requester saw beside the golden value of the field', async () => {
-    await show(requestView({ gold: goldRow({ fieldCurrentValue: '2.5', fieldUnit: 'MMBTU/hr' }), request: detailRow({ oldValue: '2.5', newValue: '3' }) }));
+    await show(requestView({ gold: goldRow({ targetCurrentValue: '2.5', targetUnit: 'MMBTU/hr' }), request: detailRow({ oldValue: '2.5', newValue: '3' }) }));
     openTab('Equipment & FLOC');
     const tab = within(panel());
     expect(tab.getByText('SYNTHETIC HEATER 0007')).toBeInTheDocument();
-    expect(tab.getByText('SYN-SN-0007')).toBeInTheDocument();
-    expect(tab.getByText('none yet (SAP baseline)')).toBeInTheDocument();
+    expect(tab.getByText('SYN_HEATER_CLASS')).toBeInTheDocument();
+    expect(tab.getByText('no ATLAS change pending')).toBeInTheDocument();
     expect(tab.getByText('Value the requester saw')).toBeInTheDocument();
     expect(tab.getByText('Value in the golden record now')).toBeInTheDocument();
     expect(tab.getAllByText('2.5 MMBTU/hr')).toHaveLength(2);
@@ -148,7 +148,7 @@ describe('tab "Equipment & FLOC"', () => {
 
   it('warns, in the server\'s words, when the golden value moved on since the request was raised', async () => {
     const message = 'the current value is "SYNTHETIC MFR C", the request expected "SYNTHETIC MFR A"';
-    await show(requestView({ checks: checkRows({ OLD_VALUE_CURRENT: { checkStatus: 'FAIL', message } }), gold: goldRow({ fieldCurrentValue: 'SYNTHETIC MFR C' }) }));
+    await show(requestView({ checks: checkRows({ OLD_VALUE_CURRENT: { checkStatus: 'FAIL', message } }), gold: goldRow({ targetCurrentValue: 'SYNTHETIC MFR C' }) }));
     openTab('Equipment & FLOC');
     const alert = within(panel()).getByRole('alert');
     expect(alert).toHaveTextContent('The golden value changed after this request was raised');
@@ -275,12 +275,13 @@ describe('tab "Audit & routing"', () => {
       approvalStage: null,
       lastDecisionBy: 't3.accountable@example.test',
       lastDecisionAtUtc: '2026-11-17T11:00:00.000Z',
-      mergeOutcome: 'APPLIED',
-      mergedAtUtc: '2026-11-17T11:01:00.000Z',
-      goldenVersionId: 5,
-      exportedAtUtc: '2026-11-18T01:00:00.000Z',
-      evolveBatchId: 9,
-      evolveRowNumber: 2,
+      applyOutcome: 'APPLIED',
+      appliedAtUtc: '2026-11-17T11:01:00.000Z',
+      appliedBuildRunId: 5,
+      sapSyncStatus: 'Submitted',
+      exportBatchId: 9,
+      exportSheetName: 'SYN_SHEET',
+      exportExcelRow: 2,
     });
     await show(requestView({ request }));
     openTab('Audit & routing');
@@ -288,13 +289,13 @@ describe('tab "Audit & routing"', () => {
     expect(tab.getByText(/t3\.accountable@example\.test, 17 Nov 2026, 11:00 UTC/)).toBeInTheDocument();
     expect(tab.getByText('In the golden record.')).toBeInTheDocument();
     expect(tab.getByText(/Applied 17 Nov 2026, 11:01 UTC/)).toBeInTheDocument();
-    expect(tab.getByText('Golden record version 5')).toBeInTheDocument();
-    expect(tab.getByText('Exported for SAP')).toBeInTheDocument();
-    expect(tab.getByText('Batch 9, row 2')).toBeInTheDocument();
+    expect(tab.getByText('Gold build run 5')).toBeInTheDocument();
+    expect(tab.getByText('in an EVOLVE file')).toBeInTheDocument();
+    expect(tab.getByText(/Batch 9, sheet SYN_SHEET, row 2/)).toBeInTheDocument();
   });
 
-  it('says the update is pending when the merge failed, and that the approval stands', async () => {
-    await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, mergeOutcome: 'ERROR' }) }));
+  it('says the update is pending when the apply failed, and that the approval stands', async () => {
+    await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, applyOutcome: 'ERROR' }) }));
     openTab('Audit & routing');
     expect(within(panel()).getByText('Golden record update pending. The approval stands.')).toBeInTheDocument();
   });
@@ -315,7 +316,7 @@ describe('the decision panel on the page', () => {
       events: [eventRow(1), eventRow(2, { eventType: 'RESPONSIBLE_APPROVED', approvalStage: 'RESPONSIBLE', actor: 't3.responsible@example.test', statusFrom: 'PENDING_RESPONSIBLE', statusTo: 'PENDING_ACCOUNTABLE' })],
     });
     fetchRequest.mockResolvedValueOnce(requestView()).mockResolvedValueOnce(after);
-    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'PENDING_ACCOUNTABLE', needsMerge: false, merge: null });
+    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'PENDING_ACCOUNTABLE', needsApply: false, apply: null });
     render(<RequestDetail idText="12" />);
     await screen.findByRole('heading', { level: 1 });
 
@@ -340,8 +341,8 @@ describe('the decision panel on the page', () => {
     decide.mockResolvedValue({
       requestRef: 'CR-000012',
       newStatus: 'APPROVED',
-      needsMerge: true,
-      merge: { outcome: 'ERROR', message: 'merge not yet implemented', recorded: 'COMMENTED', error: null },
+      needsApply: true,
+      apply: { outcome: 'ERROR', message: 'merge not yet implemented', recorded: 'COMMENTED', error: null },
     });
     render(<RequestDetail idText="12" />);
     await screen.findByRole('heading', { level: 1 });
@@ -385,7 +386,7 @@ describe('the decision panel on the page', () => {
 
   it('keeps the result banner and offers a retry when the refresh after a decision fails', async () => {
     fetchRequest.mockResolvedValueOnce(requestView()).mockRejectedValueOnce(new Error('connection dropped'));
-    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'REJECTED', needsMerge: false, merge: null });
+    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'REJECTED', needsApply: false, apply: null });
     render(<RequestDetail idText="12" />);
     await screen.findByRole('heading', { level: 1 });
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
@@ -401,7 +402,7 @@ describe('the decision panel on the page', () => {
 
   it('says there is no such request when it vanishes while the page is open', async () => {
     fetchRequest.mockResolvedValueOnce(requestView()).mockResolvedValueOnce(null);
-    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'REJECTED', needsMerge: false, merge: null });
+    decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'REJECTED', needsApply: false, apply: null });
     render(<RequestDetail idText="12" />);
     await screen.findByRole('heading', { level: 1 });
     fireEvent.click(screen.getByRole('button', { name: 'Reject' }));

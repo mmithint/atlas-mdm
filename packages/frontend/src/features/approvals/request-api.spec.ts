@@ -137,7 +137,7 @@ describe('refreshChecks', () => {
 
 describe('decide and withdraw', () => {
   it('sends the decision, the comment and the status the screen showed', async () => {
-    const answer = { ...ENVELOPE, requestId: 12, requestRef: 'CR-000012', decision: 'APPROVE', previousStatus: 'PENDING_RESPONSIBLE', newStatus: 'PENDING_ACCOUNTABLE', stage: 'RESPONSIBLE', needsMerge: false, merge: null };
+    const answer = { ...ENVELOPE, requestId: 12, requestRef: 'CR-000012', decision: 'APPROVE', previousStatus: 'PENDING_RESPONSIBLE', newStatus: 'PENDING_ACCOUNTABLE', stage: 'RESPONSIBLE', needsApply: false, apply: null };
     decideInvoke.mockResolvedValue(answer);
     expect(await decide(12, 'APPROVE', 'looks right', 'PENDING_RESPONSIBLE')).toEqual(answer);
     expect(decideInvoke).toHaveBeenCalledWith({ requestId: 12, decision: 'APPROVE', comment: 'looks right', expectedStatus: 'PENDING_RESPONSIBLE', returnTo: '' });

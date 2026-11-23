@@ -1,12 +1,12 @@
 /* =====================================================================
-   app.vw_request_event         APP-3; FINAL PLAN/09 section 9; screens S-3 (Audit and routing tab), S-5 (history)
+   app.vw_request_event         APP-3; MIG-2 small rewrite (FINAL_PLAN_2.0/09 section 9.2); screens S-3 (history), S-5
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Read through a read function and procedure (D-17; built with the screens in APP-4).
+   Read through a read procedure (D-17).
 
-   One row per event of app.change_request_event, oldest first by occurred_at_utc and event_id. The long
-   JSON column (event_details_json) is left out on purpose: it is nvarchar(max) and is read through a
-   function when a screen needs the check results or the evidence snapshot (getRequestEvidence).
-   Key: event_id.
+   One row per event of app.change_request_event: decisions and, from version 2, the gold events (APPLIED, STALE,
+   SUBMITTED, SAP_VERIFIED, ...) with the build run and the gold event id they came from. The long JSON column
+   (event_details_json, nvarchar(max)) is left out on purpose: it is read through a procedure when a screen needs it
+   (getRequestEvidence). Key: event_id.
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_request_event
 AS
@@ -20,5 +20,7 @@ SELECT
     ev.occurred_at_utc,
     ev.comments,
     ev.status_from,
-    ev.status_to
+    ev.status_to,
+    ev.gold_build_run_id,
+    ev.gold_event_id
 FROM app.change_request_event AS ev;

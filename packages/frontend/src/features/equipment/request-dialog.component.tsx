@@ -6,53 +6,58 @@ import { badge, button, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 import { BLANK } from '@/lib/format';
 
-import { submitChangeRequest, type AllowedValueRow, type CreateAnswer } from './change-request-api';
+import { submitChangeRequest, type CreateAnswer, type EntityRef, type TargetValue } from './change-request-api';
 import {
   REASON_MAX,
-  allowedFor,
   buildCreateArguments,
   canSubmit,
   sameValue,
   valueHint,
   valueProblem,
-  type FieldChoice,
+  valuesFor,
+  type TargetChoice,
+  type TargetGroup,
 } from './request-dialog-model';
 
+const GROUP_LABEL: Record<TargetGroup, string> = { FIELDS: 'Fields', CHARACTERISTICS: 'Characteristics', CLASSES: 'Classes' };
+
 export interface RequestDialogProps {
-  /** The heater the request is about. `title` is what the page calls it (tag, number). */
-  heater: { equipmentId: number; functionalLocation: string | null; title: string };
-  /** Every catalogue field of the heater; the ones the person may not request are left out of the picker. */
-  choices: readonly FieldChoice[];
-  allowedValues: readonly AllowedValueRow[];
-  /** The field to start on (the row's pencil button), or null to let the person pick. */
-  initialFieldCode: string | null;
+  /** The object the request is about, and what the page calls it (Tech ID, number, FLOC). */
+  entity: EntityRef;
+  title: string;
+  /** Every target the server offered for the object; the ones the person may not request are left out of the picker. */
+  choices: readonly TargetChoice[];
+  values: readonly TargetValue[];
+  /** The target to start on (the row's pencil button), or null to let the person pick. */
+  initialTargetCode: string | null;
   onClose: () => void;
   /** Called once when a NEW request was created (not for a suppressed duplicate), so the page can reload its list. */
   onCreated: () => void;
 }
 
 /**
- * S-5 "Request change" (POC-APP-09; the client's compressor pattern, REF-15 and REF-18): choose a field, see the
+ * S-5 "Request change" (POC-APP-09; the client's compressor pattern, REF-15 and REF-18; MIG-3: targets): choose a target, see the
  * current value read-only, give the new value and a reason, and Submit stays disabled until the value differs.
  *
  * The browser only collects and hints; `app.usp_request_create` decides. Its refusal text appears inside the dialog
  * and the dialog stays open. A request that already exists (same change, or a different value for the same field) is
  * not an error: the server answers with the OTHER request, shown with a link.
  */
-export function RequestDialog({ heater, choices, allowedValues, initialFieldCode, onClose, onCreated }: RequestDialogProps) {
+export function RequestDialog({ entity, title, choices, values, initialTargetCode, onClose, onCreated }: RequestDialogProps) {
   const ids = useId();
   const available = choices.filter((c) => c.unavailableReason === null);
-  const [fieldCode, setFieldCode] = useState(() => (available.some((c) => c.fieldCode === initialFieldCode) ? (initialFieldCode ?? '') : ''));
+  const [targetCode, setTargetCode] = useState(() => (available.some((c) => c.targetCode === initialTargetCode) ? (initialTargetCode ?? '') : ''));
   const [newValue, setNewValue] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<CreateAnswer | null>(null);
 
-  const field = available.find((c) => c.fieldCode === fieldCode) ?? null;
-  const allowed = field === null ? [] : allowedFor(allowedValues, field.fieldCode);
+  const field = available.find((c) => c.targetCode === targetCode) ?? null;
+  const listed = field === null ? [] : valuesFor(values, field.targetCode);
+  const allowed = listed.map((v) => v.value);
   const problem = field === null ? null : valueProblem(field, newValue, allowed);
-  const unchanged = field !== null && newValue.trim() !== '' && sameValue(field.rawCurrent, newValue, field.dataType);
+  const unchanged = field !== null && newValue.trim() !== '' && sameValue(field, newValue);
   const ready = canSubmit(field, newValue, reason, allowed);
 
   async function submit() {
@@ -60,7 +65,7 @@ export function RequestDialog({ heater, choices, allowedValues, initialFieldCode
     setBusy(true);
     setError(null);
     try {
-      const result = await submitChangeRequest(buildCreateArguments(heater, field, newValue, reason));
+      const result = await submitChangeRequest(buildCreateArguments(entity, field, newValue, reason));
       setAnswer(result);
       if (result.outcome === 'CREATED') onCreated();
     } catch (failure) {
@@ -93,7 +98,7 @@ export function RequestDialog({ heater, choices, allowedValues, initialFieldCode
 
   return (
     <Modal
-      title={`Request a change to ${heater.title}`}
+      title={`Request a change to ${title}`}
       onClose={onClose}
       busy={busy}
       size="lg"
@@ -117,27 +122,34 @@ export function RequestDialog({ heater, choices, allowedValues, initialFieldCode
       >
         <div>
           <label htmlFor={`${ids}-field`} className="text-200 font-medium">
-            Field
+            What to change
           </label>
           <select
             id={`${ids}-field`}
             className={`${input} mt-100`}
-            value={fieldCode}
+            value={targetCode}
             disabled={busy}
             onChange={(event) => {
-              setFieldCode(event.target.value);
+              setTargetCode(event.target.value);
               setNewValue('');
               setError(null);
             }}
           >
-            <option value="">Choose a field</option>
-            {available.map((c) => (
-              <option key={c.fieldCode} value={c.fieldCode}>
-                {c.label}
-              </option>
-            ))}
+            <option value="">Choose a field, characteristic or class</option>
+            {(['FIELDS', 'CHARACTERISTICS', 'CLASSES'] as const).map((g) => {
+              const inGroup = available.filter((c) => c.group === g);
+              return inGroup.length === 0 ? null : (
+                <optgroup key={g} label={GROUP_LABEL[g]}>
+                  {inGroup.map((c) => (
+                    <option key={c.targetCode} value={c.targetCode}>
+                      {c.label}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
           </select>
-          {available.length === 0 ? <p className="mt-100 text-200 text-muted-foreground">No field of this heater can be requested by you.</p> : null}
+          {available.length === 0 ? <p className="mt-100 text-200 text-muted-foreground">Nothing on this object can be requested by you.</p> : null}
         </div>
 
         {field !== null ? (
@@ -184,9 +196,9 @@ export function RequestDialog({ heater, choices, allowedValues, initialFieldCode
                   onChange={(event) => setNewValue(event.target.value)}
                 >
                   <option value="">Choose a value</option>
-                  {allowed.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
+                  {listed.map((v) => (
+                    <option key={v.value} value={v.value}>
+                      {v.description && v.description !== v.value ? `${v.value} (${v.description})` : v.value}
                     </option>
                   ))}
                 </select>
@@ -195,7 +207,7 @@ export function RequestDialog({ heater, choices, allowedValues, initialFieldCode
                   id={valueId}
                   type="text"
                   className={`${input} mt-100`}
-                  inputMode={field.dataType === 'DECIMAL' ? 'decimal' : 'text'}
+                  inputMode={field.dataType === 'DECIMAL' || field.dataType === 'INTEGER' ? 'decimal' : 'text'}
                   autoComplete="off"
                   value={newValue}
                   disabled={busy}
@@ -205,7 +217,7 @@ export function RequestDialog({ heater, choices, allowedValues, initialFieldCode
                 />
               )}
               <p id={hintId} className={`mt-100 text-200 ${problem !== null || unchanged ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {problem ?? (unchanged ? 'This is the value the field already has: type a different one.' : valueHint(field))}
+                {problem ?? (unchanged ? 'This is the value it already has: type a different one.' : valueHint(field))}
               </p>
             </div>
 
@@ -270,7 +282,7 @@ function Outcome({ answer }: { answer: CreateAnswer }) {
     return (
       <div role="status" className="space-y-200 text-300">
         <p className={`${badge.warning} text-300`}>Blocked by another request</p>
-        <p>Another open request proposes a different value for this field: {link}. Nothing new was created.</p>
+        <p>Another open request proposes a different value for this target: {link}. Nothing new was created.</p>
       </div>
     );
   }

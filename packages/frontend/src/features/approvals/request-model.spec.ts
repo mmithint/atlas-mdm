@@ -12,7 +12,7 @@ import {
   describeRoute,
   eventLabel,
   isClosed,
-  mergeWording,
+  applyWording,
   oldValueMismatch,
   parseEvidence,
   requestTitle,
@@ -174,32 +174,32 @@ describe('parseEvidence', () => {
 
 describe('merge wording', () => {
   it('says in the golden record when it was applied, however it was recorded', () => {
-    expect(mergeWording('APPLIED')).toEqual({ tone: 'success', text: 'In the golden record.' });
-    expect(mergeWording('ALREADY_APPLIED').tone).toBe('success');
+    expect(applyWording('APPLIED')).toEqual({ tone: 'success', text: 'In the golden record.' });
+    expect(applyWording('ALREADY_APPLIED').tone).toBe('success');
   });
 
   it('says the value changed for STALE, and that the approval stands', () => {
-    const stale = mergeWording('STALE');
+    const stale = applyWording('STALE');
     expect(stale.tone).toBe('warning');
     expect(stale.text).toMatch(/changed after the request was raised/);
     expect(stale.text).toMatch(/approval stands/);
   });
 
   it('says the update is pending with the merge message for ERROR and NOT_ELIGIBLE', () => {
-    expect(mergeWording('ERROR', 'merge not yet implemented.')).toEqual({
+    expect(applyWording('ERROR', 'merge not yet implemented.')).toEqual({
       tone: 'warning',
       text: 'Golden record update pending: merge not yet implemented. The approval stands.',
     });
-    expect(mergeWording('NOT_ELIGIBLE').text).toBe('Golden record update pending. The approval stands.');
+    expect(applyWording('NOT_ELIGIBLE').text).toBe('Golden record update pending. The approval stands.');
   });
 
   it('says not applied yet when no merge was tried', () => {
-    expect(mergeWording(null)).toEqual({ tone: 'neutral', text: 'Not applied yet.' });
+    expect(applyWording(null)).toEqual({ tone: 'neutral', text: 'Not applied yet.' });
   });
 });
 
 describe('result banners', () => {
-  const done = { requestRef: 'CR-000012', newStatus: 'PENDING_ACCOUNTABLE', needsMerge: false, merge: null };
+  const done = { requestRef: 'CR-000012', newStatus: 'PENDING_ACCOUNTABLE', needsApply: false, apply: null };
 
   it('says what happened after each decision', () => {
     expect(decisionBanner(done)).toEqual({
@@ -211,24 +211,24 @@ describe('result banners', () => {
     expect(decisionBanner({ ...done, newStatus: 'RETURNED' }).title).toBe('CR-000012: Returned for correction.');
   });
 
-  it('is a plain success when the final approval was merged', () => {
+  it('is a plain success when the final approval was applied', () => {
     const banner = decisionBanner({
       requestRef: 'CR-000012',
       newStatus: 'APPROVED',
-      needsMerge: true,
-      merge: { outcome: 'APPLIED', message: null, error: null },
+      needsApply: true,
+      apply: { outcome: 'APPLIED', message: null },
     });
     expect(banner).toEqual({ tone: 'success', title: 'CR-000012: Approved by both stages.', detail: 'The golden record was updated.' });
   });
 
-  it('turns into a warning when the merge is pending, stale, failed to record, or never started; the approval stands', () => {
-    const base = { requestRef: 'CR-000012', newStatus: 'APPROVED', needsMerge: true };
-    const pending = decisionBanner({ ...base, merge: { outcome: 'ERROR', message: 'merge not yet implemented', error: null } });
+  it('turns into a warning when the apply is pending, stale, deferred, or never started; the approval stands', () => {
+    const base = { requestRef: 'CR-000012', newStatus: 'APPROVED', needsApply: true };
+    const pending = decisionBanner({ ...base, apply: { outcome: 'ERROR', message: 'gold build not reachable' } });
     expect(pending.tone).toBe('warning');
-    expect(pending.detail).toMatch(/pending: merge not yet implemented/);
-    expect(decisionBanner({ ...base, merge: { outcome: 'STALE', message: null, error: null } }).detail).toMatch(/golden value changed/);
-    expect(decisionBanner({ ...base, merge: { outcome: 'APPLIED', message: null, error: 'could not record' } }).detail).toMatch(/could not record/);
-    expect(decisionBanner({ ...base, merge: null }).detail).toMatch(/could not be started/);
+    expect(pending.detail).toMatch(/pending: gold build not reachable/);
+    expect(decisionBanner({ ...base, apply: { outcome: 'STALE', message: null } }).detail).toMatch(/golden value changed/);
+    expect(decisionBanner({ ...base, apply: { outcome: 'DEFERRED', message: null } }).detail).toMatch(/pending/);
+    expect(decisionBanner({ ...base, apply: null }).detail).toMatch(/could not be started/);
   });
 
   it('uses a stand-in name when the answer has no reference, and words a withdrawal', () => {
@@ -262,11 +262,11 @@ describe('small wording helpers', () => {
   });
 
   it('titles the page with the field and the tag, then the number, then the location', () => {
-    const base = { fieldLabel: 'Manufacturer', fieldCode: 'MANUFACTURER', equipmentTagNumber: 'T-1', equipmentNumber: 'E-1', functionalLocation: 'F-1' };
+    const base = { targetLabel: 'Manufacturer', fieldCode: 'MANUFACTURER', equipmentTagNumber: 'T-1', equipmentNumber: 'E-1', functionalLocation: 'F-1' };
     expect(requestTitle(base)).toBe('Manufacturer on T-1');
     expect(requestTitle({ ...base, equipmentTagNumber: null })).toBe('Manufacturer on E-1');
     expect(requestTitle({ ...base, equipmentTagNumber: null, equipmentNumber: null })).toBe('Manufacturer on F-1');
-    expect(requestTitle({ ...base, fieldLabel: null, equipmentTagNumber: null, equipmentNumber: null, functionalLocation: null })).toBe('MANUFACTURER');
+    expect(requestTitle({ ...base, targetLabel: null, equipmentTagNumber: null, equipmentNumber: null, functionalLocation: null })).toBe('MANUFACTURER');
   });
 
   it('describes the route in one line', () => {

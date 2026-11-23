@@ -19,78 +19,957 @@
 export type AppFunctionsSchema = {
   getMyProfile: {
     input: Record<string, never>;
-    output: { status: 'OK' | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED'; userId: null | string; email: null | string; displayName: null | string; roles: string[]; groups: string[]; canView: boolean; canSubmitRequests: boolean; canEditRules: boolean; canPublishRules: boolean; canResponsibleApprove: boolean; canAccountableApprove: boolean; canManageAdmin: boolean; responsibleScope: { allOrcm: boolean; profitCenters: string[] }; accountableScope: { allOrcm: boolean; profitCenters: string[] } };
+    output: {
+    status: 'OK' | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED';
+    userId: null | string;
+    email: null | string;
+    displayName: null | string;
+    roles: string[];
+    groups: string[];
+    canView: boolean;
+    canSubmitRequests: boolean;
+    canEditRules: boolean;
+    canPublishRules: boolean;
+    canResponsibleApprove: boolean;
+    canAccountableApprove: boolean;
+    canManageAdmin: boolean;
+    responsibleScope: {
+        allOrcm: boolean;
+        profitCenters: string[];
+    };
+    accountableScope: {
+        allOrcm: boolean;
+        profitCenters: string[];
+    };
+};
   };
   searchEquipment: {
-    input: { mode: string; searchColumn: string; searchText: string; facility: string; sortColumn: string; sortDirection: string; offset: number; pageSize: number };
-    output: { rows: { equipmentId: number; equipmentNumber: null | string; equipmentDescription: null | string; functionalLocation: null | string; flocDescription: null | string; superiorFunctionalLocation: null | string; equipmentTagNumber: null | string; equipClass: null | string; classType: null | string; objectType: null | string; flocClass: null | string; techObjectType: null | string; manufacturer: null | string; modelNumber: null | string; manufacturerSerialNumber: null | string; firedUnfired: null | string; heatDutyMmbtuHr: null | number; heatDutySource: null | string; equipmentUserStatus: null | string; flocUserStatus: null | string; profitCenterName: null | string; plannerGroup: null | string; heaterPopulationMethod: null | string; goldenVersionId: null | number; lastChangedAtUtc: null | string; baselineAsOfUtc: null | string; openRequestCount: number; invalidRuleCount: null | number; verificationPct: null | number }[]; totalMatches: number; hasMore: boolean; truncated: boolean; timing: { connectMs: number; queryMs: number; totalMs: number }; error: null | string };
+    input: {
+    mode: string;
+    searchColumn: string;
+    searchText: string;
+    facility: string;
+    sortColumn: string;
+    sortDirection: string;
+    offset: number;
+    pageSize: number;
+    population: string;
+    filtersJson: string;
+};
+    output: {
+    rows: {
+        atlasEquipmentId: number;
+        equipmentNumber: null | string;
+        equipmentNumberText: null | string;
+        equipmentDescription: null | string;
+        equipmentTagNumber: null | string;
+        functionalLocation: null | string;
+        atlasFlocId: null | number;
+        flocDescription: null | string;
+        parentFunctionalLocation: null | string;
+        primaryEquipClass: null | string;
+        classCount: number;
+        classType: null | string;
+        objectType: null | string;
+        primaryFlocClass: null | string;
+        manufacturer: null | string;
+        modelNumber: null | string;
+        manufacturerSerialNumber: null | string;
+        equipmentUserStatus: null | string;
+        userStatusPrimary: null | string;
+        profitCenterName: null | string;
+        plannerGroup: null | string;
+        planningPlant: null | string;
+        criticality: null | string;
+        recordOrigin: null | string;
+        sapSyncStatus: null | string;
+        isDeleted: null | false | true;
+        isInactive: null | false | true;
+        inHeaterPopulation: boolean;
+        populationSubgroup: null | string;
+        firedUnfired: null | string;
+        heatDuty: null | string;
+        openRequestCount: number;
+        pendingSapCount: number;
+        invalidRuleCount: null | number;
+        verificationPct: null | number;
+        rebuiltAtUtc: null | string;
+    }[];
+    totalMatches: number;
+    hasMore: boolean;
+    truncated: boolean;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    error: null | string;
+};
   };
   getEquipmentDetail: {
-    input: { equipmentId: number };
-    output: { found: boolean; heater: null | { equipmentId: number; equipmentNumber: null | string; equipmentDescription: null | string; functionalLocation: null | string; flocDescription: null | string; superiorFunctionalLocation: null | string; equipmentTagNumber: null | string; equipClass: null | string; classType: null | string; objectType: null | string; flocClass: null | string; techObjectType: null | string; manufacturer: null | string; modelNumber: null | string; manufacturerSerialNumber: null | string; firedUnfired: null | string; heatDutyMmbtuHr: null | number; heatDutySource: null | string; equipmentUserStatus: null | string; flocUserStatus: null | string; profitCenterName: null | string; plannerGroup: null | string; heaterPopulationMethod: null | string; goldenVersionId: null | number; lastChangedAtUtc: null | string; baselineAsOfUtc: null | string }; floc: null | { functionalLocation: string; flocDescription: null | string; superiorFunctionalLocation: null | string; flocClass: null | string; techObjectType: null | string; flocUserStatus: null | string; profitCenterName: null | string; level1Id: null | string; level2Id: null | string; level3Id: null | string; level4Id: null | string; level5Id: null | string; level6Id: null | string; goldenVersionId: null | number; lastChangedAtUtc: null | string }; fieldValues: { equipmentFieldKey: string; equipmentId: number; fieldCode: string; currentValue: null | string; baselineValue: null | string; unit: null | string; valueSource: null | string; lastRequestId: null | string; lastChangedAtUtc: null | string }[]; ownership: { fieldOwnershipKey: string; entityType: null | string; fieldCode: null | string; label: null | string; responsibleRole: null | string; accountableRole: null | string; routeId: null | number }[]; timing: { connectMs: number; queryMs: number; totalMs: number }; error: null | string };
+    input: {
+    atlasEquipmentId: number;
+};
+    output: {
+    found: boolean;
+    equipment: null | {
+        atlasEquipmentId: number;
+        equipmentNumber: null | string;
+        equipmentNumberText: null | string;
+        equipmentDescription: null | string;
+        equipmentTagNumber: null | string;
+        functionalLocation: null | string;
+        atlasFlocId: null | number;
+        flocDescription: null | string;
+        parentFunctionalLocation: null | string;
+        primaryEquipClass: null | string;
+        classCount: number;
+        classType: null | string;
+        objectType: null | string;
+        primaryFlocClass: null | string;
+        manufacturer: null | string;
+        modelNumber: null | string;
+        manufacturerSerialNumber: null | string;
+        equipmentUserStatus: null | string;
+        userStatusPrimary: null | string;
+        profitCenterName: null | string;
+        plannerGroup: null | string;
+        planningPlant: null | string;
+        criticality: null | string;
+        recordOrigin: null | string;
+        sapSyncStatus: null | string;
+        isDeleted: null | false | true;
+        isInactive: null | false | true;
+        inHeaterPopulation: boolean;
+        populationSubgroup: null | string;
+        firedUnfired: null | string;
+        heatDuty: null | string;
+        openRequestCount: number;
+        pendingSapCount: number;
+        invalidRuleCount: null | number;
+        verificationPct: null | number;
+        rebuiltAtUtc: null | string;
+    };
+    floc: null | {
+        atlasFlocId: number;
+        functionalLocation: string;
+        flocDescription: null | string;
+        parentFunctionalLocation: null | string;
+        profitCenterName: null | string;
+        userStatusPrimary: null | string;
+        primaryFlocClass: null | string;
+        sapSyncStatus: null | string;
+    };
+    classes: {
+        classSeq: number;
+        className: string;
+        classDescription: null | string;
+        isPrimary: boolean;
+        sapSyncStatus: null | string;
+    }[];
+    characteristics: {
+        className: string;
+        characteristic: string;
+        description: null | string;
+        dataType: null | string;
+        length: null | number;
+        decimals: null | number;
+        unit: null | string;
+        hasValueList: boolean;
+        currentValue: null | string;
+        sapSyncStatus: null | string;
+        hasDefinition: boolean;
+    }[];
+    openChanges: {
+        requestId: number;
+        requestRef: string;
+        requestStatus: string;
+        statusGroup: string;
+        targetLabel: string;
+        targetKey: string;
+        oldValue: null | string;
+        newValue: null | string;
+        sapStatus: null | string;
+        requestedAtUtc: null | string;
+    }[];
+    ownership: {
+        fieldOwnershipKey: string;
+        entityType: null | string;
+        fieldCode: null | string;
+        label: null | string;
+        responsibleRole: null | string;
+        accountableRole: null | string;
+        routeId: null | number;
+    }[];
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    error: null | string;
+};
+  };
+  getFlocDetail: {
+    input: {
+    atlasFlocId: number;
+};
+    output: {
+    found: boolean;
+    floc: null | {
+        atlasFlocId: number;
+        functionalLocation: string;
+        flocDescription: null | string;
+        parentAtlasFlocId: null | number;
+        parentFunctionalLocation: null | string;
+        functionalLocationCategory: null | string;
+        hierarchyDepth: null | number;
+        profitCenterName: null | string;
+        plannerGroup: null | string;
+        userStatusPrimary: null | string;
+        latitude: null | string;
+        longitude: null | string;
+        primaryFlocClass: null | string;
+        sapSyncStatus: null | string;
+    };
+    classes: {
+        classSeq: number;
+        className: string;
+        classDescription: null | string;
+        isPrimary: boolean;
+        sapSyncStatus: null | string;
+    }[];
+    characteristics: {
+        className: string;
+        characteristic: string;
+        description: null | string;
+        dataType: null | string;
+        length: null | number;
+        decimals: null | number;
+        unit: null | string;
+        hasValueList: boolean;
+        currentValue: null | string;
+        sapSyncStatus: null | string;
+        hasDefinition: boolean;
+    }[];
+    equipment: {
+        atlasEquipmentId: number;
+        equipmentNumber: null | string;
+        equipmentDescription: null | string;
+        equipmentTagNumber: null | string;
+        primaryEquipClass: null | string;
+        inHeaterPopulation: boolean;
+        openRequestCount: number;
+    }[];
+    children: {
+        atlasFlocId: number;
+        functionalLocation: string;
+        flocDescription: null | string;
+    }[];
+    openChanges: {
+        requestId: number;
+        requestRef: string;
+        requestStatus: string;
+        statusGroup: string;
+        targetLabel: string;
+        targetKey: string;
+        oldValue: null | string;
+        newValue: null | string;
+        sapStatus: null | string;
+        requestedAtUtc: null | string;
+    }[];
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    error: null | string;
+};
   };
   createChangeRequest: {
-    input: { source: string; entityType: string; equipmentId: number; functionalLocation: string; fieldCode: string; oldValue: string; newValue: string; reason: string; comment: string; evidenceJson: string };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; requestId: null | number; requestRef: null | string; outcome: null | string; responsibleGroup: null | string; accountableGroup: null | string };
+    input: {
+    source: string;
+    entityType: string;
+    atlasEntityId: number;
+    targetCode: string;
+    oldValue: string;
+    newValue: string;
+    reason: string;
+    comment: string;
+    evidenceJson: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    requestId: null | number;
+    requestRef: null | string;
+    outcome: null | string;
+    responsibleGroup: null | string;
+    accountableGroup: null | string;
+};
   };
   decideRequest: {
-    input: { requestId: number; decision: string; comment: string; expectedStatus: string; returnTo: string };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; requestId: null | number; requestRef: null | string; decision: null | string; previousStatus: null | string; newStatus: null | string; stage: null | string; needsMerge: boolean; merge: null | { outcome: string; message: null | string; goldenVersionId: null | number; recorded: null | string; error: null | string } };
+    input: {
+    requestId: number;
+    decision: string;
+    comment: string;
+    expectedStatus: string;
+    returnTo: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    requestId: null | number;
+    requestRef: null | string;
+    decision: null | string;
+    previousStatus: null | string;
+    newStatus: null | string;
+    stage: null | string;
+    needsApply: boolean;
+    apply: null | {
+        outcome: string;
+        syncStatus: null | string;
+        newStatus: null | string;
+        buildRunId: null | number;
+        message: null | string;
+    };
+};
   };
   bulkApprove: {
-    input: { requestIds: string; comment: string };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; decided: number; skipped: number; results: { requestId: null | number; requestRef: null | string; outcome: string; newStatus: null | string; reason: null | string; merge: null | { outcome: string; message: null | string; goldenVersionId: null | number; recorded: null | string; error: null | string } }[] };
+    input: {
+    requestIds: string;
+    comment: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    decided: number;
+    skipped: number;
+    results: {
+        requestId: null | number;
+        requestRef: null | string;
+        outcome: string;
+        newStatus: null | string;
+        reason: null | string;
+        apply: null | {
+            outcome: string;
+            syncStatus: null | string;
+            newStatus: null | string;
+            buildRunId: null | number;
+            message: null | string;
+        };
+    }[];
+};
   };
   resubmitRequest: {
-    input: { requestId: number; newValue: string; comment: string };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; requestId: null | number; requestRef: null | string; newStatus: null | string; newValue: null | string };
+    input: {
+    requestId: number;
+    newValue: string;
+    comment: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    requestId: null | number;
+    requestRef: null | string;
+    newStatus: null | string;
+    newValue: null | string;
+};
   };
   cancelRequest: {
-    input: { requestId: number; comment: string };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; requestId: null | number; requestRef: null | string; previousStatus: null | string; newStatus: null | string };
+    input: {
+    requestId: number;
+    comment: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    requestId: null | number;
+    requestRef: null | string;
+    previousStatus: null | string;
+    newStatus: null | string;
+};
   };
   getRequestChecks: {
-    input: { requestId: number };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; requestStatus: null | string; checks: { order: number; code: string; checkStatus: string; message: string; checkedAtUtc: null | string }[] };
+    input: {
+    requestId: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    requestStatus: null | string;
+    checks: {
+        order: number;
+        code: string;
+        checkStatus: string;
+        message: string;
+        checkedAtUtc: null | string;
+    }[];
+};
   };
   getRequestEvidence: {
-    input: { requestId: number };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; requestRef: null | string; createdAtUtc: null | string; createdBy: null | string; detailsJson: null | string };
+    input: {
+    requestId: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    requestRef: null | string;
+    createdAtUtc: null | string;
+    createdBy: null | string;
+    detailsJson: null | string;
+};
   };
   getRequestQueue: {
-    input: { tab: string; profitCenter: string; fieldCode: string; ruleId: string; minAgeHours: number; noteOnly: number; offset: number; pageSize: number };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; counts: { responsible: number; accountable: number; returned: number; approved: number; rejected: number; mine: number }; totalMatches: number; hasMore: boolean; rows: { requestId: number; requestRef: string; requestStatus: string; approvalStage: null | string; entityType: string; equipmentId: null | number; equipmentNumber: null | string; functionalLocation: null | string; equipmentTagNumber: null | string; profitCenterName: null | string; fieldCode: null | string; fieldLabel: null | string; sapField: null | string; oldValue: null | string; newValue: null | string; reason: null | string; note: null | string; sourceType: string; sourceRuleId: null | string; sourceRuleVersion: null | number; sourceLabel: string; requestedBy: string; requestedAtUtc: null | string; detectedAtUtc: null | string; responsibleGroup: string; accountableGroup: string; returnRecipientType: null | string; returnRecipient: null | string; ageHours: null | number; photoCount: number; updatedAtUtc: null | string; canApprove: boolean }[]; facets: { kind: string; value: string; label: string; n: number }[] };
+    input: {
+    tab: string;
+    profitCenter: string;
+    target: string;
+    ruleId: string;
+    sapStatus: string;
+    population: string;
+    minAgeHours: number;
+    noteOnly: number;
+    offset: number;
+    pageSize: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    counts: {
+        responsible: number;
+        accountable: number;
+        returned: number;
+        inSapFlow: number;
+        closed: number;
+        rejected: number;
+        mine: number;
+    };
+    totalMatches: number;
+    hasMore: boolean;
+    rows: {
+        requestId: number;
+        requestRef: string;
+        requestStatus: string;
+        approvalStage: null | string;
+        statusGroup: string;
+        entityType: string;
+        atlasEntityId: null | number;
+        equipmentNumber: null | string;
+        functionalLocation: null | string;
+        equipmentTagNumber: null | string;
+        profitCenterName: null | string;
+        fieldCode: null | string;
+        targetLabel: string;
+        targetTable: null | string;
+        columnName: null | string;
+        className: null | string;
+        characteristicName: null | string;
+        changeAction: null | string;
+        targetKey: string;
+        oldValue: null | string;
+        newValue: null | string;
+        reason: null | string;
+        note: null | string;
+        sourceType: string;
+        sourceRuleId: null | string;
+        sourceRuleVersion: null | number;
+        sourceLabel: string;
+        requestedBy: string;
+        requestedAtUtc: null | string;
+        detectedAtUtc: null | string;
+        responsibleGroup: string;
+        accountableGroup: string;
+        returnRecipientType: null | string;
+        returnRecipient: null | string;
+        ageHours: null | number;
+        photoCount: number;
+        sapStatus: null | string;
+        inHeaterPopulation: boolean;
+        approvedAtUtc: null | string;
+        closedAtUtc: null | string;
+        lastBuildRunId: null | number;
+        updatedAtUtc: null | string;
+        canApprove: boolean;
+    }[];
+    facets: {
+        kind: string;
+        value: string;
+        label: string;
+        n: number;
+    }[];
+};
   };
   getRequestDetail: {
-    input: { requestId: number };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; request: null | { requestId: number; requestRef: string; requestStatus: string; approvalStage: null | string; entityType: string; equipmentId: null | number; equipmentNumber: null | string; functionalLocation: null | string; equipmentTagNumber: null | string; profitCenterName: null | string; fieldCode: null | string; fieldLabel: null | string; sapField: null | string; oldValue: null | string; newValue: null | string; reason: null | string; note: null | string; sourceType: string; sourceRuleId: null | string; sourceRuleVersion: null | number; sourceLabel: string; requestedBy: string; requestedAtUtc: null | string; detectedAtUtc: null | string; responsibleGroup: string; accountableGroup: string; returnRecipientType: null | string; returnRecipient: null | string; ageHours: null | number; photoCount: number; updatedAtUtc: null | string; classCode: null | string; routeId: null | number; creationComment: null | string; lastDecisionBy: null | string; lastDecisionAtUtc: null | string; mergeOutcome: null | string; mergedAtUtc: null | string; goldenVersionId: null | number; exportedAtUtc: null | string; evolveBatchId: null | number; evolveRowNumber: null | number }; events: { eventId: number; eventType: string; approvalStage: null | string; actor: string; actorGroup: null | string; occurredAtUtc: null | string; comments: null | string; statusFrom: null | string; statusTo: null | string; decidedAs: null | string; samePersonBothStages: boolean; returnedTo: null | string }[]; related: { requestId: number; requestRef: string; requestStatus: string; isOpen: boolean; equipmentId: null | number; functionalLocation: null | string; fieldCode: null | string; fieldLabel: null | string; sourceLabel: string; requestedAtUtc: null | string; otherOpenRequestsSameField: number }[]; route: null | { routeId: number; entityType: string; requestAction: string; fieldOrCharacteristic: string; classScope: string; responsibleRole: string; accountableRole: string }; gold: null | { entityType: string; equipmentNumber: null | string; equipmentDescription: null | string; equipmentTagNumber: null | string; functionalLocation: null | string; flocDescription: null | string; equipClass: null | string; profitCenterName: null | string; manufacturer: null | string; modelNumber: null | string; manufacturerSerialNumber: null | string; equipmentUserStatus: null | string; goldenVersionId: null | number; lastChangedAtUtc: null | string; fieldCurrentValue: null | string; fieldUnit: null | string }; checks: { order: number; code: string; checkStatus: string; message: string; checkedAtUtc: null | string }[]; viewer: null | { canDecide: boolean; decideBlockedReason: null | string; canApprove: boolean; approveBlockedReason: null | string; canResubmit: boolean; canCancel: boolean; returnToType: null | string; returnTo: null | string; returnToLabel: null | string; stage: null | string; decidedAs: null | string }; returnCandidates: { email: string; displayName: string; relation: string; isYou: boolean }[] };
+    input: {
+    requestId: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    request: null | {
+        classCode: null | string;
+        routeId: null | number;
+        creationComment: null | string;
+        lastDecisionBy: null | string;
+        lastDecisionAtUtc: null | string;
+        applyOutcome: null | string;
+        appliedAtUtc: null | string;
+        appliedBuildRunId: null | number;
+        approvedValue: null | string;
+        sapValueCurrent: null | string;
+        sapSyncStatus: null | string;
+        exportBatchId: null | number;
+        exportSheetName: null | string;
+        exportExcelRow: null | number;
+        exportLineStatus: null | string;
+        requestId: number;
+        requestRef: string;
+        requestStatus: string;
+        approvalStage: null | string;
+        statusGroup: string;
+        entityType: string;
+        atlasEntityId: null | number;
+        equipmentNumber: null | string;
+        functionalLocation: null | string;
+        equipmentTagNumber: null | string;
+        profitCenterName: null | string;
+        fieldCode: null | string;
+        targetLabel: string;
+        targetTable: null | string;
+        columnName: null | string;
+        className: null | string;
+        characteristicName: null | string;
+        changeAction: null | string;
+        targetKey: string;
+        oldValue: null | string;
+        newValue: null | string;
+        reason: null | string;
+        note: null | string;
+        sourceType: string;
+        sourceRuleId: null | string;
+        sourceRuleVersion: null | number;
+        sourceLabel: string;
+        requestedBy: string;
+        requestedAtUtc: null | string;
+        detectedAtUtc: null | string;
+        responsibleGroup: string;
+        accountableGroup: string;
+        returnRecipientType: null | string;
+        returnRecipient: null | string;
+        ageHours: null | number;
+        photoCount: number;
+        sapStatus: null | string;
+        inHeaterPopulation: boolean;
+        approvedAtUtc: null | string;
+        closedAtUtc: null | string;
+        lastBuildRunId: null | number;
+        updatedAtUtc: null | string;
+    };
+    events: {
+        eventId: number;
+        eventType: string;
+        approvalStage: null | string;
+        actor: string;
+        actorGroup: null | string;
+        occurredAtUtc: null | string;
+        comments: null | string;
+        statusFrom: null | string;
+        statusTo: null | string;
+        goldBuildRunId: null | number;
+        goldEventId: null | number;
+        decidedAs: null | string;
+        samePersonBothStages: boolean;
+        returnedTo: null | string;
+    }[];
+    related: {
+        requestId: number;
+        requestRef: string;
+        requestStatus: string;
+        isOpen: boolean;
+        entityType: string;
+        atlasEntityId: null | number;
+        functionalLocation: null | string;
+        fieldCode: null | string;
+        targetLabel: string;
+        targetKey: string;
+        sourceLabel: string;
+        requestedAtUtc: null | string;
+        otherOpenRequestsSameTarget: number;
+    }[];
+    route: null | {
+        routeId: number;
+        entityType: string;
+        requestAction: string;
+        fieldOrCharacteristic: string;
+        classScope: string;
+        responsibleRole: string;
+        accountableRole: string;
+    };
+    gold: null | {
+        entityType: string;
+        atlasEntityId: null | number;
+        equipmentNumber: null | string;
+        description: null | string;
+        equipmentTagNumber: null | string;
+        functionalLocation: null | string;
+        profitCenterName: null | string;
+        primaryClass: null | string;
+        sapSyncStatus: null | string;
+        targetCurrentValue: null | string;
+        targetUnit: null | string;
+        sapValueCurrent: null | string;
+    };
+    checks: {
+        order: number;
+        code: string;
+        checkStatus: string;
+        message: string;
+        checkedAtUtc: null | string;
+    }[];
+    viewer: null | {
+        canDecide: boolean;
+        decideBlockedReason: null | string;
+        canApprove: boolean;
+        approveBlockedReason: null | string;
+        canResubmit: boolean;
+        canProvideValue: boolean;
+        canCancel: boolean;
+        canRetryApply: boolean;
+        returnToType: null | string;
+        returnTo: null | string;
+        returnToLabel: null | string;
+        stage: null | string;
+        decidedAs: null | string;
+    };
+    returnCandidates: {
+        email: string;
+        displayName: string;
+        relation: string;
+        isYou: boolean;
+    }[];
+};
   };
   getMyNotifications: {
-    input: { limit: number };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; unreadCount: number; items: { notificationId: number; topic: string; requestId: null | number; requestRef: null | string; title: string; body: string; createdAtUtc: null | string; isRead: boolean }[] };
+    input: {
+    limit: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    unreadCount: number;
+    items: {
+        notificationId: number;
+        topic: string;
+        requestId: null | number;
+        requestRef: null | string;
+        title: string;
+        body: string;
+        createdAtUtc: null | string;
+        isRead: boolean;
+    }[];
+};
   };
   getRequestFormOptions: {
-    input: Record<string, never>;
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; canSubmit: boolean; isAdmin: boolean; allowedValues: { fieldCode: string; value: string; order: number }[]; blockedFields: { fieldCode: string; reason: string }[] };
+    input: {
+    entityType: string;
+    atlasEntityId: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    canSubmit: boolean;
+    isAdmin: boolean;
+    targets: {
+        targetCode: string;
+        targetKind: string;
+        fieldCode: null | string;
+        label: string;
+        targetTable: string;
+        columnName: null | string;
+        className: null | string;
+        characteristicName: null | string;
+        changeAction: string;
+        dataType: string;
+        maxLength: null | number;
+        decimals: null | number;
+        unit: null | string;
+        listSource: string;
+        currentValue: null | string;
+        isKeyField: boolean;
+        isAdminOnly: boolean;
+        isBlocked: boolean;
+        blockedReason: null | string;
+        displayGroup: string;
+        displayOrder: number;
+    }[];
+    values: {
+        targetCode: string;
+        value: string;
+        description: null | string;
+        order: number;
+    }[];
+};
   };
   getEquipmentRequests: {
-    input: { equipmentId: number };
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; totalCount: number; rows: { requestId: number; requestRef: string; requestStatus: string; isOpen: boolean; equipmentId: null | number; functionalLocation: null | string; fieldCode: null | string; fieldLabel: null | string; sourceLabel: string; requestedAtUtc: null | string; otherOpenRequestsSameField: number }[] };
+    input: {
+    entityType: string;
+    atlasEntityId: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    totalCount: number;
+    rows: {
+        statusGroup: string;
+        sapStatus: null | string;
+        requestId: number;
+        requestRef: string;
+        requestStatus: string;
+        isOpen: boolean;
+        entityType: string;
+        atlasEntityId: null | number;
+        functionalLocation: null | string;
+        fieldCode: null | string;
+        targetLabel: string;
+        targetKey: string;
+        sourceLabel: string;
+        requestedAtUtc: null | string;
+        otherOpenRequestsSameTarget: number;
+    }[];
+};
   };
   whoAmI: {
     input: Record<string, never>;
-    output: { tokenKind: 'jwt' | 'opaque' | 'missing'; claimNames: string[]; emailClaim: null | string; email: null | string; claims: { [k: string]: string }; tokenCheck: { mode: 'report' | 'enforce'; anchor: 'pinned' | 'request' | 'none'; endpoint: null | string; requestEndpoint: string; pinMatchesRequest: null | false | true; configProblem: null | string; verdict: string; header: null | { alg: null | string; kid: null | string; typ: null | string }; expiresInSec: null | number; lifetimeSec: null | number; jwks: null | { status: null | number; ms: null | number; keyCount: number; kids: string[]; algs: string[]; kinds: string[]; fromCache: boolean; ageSec: number; stale: boolean; error: null | string }; tamper: null | { verdict: string; rejected: boolean } } };
+    output: {
+    tokenKind: 'jwt' | 'opaque' | 'missing';
+    claimNames: string[];
+    emailClaim: null | string;
+    email: null | string;
+    claims: {
+        [k: string]: string;
+    };
+    tokenCheck: {
+        mode: 'report' | 'enforce';
+        anchor: 'pinned' | 'request' | 'none';
+        endpoint: null | string;
+        requestEndpoint: string;
+        pinMatchesRequest: null | false | true;
+        configProblem: null | string;
+        verdict: string;
+        header: null | {
+            alg: null | string;
+            kid: null | string;
+            typ: null | string;
+        };
+        expiresInSec: null | number;
+        lifetimeSec: null | number;
+        jwks: null | {
+            status: null | number;
+            ms: null | number;
+            keyCount: number;
+            kids: string[];
+            algs: string[];
+            kinds: string[];
+            fromCache: boolean;
+            ageSec: number;
+            stale: boolean;
+            error: null | string;
+        };
+        tamper: null | {
+            verdict: string;
+            rejected: boolean;
+        };
+    };
+};
   };
   sqlPing: {
     input: Record<string, never>;
-    output: { ok: boolean; step: 'token' | 'connect' | 'identity' | 'transaction' | 'done'; connectedAs: null | string; database: null | string; serverTimeUtc: null | string; connectMs: null | number; queryMs: null | number; totalMs: number; transaction: null | { rowsBefore: null | number; rowsInsideTransaction: null | number; rowsAfterRollback: null | number; rolledBack: boolean }; error: null | { number: null | number; message: string; hint: null | string } };
+    output: {
+    ok: boolean;
+    step: 'token' | 'connect' | 'identity' | 'transaction' | 'done';
+    connectedAs: null | string;
+    database: null | string;
+    serverTimeUtc: null | string;
+    connectMs: null | number;
+    queryMs: null | number;
+    totalMs: number;
+    transaction: null | {
+        rowsBefore: null | number;
+        rowsInsideTransaction: null | number;
+        rowsAfterRollback: null | number;
+        rolledBack: boolean;
+    };
+    error: null | {
+        number: null | number;
+        message: string;
+        hint: null | string;
+    };
+};
   };
   storageProbe: {
     input: Record<string, never>;
-    output: { ok: boolean; step: 'token' | 'done' | 'create' | 'append' | 'flush' | 'read' | 'delete'; path: string; httpStatus: null | number; readBackMatches: null | false | true; totalMs: number; error: null | string };
+    output: {
+    ok: boolean;
+    step: 'token' | 'done' | 'create' | 'append' | 'flush' | 'read' | 'delete';
+    path: string;
+    httpStatus: null | number;
+    readBackMatches: null | false | true;
+    totalMs: number;
+    error: null | string;
+};
   };
   oxygptProbe: {
-    input: { mode: string; prompt: string };
-    output: { ok: boolean; mode: null | 'dns' | 'models' | 'text' | 'agent'; category: null | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED' | 'NOT_ADMIN' | 'BAD_INPUT' | 'NOT_CONFIGURED' | 'NO_SECRET' | 'IDENTITY_ERROR' | 'DNS' | 'NETWORK' | 'TIMEOUT' | 'TLS' | 'REDIRECT' | 'HTTP_401' | 'HTTP_403' | 'HTTP_429' | 'HTTP_OTHER' | 'BAD_RESPONSE' | 'AGENT_NOT_LISTED' | 'AGENT_NO_TASK' | 'AGENT_WAITING' | 'AGENT_FAILED'; host: string; httpStatus: null | number; route: null | string; totalMs: number; dns: null | { addressCount: number; scope: 'PRIVATE' | 'PUBLIC' | 'MIXED' }; models: null | { count: number; ids: string[]; configuredListed: null | false | true }; reply: null | { text: string; truncated: boolean; model: null | string; promptTokens: null | number; completionTokens: null | number }; agent: null | { steps: { step: 'create' | 'delete' | 'models' | 'settings' | 'start' | 'poll' | 'collect'; ok: boolean; httpStatus: null | number; ms: number; count: number }[]; polls: number; config: null | { tools: number; skills: number; filters: number; features: string[]; terminal: boolean; systemPrompt: boolean; approvalMode: null | string }; toolCalls: null | { count: number; names: string[] }; chatDeleted: null | false | true; chatId: null | string }; errorCode: null | string; error: null | string };
+    input: {
+    mode: string;
+    prompt: string;
+};
+    output: {
+    ok: boolean;
+    mode: null | 'dns' | 'models' | 'text' | 'agent';
+    category: null | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED' | 'NOT_ADMIN' | 'BAD_INPUT' | 'NOT_CONFIGURED' | 'NO_SECRET' | 'IDENTITY_ERROR' | 'DNS' | 'NETWORK' | 'TIMEOUT' | 'TLS' | 'REDIRECT' | 'HTTP_401' | 'HTTP_403' | 'HTTP_429' | 'HTTP_OTHER' | 'BAD_RESPONSE' | 'AGENT_NOT_LISTED' | 'AGENT_NO_TASK' | 'AGENT_WAITING' | 'AGENT_FAILED';
+    host: string;
+    httpStatus: null | number;
+    route: null | string;
+    totalMs: number;
+    dns: null | {
+        addressCount: number;
+        scope: 'PRIVATE' | 'PUBLIC' | 'MIXED';
+    };
+    models: null | {
+        count: number;
+        ids: string[];
+        configuredListed: null | false | true;
+    };
+    reply: null | {
+        text: string;
+        truncated: boolean;
+        model: null | string;
+        promptTokens: null | number;
+        completionTokens: null | number;
+    };
+    agent: null | {
+        steps: {
+            step: 'create' | 'delete' | 'models' | 'settings' | 'start' | 'poll' | 'collect';
+            ok: boolean;
+            httpStatus: null | number;
+            ms: number;
+            count: number;
+        }[];
+        polls: number;
+        config: null | {
+            tools: number;
+            skills: number;
+            filters: number;
+            features: string[];
+            terminal: boolean;
+            systemPrompt: boolean;
+            approvalMode: null | string;
+        };
+        toolCalls: null | {
+            count: number;
+            names: string[];
+        };
+        chatDeleted: null | false | true;
+        chatId: null | string;
+    };
+    errorCode: null | string;
+    error: null | string;
+};
   };
 };

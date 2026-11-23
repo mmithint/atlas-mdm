@@ -1,21 +1,13 @@
 /**
- * `searchEquipment` and `getEquipmentDetail`: the reads behind screens S-4 and S-5
- * (read path C, decided 15 Nov, D-17; FINAL PLAN/01 section 2.1).
- *
- * Why functions: the connector cannot read views (spike S7: a view is refused even when it
- * has the same columns as an accepted table), so the browser reaches the search and
- * gold views through these two functions. Each one does only what every function does:
- * check the caller, check the input, run ONE procedure, return typed rows.
+ * `searchEquipment`, `getEquipmentDetail`, `getFlocDetail`: the reads behind screens S-4 and S-5 (read path C, D-17;
+ * MIG-3 on the version-2 contract: ATLAS ids, the heater / all-ORCM switch D-34, CR-1's column filters D-35).
  *
  *   searchEquipment     -> app.usp_equipment_search   (the search rules live there)
- *   getEquipmentDetail  -> app.usp_equipment_detail   (four result sets, one connection)
+ *   getEquipmentDetail  -> app.usp_equipment_detail   (six result sets, one connection)
+ *   getFlocDetail       -> app.usp_floc_detail        (six result sets, one connection)
  *
- * Nothing is written. Names only in the log: a row can be client data.
- *
- * Timing: every answer carries `timing` (connect, query, total, in milliseconds, measured
- * inside the function). The browser measures the whole call; the difference is the platform
- * (wake-up of an idle function, network). That is how the latency gate of APP-2 tells a slow
- * query from a slow start.
+ * Each one checks the caller, checks the input, runs ONE procedure and returns typed rows. Nothing is written. Names
+ * only in the log: a row can be client data. Every answer carries `timing` (connect, query, total, in milliseconds).
  */
 import sql from 'mssql';
 import type { ConnectionPool } from 'mssql';
@@ -24,104 +16,102 @@ import { callerId } from './identity.js';
 import { describeSqlError, openPool } from './sql.js';
 
 // ---------------------------------------------------------------------------
-// What the screens receive (camelCase names of the view columns, 01 section 6.1)
+// What the screens receive (camelCase names of the procedures' columns)
 // ---------------------------------------------------------------------------
 
-/** The 26 columns of gold.vw_equipment_current. Dates are ISO text (UTC). */
-export interface EquipmentRow {
-  equipmentId: number;
-  equipmentNumber: string | null;
-  equipmentDescription: string | null;
-  functionalLocation: string | null;
-  flocDescription: string | null;
-  superiorFunctionalLocation: string | null;
-  equipmentTagNumber: string | null;
-  equipClass: string | null;
-  classType: string | null;
-  objectType: string | null;
-  flocClass: string | null;
-  techObjectType: string | null;
-  manufacturer: string | null;
-  modelNumber: string | null;
-  manufacturerSerialNumber: string | null;
-  firedUnfired: string | null;
-  heatDutyMmbtuHr: number | null;
-  heatDutySource: string | null;
-  equipmentUserStatus: string | null;
-  flocUserStatus: string | null;
-  profitCenterName: string | null;
-  plannerGroup: string | null;
-  heaterPopulationMethod: string | null;
-  goldenVersionId: number | null;
-  lastChangedAtUtc: string | null;
-  baselineAsOfUtc: string | null;
-}
-
-/** The 29 columns of app.vw_equipment_search: the 26 above plus three counters. */
+/** The columns of app.vw_equipment_search (09 section 9.2). Bigint numbers as text, dates as ISO text. */
 export interface EquipmentSearchRow {
-  equipmentId: number;
+  atlasEquipmentId: number;
   equipmentNumber: string | null;
+  equipmentNumberText: string | null;
   equipmentDescription: string | null;
-  functionalLocation: string | null;
-  flocDescription: string | null;
-  superiorFunctionalLocation: string | null;
+  /** The Tech ID (V-09). */
   equipmentTagNumber: string | null;
-  equipClass: string | null;
+  functionalLocation: string | null;
+  atlasFlocId: number | null;
+  flocDescription: string | null;
+  /** The FLOC above the installation FLOC: the facility drill-down (V-25). */
+  parentFunctionalLocation: string | null;
+  primaryEquipClass: string | null;
+  classCount: number;
   classType: string | null;
   objectType: string | null;
-  flocClass: string | null;
-  techObjectType: string | null;
+  primaryFlocClass: string | null;
   manufacturer: string | null;
   modelNumber: string | null;
   manufacturerSerialNumber: string | null;
-  firedUnfired: string | null;
-  heatDutyMmbtuHr: number | null;
-  heatDutySource: string | null;
   equipmentUserStatus: string | null;
-  flocUserStatus: string | null;
+  userStatusPrimary: string | null;
   profitCenterName: string | null;
   plannerGroup: string | null;
-  heaterPopulationMethod: string | null;
-  goldenVersionId: number | null;
-  lastChangedAtUtc: string | null;
-  baselineAsOfUtc: string | null;
-  /** Open change requests on the heater or its FLOC. */
+  planningPlant: string | null;
+  criticality: string | null;
+  recordOrigin: string | null;
+  sapSyncStatus: string | null;
+  isDeleted: boolean | null;
+  isInactive: boolean | null;
+  inHeaterPopulation: boolean;
+  populationSubgroup: string | null;
+  firedUnfired: string | null;
+  heatDuty: string | null;
+  /** Decision-open requests on the equipment or its FLOC. */
   openRequestCount: number;
-  /** NULL until APP-5 computes it ("not computed yet", never zero). */
+  /** Approved requests not yet verified in SAP. */
+  pendingSapCount: number;
+  /** NULL until APP-5 ("not computed yet", never zero). */
   invalidRuleCount: number | null;
+  /** NULL until APP-9a. */
   verificationPct: number | null;
+  rebuiltAtUtc: string | null;
 }
 
-/** The 15 columns of gold.vw_floc_current. */
-export interface FlocRow {
+/** The FLOC an equipment is installed at (usp_equipment_detail set 2). */
+export interface InstalledAtRow {
+  atlasFlocId: number;
   functionalLocation: string;
   flocDescription: string | null;
-  superiorFunctionalLocation: string | null;
-  flocClass: string | null;
-  techObjectType: string | null;
-  flocUserStatus: string | null;
+  parentFunctionalLocation: string | null;
   profitCenterName: string | null;
-  level1Id: string | null;
-  level2Id: string | null;
-  level3Id: string | null;
-  level4Id: string | null;
-  level5Id: string | null;
-  level6Id: string | null;
-  goldenVersionId: number | null;
-  lastChangedAtUtc: string | null;
+  userStatusPrimary: string | null;
+  primaryFlocClass: string | null;
+  sapSyncStatus: string | null;
 }
 
-/** The 9 columns of gold.vw_equipment_field_current. `lastRequestId` is a bigint, sent as text. */
-export interface FieldValueRow {
-  equipmentFieldKey: string;
-  equipmentId: number;
-  fieldCode: string;
-  currentValue: string | null;
-  baselineValue: string | null;
+export interface ClassRow {
+  classSeq: number;
+  className: string;
+  classDescription: string | null;
+  isPrimary: boolean;
+  sapSyncStatus: string | null;
+}
+
+export interface CharacteristicRow {
+  className: string;
+  characteristic: string;
+  description: string | null;
+  /** CHAR, NUM, DATE (the SAP definition) or ATLAS (no SAP definition, H-02). */
+  dataType: string | null;
+  length: number | null;
+  decimals: number | null;
   unit: string | null;
-  valueSource: string | null;
-  lastRequestId: string | null;
-  lastChangedAtUtc: string | null;
+  hasValueList: boolean;
+  currentValue: string | null;
+  sapSyncStatus: string | null;
+  hasDefinition: boolean;
+}
+
+/** A request on the object that is not closed, with gold's SAP status. */
+export interface OpenChangeRow {
+  requestId: number;
+  requestRef: string;
+  requestStatus: string;
+  statusGroup: string;
+  targetLabel: string;
+  targetKey: string;
+  oldValue: string | null;
+  newValue: string | null;
+  sapStatus: string | null;
+  requestedAtUtc: string | null;
 }
 
 /** The 7 columns of app.vw_field_ownership. */
@@ -135,6 +125,42 @@ export interface OwnershipRow {
   routeId: number | null;
 }
 
+/** usp_floc_detail set 1. */
+export interface FlocDetailRow {
+  atlasFlocId: number;
+  functionalLocation: string;
+  flocDescription: string | null;
+  parentAtlasFlocId: number | null;
+  parentFunctionalLocation: string | null;
+  functionalLocationCategory: string | null;
+  hierarchyDepth: number | null;
+  profitCenterName: string | null;
+  plannerGroup: string | null;
+  userStatusPrimary: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  primaryFlocClass: string | null;
+  sapSyncStatus: string | null;
+}
+
+/** Equipment installed at a FLOC (usp_floc_detail set 4). */
+export interface FlocEquipmentRow {
+  atlasEquipmentId: number;
+  equipmentNumber: string | null;
+  equipmentDescription: string | null;
+  equipmentTagNumber: string | null;
+  primaryEquipClass: string | null;
+  inHeaterPopulation: boolean;
+  openRequestCount: number;
+}
+
+/** A FLOC directly below (usp_floc_detail set 5). */
+export interface FlocChildRow {
+  atlasFlocId: number;
+  functionalLocation: string;
+  flocDescription: string | null;
+}
+
 /** Milliseconds measured inside the function. */
 export interface ReadTiming {
   connectMs: number;
@@ -144,118 +170,106 @@ export interface ReadTiming {
 
 export interface EquipmentSearchResult {
   rows: EquipmentSearchRow[];
-  /** SORTED: every heater that matches (all pages). MATCH: the rows returned. */
+  /** SORTED: every row that matches (all pages). MATCH: the rows returned. */
   totalMatches: number;
-  /** SORTED: another page follows. MATCH: always false. */
   hasMore: boolean;
-  /** MATCH: a closeness tier overflowed its cap, so there may be more matches. */
+  /** MATCH: a closeness tier overflowed its cap. */
   truncated: boolean;
   timing: ReadTiming;
-  /** Why the read failed (text, no token, no row data); null when it worked. See `errorText`. */
+  /** Why the read failed; null when it worked. */
   error: string | null;
 }
 
 export interface EquipmentDetailResult {
-  /** False when no heater has that id (the other parts are then empty). */
   found: boolean;
-  heater: EquipmentRow | null;
-  floc: FlocRow | null;
-  fieldValues: FieldValueRow[];
+  equipment: EquipmentSearchRow | null;
+  floc: InstalledAtRow | null;
+  classes: ClassRow[];
+  characteristics: CharacteristicRow[];
+  openChanges: OpenChangeRow[];
   ownership: OwnershipRow[];
   timing: ReadTiming;
-  /** Why the read failed (text, no token, no row data); null when it worked. See `errorText`. */
+  error: string | null;
+}
+
+export interface FlocDetailResult {
+  found: boolean;
+  floc: FlocDetailRow | null;
+  classes: ClassRow[];
+  characteristics: CharacteristicRow[];
+  equipment: FlocEquipmentRow[];
+  children: FlocChildRow[];
+  openChanges: OpenChangeRow[];
+  timing: ReadTiming;
   error: string | null;
 }
 
 // ---------------------------------------------------------------------------
-// The columns each row carries. `Record<keyof T, true>` makes the compiler insist that
-// the list names every property of the interface, and nothing else.
+// The columns each row carries. `Record<keyof T, true>` makes the compiler insist that the list names every property.
 // ---------------------------------------------------------------------------
 
-const EQUIPMENT_KEYS: Record<keyof EquipmentRow, true> = {
-  equipmentId: true,
-  equipmentNumber: true,
-  equipmentDescription: true,
-  functionalLocation: true,
-  flocDescription: true,
-  superiorFunctionalLocation: true,
-  equipmentTagNumber: true,
-  equipClass: true,
-  classType: true,
-  objectType: true,
-  flocClass: true,
-  techObjectType: true,
-  manufacturer: true,
-  modelNumber: true,
-  manufacturerSerialNumber: true,
-  firedUnfired: true,
-  heatDutyMmbtuHr: true,
-  heatDutySource: true,
-  equipmentUserStatus: true,
-  flocUserStatus: true,
-  profitCenterName: true,
-  plannerGroup: true,
-  heaterPopulationMethod: true,
-  goldenVersionId: true,
-  lastChangedAtUtc: true,
-  baselineAsOfUtc: true,
-};
-
 const SEARCH_KEYS: Record<keyof EquipmentSearchRow, true> = {
-  ...EQUIPMENT_KEYS,
-  openRequestCount: true,
-  invalidRuleCount: true,
-  verificationPct: true,
+  atlasEquipmentId: true, equipmentNumber: true, equipmentNumberText: true, equipmentDescription: true, equipmentTagNumber: true,
+  functionalLocation: true, atlasFlocId: true, flocDescription: true, parentFunctionalLocation: true, primaryEquipClass: true,
+  classCount: true, classType: true, objectType: true, primaryFlocClass: true, manufacturer: true, modelNumber: true,
+  manufacturerSerialNumber: true, equipmentUserStatus: true, userStatusPrimary: true, profitCenterName: true, plannerGroup: true,
+  planningPlant: true, criticality: true, recordOrigin: true, sapSyncStatus: true, isDeleted: true, isInactive: true,
+  inHeaterPopulation: true, populationSubgroup: true, firedUnfired: true, heatDuty: true, openRequestCount: true,
+  pendingSapCount: true, invalidRuleCount: true, verificationPct: true, rebuiltAtUtc: true,
 };
 
-const FLOC_KEYS: Record<keyof FlocRow, true> = {
-  functionalLocation: true,
-  flocDescription: true,
-  superiorFunctionalLocation: true,
-  flocClass: true,
-  techObjectType: true,
-  flocUserStatus: true,
-  profitCenterName: true,
-  level1Id: true,
-  level2Id: true,
-  level3Id: true,
-  level4Id: true,
-  level5Id: true,
-  level6Id: true,
-  goldenVersionId: true,
-  lastChangedAtUtc: true,
+const INSTALLED_KEYS: Record<keyof InstalledAtRow, true> = {
+  atlasFlocId: true, functionalLocation: true, flocDescription: true, parentFunctionalLocation: true, profitCenterName: true,
+  userStatusPrimary: true, primaryFlocClass: true, sapSyncStatus: true,
 };
 
-const FIELD_VALUE_KEYS: Record<keyof FieldValueRow, true> = {
-  equipmentFieldKey: true,
-  equipmentId: true,
-  fieldCode: true,
-  currentValue: true,
-  baselineValue: true,
-  unit: true,
-  valueSource: true,
-  lastRequestId: true,
-  lastChangedAtUtc: true,
+const CLASS_KEYS: Record<keyof ClassRow, true> = { classSeq: true, className: true, classDescription: true, isPrimary: true, sapSyncStatus: true };
+
+const CHAR_KEYS: Record<keyof CharacteristicRow, true> = {
+  className: true, characteristic: true, description: true, dataType: true, length: true, decimals: true, unit: true,
+  hasValueList: true, currentValue: true, sapSyncStatus: true, hasDefinition: true,
+};
+
+const CHANGE_KEYS: Record<keyof OpenChangeRow, true> = {
+  requestId: true, requestRef: true, requestStatus: true, statusGroup: true, targetLabel: true, targetKey: true,
+  oldValue: true, newValue: true, sapStatus: true, requestedAtUtc: true,
 };
 
 const OWNERSHIP_KEYS: Record<keyof OwnershipRow, true> = {
-  fieldOwnershipKey: true,
-  entityType: true,
-  fieldCode: true,
-  label: true,
-  responsibleRole: true,
-  accountableRole: true,
-  routeId: true,
+  fieldOwnershipKey: true, entityType: true, fieldCode: true, label: true, responsibleRole: true, accountableRole: true, routeId: true,
 };
+
+const FLOC_DETAIL_KEYS: Record<keyof FlocDetailRow, true> = {
+  atlasFlocId: true, functionalLocation: true, flocDescription: true, parentAtlasFlocId: true, parentFunctionalLocation: true,
+  functionalLocationCategory: true, hierarchyDepth: true, profitCenterName: true, plannerGroup: true, userStatusPrimary: true,
+  latitude: true, longitude: true, primaryFlocClass: true, sapSyncStatus: true,
+};
+
+const FLOC_EQUIPMENT_KEYS: Record<keyof FlocEquipmentRow, true> = {
+  atlasEquipmentId: true, equipmentNumber: true, equipmentDescription: true, equipmentTagNumber: true, primaryEquipClass: true,
+  inHeaterPopulation: true, openRequestCount: true,
+};
+
+const FLOC_CHILD_KEYS: Record<keyof FlocChildRow, true> = { atlasFlocId: true, functionalLocation: true, flocDescription: true };
 
 /** Exposed for the unit test: how many columns each row type carries (the contract sizes). */
 export const COLUMN_COUNTS = {
-  equipment: Object.keys(EQUIPMENT_KEYS).length,
   search: Object.keys(SEARCH_KEYS).length,
-  floc: Object.keys(FLOC_KEYS).length,
-  fieldValue: Object.keys(FIELD_VALUE_KEYS).length,
+  installedAt: Object.keys(INSTALLED_KEYS).length,
+  classRow: Object.keys(CLASS_KEYS).length,
+  characteristic: Object.keys(CHAR_KEYS).length,
+  openChange: Object.keys(CHANGE_KEYS).length,
   ownership: Object.keys(OWNERSHIP_KEYS).length,
+  flocDetail: Object.keys(FLOC_DETAIL_KEYS).length,
 } as const;
+
+/** The 20 columns a filter box may filter on; must equal @filter_cols of app.usp_equipment_search (snake_case there). */
+export const FILTER_COLUMNS = [
+  'equipmentNumberText', 'equipmentDescription', 'equipmentTagNumber', 'functionalLocation', 'flocDescription',
+  'parentFunctionalLocation', 'primaryEquipClass', 'classType', 'objectType', 'primaryFlocClass', 'manufacturer',
+  'modelNumber', 'manufacturerSerialNumber', 'equipmentUserStatus', 'userStatusPrimary', 'profitCenterName',
+  'plannerGroup', 'planningPlant', 'criticality', 'firedUnfired',
+] as const;
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -354,28 +368,31 @@ async function withPool<T>(
 // ---------------------------------------------------------------------------
 
 /**
- * What the screen asks. Column names are the camelCase names of the row (`equipmentTagNumber`);
- * the procedure checks them against its own lists, this function only makes sure they are plain
- * identifiers before they are turned into column names.
+ * What the screen asks. Column names are the camelCase names of the row (`equipmentTagNumber`); the procedure checks
+ * them against its own lists, this function only makes sure they are plain identifiers before they become column names.
  */
 export interface SearchRequest {
   /** MATCH (closest first) or SORTED (one column order, page by page). */
   mode: string;
-  /** The column the text is searched in. */
   searchColumn: string;
   searchText: string;
-  /** Only heaters under this parent FLOC; empty = all. */
+  /** Only equipment whose parent FLOC is this one; empty = all. */
   facility: string;
   sortColumn: string;
   /** asc or desc. */
   sortDirection: string;
   offset: number;
   pageSize: number;
+  /** POV_HEATER (the heater population, the default) or ALL (all ORCM; needs a filter, D-34). */
+  population: string;
+  /** The filter boxes: JSON text of [{column, text}] with camelCase column names; empty = none (CR-1). */
+  filtersJson: string;
 }
 
 const COLUMN_NAME = /^[a-z][A-Za-z0-9]{0,39}$/;
 export const MAX_PAGE_SIZE = 100;
 const MAX_OFFSET = 1_000_000;
+const MAX_FILTERS = 20;
 
 interface CheckedSearch {
   mode: 'MATCH' | 'SORTED';
@@ -386,6 +403,9 @@ interface CheckedSearch {
   sortDirection: 'ASC' | 'DESC';
   offset: number;
   pageSize: number;
+  population: 'POV_HEATER' | 'ALL';
+  /** JSON with snake_case column names, or null. */
+  filtersJson: string | null;
 }
 
 function text(label: string, value: unknown, max: number): string {
@@ -409,12 +429,33 @@ function whole(label: string, value: unknown, min: number, max: number): number 
   return value;
 }
 
-/** Input checks only. The search rules (which columns, order, caps) are the procedure's. */
+/** The filter boxes: a list of {column, text}; columns are turned into snake_case. The procedure holds the column list. */
+export function checkFilters(value: unknown): string | null {
+  const raw = text('the filters', value ?? '', 4000);
+  if (raw === '') return null;
+  let list: unknown;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    throw new Error('Invalid search: the filters are not JSON.');
+  }
+  if (!Array.isArray(list)) throw new Error('Invalid search: the filters must be a list.');
+  if (list.length > MAX_FILTERS) throw new Error(`Invalid search: at most ${MAX_FILTERS} filters.`);
+  const out = list.map((f: unknown) => {
+    const entry = f as { column?: unknown; text?: unknown };
+    return { column: column('a filter column', entry?.column), text: text('a filter text', entry?.text, 100) };
+  });
+  return JSON.stringify(out);
+}
+
+/** Input checks only. The search rules (which columns, order, caps, population) are the procedure's. */
 export function checkSearch(request: SearchRequest): CheckedSearch {
   const mode = text('mode', request.mode, 8).toUpperCase();
   if (mode !== 'MATCH' && mode !== 'SORTED') throw new Error('Invalid search: mode must be MATCH or SORTED.');
   const direction = text('sort direction', request.sortDirection, 4).toUpperCase();
   if (direction !== 'ASC' && direction !== 'DESC') throw new Error('Invalid search: sort direction must be asc or desc.');
+  const population = text('population', request.population ?? 'POV_HEATER', 12).toUpperCase() || 'POV_HEATER';
+  if (population !== 'POV_HEATER' && population !== 'ALL') throw new Error('Invalid search: population must be POV_HEATER or ALL.');
   return {
     mode,
     searchColumn: column('search column', request.searchColumn),
@@ -424,6 +465,8 @@ export function checkSearch(request: SearchRequest): CheckedSearch {
     sortDirection: direction,
     offset: whole('offset', request.offset, 0, MAX_OFFSET),
     pageSize: whole('page size', request.pageSize, 1, MAX_PAGE_SIZE),
+    population,
+    filtersJson: checkFilters(request.filtersJson),
   };
 }
 
@@ -438,14 +481,7 @@ export async function runEquipmentSearch(
   try {
     return await searchOrThrow(request, accessToken, getSqlToken);
   } catch (err) {
-    return {
-      rows: [],
-      totalMatches: 0,
-      hasMore: false,
-      truncated: false,
-      timing: failedTiming(started),
-      error: errorText('searchEquipment', err),
-    };
+    return { rows: [], totalMatches: 0, hasMore: false, truncated: false, timing: failedTiming(started), error: errorText('searchEquipment', err) };
   }
 }
 
@@ -468,6 +504,8 @@ async function searchOrThrow(
       .input('sort_direction', sql.VarChar(4), p.sortDirection)
       .input('offset', sql.Int, p.offset)
       .input('page_size', sql.Int, p.pageSize)
+      .input('filters_json', sql.NVarChar(4000), p.filtersJson)
+      .input('population', sql.VarChar(12), p.population)
       .output('total_matches', sql.Int)
       .output('has_more', sql.Bit)
       .output('truncated', sql.Bit)
@@ -476,7 +514,8 @@ async function searchOrThrow(
 
   const rows = (value.recordset ?? []).map((r) => mapRow<EquipmentSearchRow>(r, SEARCH_KEYS));
   const out = (value.output ?? {}) as Record<string, unknown>;
-  const result: EquipmentSearchResult = {
+  console.log(`searchEquipment: mode=${p.mode} population=${p.population} rows=${rows.length} totalMs=${timing.totalMs}`);
+  return {
     rows,
     totalMatches: typeof out['total_matches'] === 'number' ? out['total_matches'] : rows.length,
     hasMore: isOn(out['has_more']),
@@ -484,72 +523,89 @@ async function searchOrThrow(
     timing,
     error: null,
   };
-  console.log(`searchEquipment: mode=${p.mode} rows=${rows.length} totalMs=${timing.totalMs}`);
-  return result;
 }
 
 // ---------------------------------------------------------------------------
-// getEquipmentDetail
+// getEquipmentDetail, getFlocDetail
 // ---------------------------------------------------------------------------
 
+/** ATLAS ids are int; negative ids are the dev mirror's synthetic rows (D-32). */
+function atlasId(label: string, value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < -2_147_483_648 || value > 2_147_483_647) {
+    throw new Error(`Invalid request: ${label} must be a whole number (received ${received(value)}).`);
+  }
+  return value;
+}
+
 export async function runEquipmentDetail(
-  equipmentId: number,
+  atlasEquipmentId: number,
   accessToken: string | null | undefined,
   getSqlToken: () => string
 ): Promise<EquipmentDetailResult> {
   const started = performance.now();
   try {
-    return await detailOrThrow(equipmentId, accessToken, getSqlToken);
+    requireCaller(accessToken);
+    const id = atlasId('the ATLAS equipment id', atlasEquipmentId);
+    const { value, timing } = await withPool(getSqlToken, (pool) =>
+      pool.request().input('atlas_equipment_id', sql.Int, id).execute<Record<string, unknown>>('app.usp_equipment_detail')
+    );
+    // Six result sets, always in this order (db/procs/usp_equipment_detail.sql).
+    const sets = (value.recordsets ?? []) as unknown as Record<string, unknown>[][];
+    const head = sets[0]?.[0];
+    const flocRow = sets[1]?.[0];
+    const result: EquipmentDetailResult = {
+      found: head !== undefined,
+      equipment: head ? mapRow<EquipmentSearchRow>(head, SEARCH_KEYS) : null,
+      floc: flocRow ? mapRow<InstalledAtRow>(flocRow, INSTALLED_KEYS) : null,
+      classes: (sets[2] ?? []).map((r) => mapRow<ClassRow>(r, CLASS_KEYS)),
+      characteristics: (sets[3] ?? []).map((r) => mapRow<CharacteristicRow>(r, CHAR_KEYS)),
+      openChanges: (sets[4] ?? []).map((r) => mapRow<OpenChangeRow>(r, CHANGE_KEYS)),
+      ownership: (sets[5] ?? []).map((r) => mapRow<OwnershipRow>(r, OWNERSHIP_KEYS)),
+      timing,
+      error: null,
+    };
+    console.log(`getEquipmentDetail: found=${result.found} characteristics=${result.characteristics.length} totalMs=${timing.totalMs}`);
+    return result;
   } catch (err) {
     return {
-      found: false,
-      heater: null,
-      floc: null,
-      fieldValues: [],
-      ownership: [],
-      timing: failedTiming(started),
-      error: errorText('getEquipmentDetail', err),
+      found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [],
+      timing: failedTiming(started), error: errorText('getEquipmentDetail', err),
     };
   }
 }
 
-async function detailOrThrow(
-  equipmentId: number,
+export async function runFlocDetail(
+  atlasFlocId: number,
   accessToken: string | null | undefined,
   getSqlToken: () => string
-): Promise<EquipmentDetailResult> {
-  requireCaller(accessToken);
-  // 0 is a valid id: the synthetic stub's first heater has it (found 15 Nov, APP-2 B6), and the
-  // contract only says `int` (FINAL PLAN/01 section 6.1). Whether the id exists is the procedure's answer.
-  if (typeof equipmentId !== 'number' || !Number.isInteger(equipmentId) || equipmentId < 0 || equipmentId > 2_147_483_647) {
-    throw new Error(
-      `Invalid request: the equipment id must be a whole number from 0 to 2147483647 (received ${received(equipmentId)}).`
+): Promise<FlocDetailResult> {
+  const started = performance.now();
+  try {
+    requireCaller(accessToken);
+    const id = atlasId('the ATLAS FLOC id', atlasFlocId);
+    const { value, timing } = await withPool(getSqlToken, (pool) =>
+      pool.request().input('atlas_floc_id', sql.Int, id).execute<Record<string, unknown>>('app.usp_floc_detail')
     );
+    // Six result sets, always in this order (db/procs/usp_floc_detail.sql).
+    const sets = (value.recordsets ?? []) as unknown as Record<string, unknown>[][];
+    const head = sets[0]?.[0];
+    const result: FlocDetailResult = {
+      found: head !== undefined,
+      floc: head ? mapRow<FlocDetailRow>(head, FLOC_DETAIL_KEYS) : null,
+      classes: (sets[1] ?? []).map((r) => mapRow<ClassRow>(r, CLASS_KEYS)),
+      characteristics: (sets[2] ?? []).map((r) => mapRow<CharacteristicRow>(r, CHAR_KEYS)),
+      equipment: (sets[3] ?? []).map((r) => mapRow<FlocEquipmentRow>(r, FLOC_EQUIPMENT_KEYS)),
+      children: (sets[4] ?? []).map((r) => mapRow<FlocChildRow>(r, FLOC_CHILD_KEYS)),
+      openChanges: (sets[5] ?? []).map((r) => mapRow<OpenChangeRow>(r, CHANGE_KEYS)),
+      timing,
+      error: null,
+    };
+    console.log(`getFlocDetail: found=${result.found} equipment=${result.equipment.length} totalMs=${timing.totalMs}`);
+    return result;
+  } catch (err) {
+    return {
+      found: false, floc: null, classes: [], characteristics: [], equipment: [], children: [], openChanges: [],
+      timing: failedTiming(started), error: errorText('getFlocDetail', err),
+    };
   }
-
-  const { value, timing } = await withPool(getSqlToken, (pool) =>
-    pool
-      .request()
-      .input('equipment_id', sql.Int, equipmentId)
-      .execute<Record<string, unknown>>('app.usp_equipment_detail')
-  );
-
-  // Four result sets, always in this order (db/procs/usp_equipment_detail.sql).
-  const sets = (value.recordsets ?? []) as unknown as Record<string, unknown>[][];
-  const heaterRow = sets[0]?.[0];
-  const flocRow = sets[1]?.[0];
-
-  const result: EquipmentDetailResult = {
-    found: heaterRow !== undefined,
-    heater: heaterRow ? mapRow<EquipmentRow>(heaterRow, EQUIPMENT_KEYS) : null,
-    floc: flocRow ? mapRow<FlocRow>(flocRow, FLOC_KEYS) : null,
-    fieldValues: (sets[2] ?? []).map((r) => mapRow<FieldValueRow>(r, FIELD_VALUE_KEYS)),
-    ownership: (sets[3] ?? []).map((r) => mapRow<OwnershipRow>(r, OWNERSHIP_KEYS)),
-    timing,
-    error: null,
-  };
-  console.log(
-    `getEquipmentDetail: found=${result.found} fields=${result.fieldValues.length} totalMs=${timing.totalMs}`
-  );
-  return result;
 }

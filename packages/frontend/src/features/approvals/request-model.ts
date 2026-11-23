@@ -71,7 +71,10 @@ export function actorText(actor: string | null | undefined): string {
     case 'de':
       return 'Data engineering import (system)';
     case 'merge':
+    case 'apply':
       return 'Golden record update (system)';
+    case 'gold':
+      return 'Gold build (system)';
     default:
       return 'System';
   }
@@ -221,19 +224,19 @@ export function parseEvidence(detailsJson: string | null | undefined): ParsedEvi
   };
 }
 
-// ---- the merge into the golden record ------------------------------------------
+// ---- applying the approved change to gold (D-26) ------------------------------------
 
-export interface MergeWording {
+export interface ApplyWording {
   tone: 'success' | 'warning' | 'neutral';
   text: string;
 }
 
 /**
- * The outcome of the merge into gold in words. `outcome` is the merge's own word (APPLIED, ALREADY_APPLIED, STALE,
- * ERROR, NOT_ELIGIBLE) or null when none was tried yet. An approval is never undone by a merge problem, so the wording
- * for a problem says the approval stands.
+ * The outcome of applying an approved change to gold in words. `outcome` is app.usp_request_apply_approved's own word
+ * (APPLIED, ALREADY_APPLIED, STALE, NOT_ELIGIBLE, ERROR, DEFERRED) or null when none was tried yet. An approval is never
+ * undone by an apply problem, so the wording for a problem says the approval stands.
  */
-export function mergeWording(outcome: string | null | undefined, message?: string | null): MergeWording {
+export function applyWording(outcome: string | null | undefined, message?: string | null): ApplyWording {
   const note = isBlank(message) ? '' : `: ${String(message).replace(/[.\s]+$/, '')}`;
   switch (outcome) {
     case 'APPLIED':
@@ -243,23 +246,23 @@ export function mergeWording(outcome: string | null | undefined, message?: strin
       return { tone: 'warning', text: 'Not applied: the golden value changed after the request was raised. The approval stands.' };
     case 'ERROR':
     case 'NOT_ELIGIBLE':
+    case 'DEFERRED':
       return { tone: 'warning', text: `Golden record update pending${note}. The approval stands.` };
     default:
       return { tone: 'neutral', text: 'Not applied yet.' };
   }
 }
 
-export interface MergeInfo {
+export interface ApplyInfo {
   outcome: string;
   message: string | null;
-  error: string | null;
 }
 
 export interface DecisionInfo {
   requestRef: string | null;
   newStatus: string | null;
-  needsMerge: boolean;
-  merge: MergeInfo | null;
+  needsApply: boolean;
+  apply: ApplyInfo | null;
 }
 
 export interface ResultBanner {
@@ -275,21 +278,18 @@ const DECIDED_TITLE: Readonly<Record<string, string>> = {
   RETURNED: 'Returned for correction.',
 };
 
-/** What to tell the person after a decision went through. A merge problem turns the banner into a warning. */
+/** What to tell the person after a decision went through. An apply problem turns the banner into a warning. */
 export function decisionBanner(answer: DecisionInfo): ResultBanner {
   const ref = answer.requestRef ?? 'The request';
   const status = answer.newStatus ?? '';
   const title = `${ref}: ${DECIDED_TITLE[status] ?? `now ${statusDisplay(status).text.toLowerCase()}.`}`;
-  if (!answer.needsMerge) return { tone: 'success', title, detail: null };
+  if (!answer.needsApply) return { tone: 'success', title, detail: null };
 
-  const merge = answer.merge;
-  if (merge === null) {
+  const apply = answer.apply;
+  if (apply === null) {
     return { tone: 'warning', title, detail: 'The approval stands, but the golden record update could not be started.' };
   }
-  if (merge.error !== null) {
-    return { tone: 'warning', title, detail: `The approval stands, but the golden record update could not be completed: ${merge.error}` };
-  }
-  const wording = mergeWording(merge.outcome, merge.message);
+  const wording = applyWording(apply.outcome, apply.message);
   return wording.tone === 'success'
     ? { tone: 'success', title, detail: 'The golden record was updated.' }
     : { tone: 'warning', title, detail: wording.text };
@@ -339,13 +339,13 @@ export function ageText(hours: number | null | undefined): string | null {
 
 /** What the request changes, in one phrase for the page title: "Manufacturer on SYN-TAG-0001". */
 export function requestTitle(request: {
-  fieldLabel: string | null;
+  targetLabel: string | null;
   fieldCode: string | null;
   equipmentTagNumber: string | null;
   equipmentNumber: string | null;
   functionalLocation: string | null;
 }): string {
-  const field = request.fieldLabel || request.fieldCode || 'Change';
+  const field = request.targetLabel || request.fieldCode || 'Change';
   const subject = request.equipmentTagNumber || request.equipmentNumber || request.functionalLocation;
   return subject ? `${field} on ${subject}` : field;
 }

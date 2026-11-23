@@ -198,7 +198,7 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
         >
           <div className="space-y-300">
             <p className="text-300">
-              {request.fieldLabel ?? request.fieldCode ?? 'Change'}:{' '}
+              {request.targetLabel || request.fieldCode || 'Change'}:{' '}
               <span className="id-plate">{valueText(request.oldValue)}</span> <span aria-hidden="true">→</span>
               <span className="sr-only"> to </span> <span className="id-plate">{valueText(request.newValue)}</span>
             </p>

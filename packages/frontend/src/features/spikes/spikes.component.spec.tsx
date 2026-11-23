@@ -120,12 +120,12 @@ describe('Spikes page', () => {
     const timing = { connectMs: 40, queryMs: 20, totalMs: 65 };
     searchInvoke.mockImplementation(async (args: { mode: string; offset: number; pageSize: number }) => {
       if (args.mode === 'MATCH') {
-        return { rows: Array.from({ length: 8 }, (_, i) => ({ equipmentId: i + 1 })), totalMatches: 8, hasMore: false, truncated: false, timing, error: null };
+        return { rows: Array.from({ length: 8 }, (_, i) => ({ atlasEquipmentId: i + 1 })), totalMatches: 8, hasMore: false, truncated: false, timing, error: null };
       }
       const start = args.offset;
       const end = Math.min(total, start + args.pageSize);
       return {
-        rows: Array.from({ length: end - start }, (_, i) => ({ equipmentId: start + i + 1 })),
+        rows: Array.from({ length: end - start }, (_, i) => ({ atlasEquipmentId: start + i + 1 })),
         totalMatches: total,
         hasMore: end < total,
         truncated: false,
@@ -133,7 +133,7 @@ describe('Spikes page', () => {
         error: null,
       };
     });
-    detailInvoke.mockResolvedValue({ found: true, heater: {}, floc: null, fieldValues: [], ownership: [], timing, error: null });
+    detailInvoke.mockResolvedValue({ found: true, equipment: {}, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [], timing, error: null });
 
     render(<Spikes />);
     fireEvent.click(screen.getByRole('button', { name: 'Run timing test' }));
@@ -154,8 +154,8 @@ describe('Spikes page', () => {
 
   it('shows the function\'s own error text when the detail read fails (the platform hides thrown messages)', async () => {
     const timing = { connectMs: 0, queryMs: 0, totalMs: 5 };
-    searchInvoke.mockResolvedValue({ rows: [{ equipmentId: 1 }], totalMatches: 1, hasMore: false, truncated: false, timing, error: null });
-    detailInvoke.mockResolvedValue({ found: false, heater: null, floc: null, fieldValues: [], ownership: [], timing, error: 'Could not read the equipment (229): permission denied.' });
+    searchInvoke.mockResolvedValue({ rows: [{ atlasEquipmentId: 1 }], totalMatches: 1, hasMore: false, truncated: false, timing, error: null });
+    detailInvoke.mockResolvedValue({ found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [], timing, error: 'Could not read the equipment (229): permission denied.' });
 
     render(<Spikes />);
     fireEvent.click(screen.getByRole('button', { name: 'Run timing test' }));
@@ -167,7 +167,7 @@ describe('Spikes page', () => {
   });
 
   it('APP-3 scratch card: creates a request from the heater\'s current value without sending any e-mail, then fills in the request number', async () => {
-    detailInvoke.mockResolvedValue({ found: true, heater: { manufacturer: 'SYNTHETIC MFR A' }, floc: null, fieldValues: [], ownership: [], timing: { connectMs: 0, queryMs: 0, totalMs: 1 }, error: null });
+    detailInvoke.mockResolvedValue({ found: true, equipment: { manufacturer: 'SYNTHETIC MFR A' }, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [], timing: { connectMs: 0, queryMs: 0, totalMs: 1 }, error: null });
     createInvoke.mockResolvedValue({ ok: true, status: 'OK', error: null, requestId: 77, requestRef: 'CR-000077', outcome: 'CREATED' });
 
     render(<Spikes />);
@@ -176,9 +176,9 @@ describe('Spikes page', () => {
 
     const result = await screen.findByText(/CR-000077/);
     expect(result).toBeInTheDocument();
-    expect(detailInvoke).toHaveBeenCalledWith({ equipmentId: 5 });
+    expect(detailInvoke).toHaveBeenCalledWith({ atlasEquipmentId: 5 });
     const sent = createInvoke.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(sent).toMatchObject({ source: 'MANUAL', entityType: 'EQUIPMENT', equipmentId: 5, fieldCode: 'MANUFACTURER', oldValue: 'SYNTHETIC MFR A' });
+    expect(sent).toMatchObject({ source: 'MANUAL', entityType: 'EQUIPMENT', atlasEntityId: 5, targetCode: 'F:MANUFACTURER', oldValue: 'SYNTHETIC MFR A' });
     expect(String(sent['newValue'])).toMatch(/^SCRATCH \d{6}$/);
     expect(Object.keys(sent).some((k) => /mail|user|actor|requestedBy/i.test(k))).toBe(false);
     // the new number is offered to the other buttons
@@ -204,7 +204,7 @@ describe('Spikes page', () => {
   });
 
   it('APP-3 scratch card: says so when the heater does not exist, without creating anything', async () => {
-    detailInvoke.mockResolvedValue({ found: false, heater: null, floc: null, fieldValues: [], ownership: [], timing: { connectMs: 0, queryMs: 0, totalMs: 1 }, error: null });
+    detailInvoke.mockResolvedValue({ found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [], timing: { connectMs: 0, queryMs: 0, totalMs: 1 }, error: null });
     render(<Spikes />);
     fireEvent.change(screen.getByLabelText('Heater id'), { target: { value: '999999' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create test request' }));

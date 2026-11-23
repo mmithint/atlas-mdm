@@ -1,21 +1,23 @@
 /* =====================================================================
-   t_request_views.sql       APP-3 test: app.vw_request_queue, vw_request_detail, vw_request_event,
-                             vw_equipment_request  (FINAL PLAN/09 section 9)
-   Needs : migrations 0001-0007, seeds 0101-0109, the APP-3 stage (functions, procedures, views), the gold
-           views. Part V1 (columns) reads only. Part V2 (rows) needs the SYNTHETIC gold stub and is skipped,
-           with an INFO line, when the real gold has replaced it; it makes one test person and three requests
-           INSIDE A TRANSACTION THAT IS ROLLED BACK, so it leaves nothing behind.
+   t_request_views.sql       APP-3 test, MIG-2 rewrite: the version-2 request views and the two target views
+                             (FINAL_PLAN_2.0/09 section 9.2)
+   Objects: app.vw_request_queue, app.vw_request_detail, app.vw_request_event, app.vw_equipment_request,
+            app.vw_target_value, app.vw_primary_class.
+   V1 reads only. V2 is in fixture mode: session flag, fixture REQUESTS, own people and requests, ONE TRANSACTION ROLLED
+   BACK; the flag is reset at the end and on error.
    Final line: `t_request_views RESULT: ...`
 
-   Checks
-     V1  each view has exactly the columns of 09 section 9 with the right types, its key is reported as not
-         nullable, and no column is (max) (the long JSON stays inside the database)
-     V2  rows: the queue view shows a new request with its stage, label, source, tag, age and zero photos;
-         the detail view adds the creation comment and the merge facts; the event view lists the events;
-         the equipment view counts overlapping open requests on the same field and drops the count when one
-         of them is withdrawn
+   V1  every view can be described, its key is reported not nullable (ISNULL outermost, FINAL PLAN/01 section 5 rule 4),
+       no column is (max), and it has the columns the screens and procedures read (09 section 9.2)
+   V2  one request through the views: the queue row while decision-open (stage, status group, Tech ID, heater population,
+       target label, source); after the apply, the detail row (apply outcome, build run, gold's approved value and sync
+       status) and the APPLIED event with its build run in the event view; the queue row IN_FLIGHT with sap_status
+   V3  the overlap flag of app.vw_equipment_request: two decision-open requests on the same target count each other; a
+       withdrawn one drops out
+   V4  the rollback left nothing behind
    ===================================================================== */
 SET NOCOUNT ON;
+SET XACT_ABORT OFF;
 
 IF CAST(SERVERPROPERTY('EngineEdition') AS int) = 11
    OR @@VERSION LIKE N'%Data Warehouse%'
@@ -26,213 +28,149 @@ BEGIN
 END
 IF OBJECT_ID(N'app.vw_request_queue', N'V') IS NULL OR OBJECT_ID(N'app.vw_request_detail', N'V') IS NULL
    OR OBJECT_ID(N'app.vw_request_event', N'V') IS NULL OR OBJECT_ID(N'app.vw_equipment_request', N'V') IS NULL
+   OR OBJECT_ID(N'app.vw_target_value', N'V') IS NULL OR OBJECT_ID(N'app.vw_primary_class', N'V') IS NULL
+   OR OBJECT_ID(N'dev.usp_test_fixture', N'P') IS NULL
 BEGIN
-    PRINT 'FAIL t_request_views a request view is missing: run the APP-3 stage 1 bundle (app3_1_request_objects) first. Nothing was run.';
+    PRINT 'FAIL t_request_views a view is missing: run mig2_2_objects first. Nothing was run.';
     RETURN;
 END
 
-DECLARE @checks int = 0, @fails int = 0;
-DECLARE @problems nvarchar(2000), @n int, @n2 int;
+DECLARE @checks int = 0, @fails int = 0, @txt nvarchar(4000), @n int;
 
-DECLARE @exp TABLE (view_name sysname NOT NULL, col_name sysname NOT NULL, col_type nvarchar(40) NOT NULL, PRIMARY KEY (view_name, col_name));
-INSERT INTO @exp (view_name, col_name, col_type) VALUES
-    (N'vw_request_queue', N'request_id', N'bigint'), (N'vw_request_queue', N'request_ref', N'nvarchar(12)'),
-    (N'vw_request_queue', N'request_status', N'nvarchar(24)'), (N'vw_request_queue', N'approval_stage', N'nvarchar(12)'),
-    (N'vw_request_queue', N'entity_type', N'nvarchar(10)'), (N'vw_request_queue', N'equipment_id', N'int'),
-    (N'vw_request_queue', N'equipment_number', N'nvarchar(18)'), (N'vw_request_queue', N'functional_location', N'nvarchar(40)'),
-    (N'vw_request_queue', N'equipment_tag_number', N'nvarchar(30)'), (N'vw_request_queue', N'profit_center_name', N'nvarchar(40)'),
-    (N'vw_request_queue', N'field_code', N'nvarchar(64)'), (N'vw_request_queue', N'field_label', N'nvarchar(100)'),
-    (N'vw_request_queue', N'sap_field', N'nvarchar(40)'), (N'vw_request_queue', N'old_value', N'nvarchar(400)'),
-    (N'vw_request_queue', N'new_value', N'nvarchar(400)'), (N'vw_request_queue', N'reason', N'nvarchar(400)'),
-    (N'vw_request_queue', N'note', N'nvarchar(200)'), (N'vw_request_queue', N'source_type', N'nvarchar(20)'),
-    (N'vw_request_queue', N'source_rule_id', N'nvarchar(64)'), (N'vw_request_queue', N'source_rule_version', N'int'),
-    (N'vw_request_queue', N'source_label', N'nvarchar(120)'), (N'vw_request_queue', N'requested_by', N'nvarchar(256)'),
-    (N'vw_request_queue', N'requested_at_utc', N'datetime2(3)'), (N'vw_request_queue', N'detected_at_utc', N'datetime2(3)'),
-    (N'vw_request_queue', N'responsible_group', N'nvarchar(64)'), (N'vw_request_queue', N'accountable_group', N'nvarchar(64)'),
-    (N'vw_request_queue', N'return_recipient_type', N'nvarchar(10)'), (N'vw_request_queue', N'return_recipient', N'nvarchar(256)'),
-    (N'vw_request_queue', N'age_hours', N'int'), (N'vw_request_queue', N'photo_count', N'int'),
-    (N'vw_request_queue', N'updated_at_utc', N'datetime2(3)'),
+/* ---- V1 shape -------------------------------------------------------------------------------------------------- */
+DECLARE @views TABLE (view_name sysname PRIMARY KEY, key_col sysname NOT NULL, must_have nvarchar(1000) NOT NULL);
+INSERT INTO @views VALUES
+    (N'app.vw_request_queue',     N'request_id',
+     N'request_ref,request_status,approval_stage,status_group,entity_type,atlas_entity_id,equipment_number,functional_location,equipment_tag_number,profit_center_name,field_code,target_label,target_table,column_name,class_name,characteristic_name,change_action,target_key,old_value,new_value,source_label,detected_at_utc,responsible_group,accountable_group,age_hours,photo_count,sap_status,in_heater_population,approved_at_utc,closed_at_utc'),
+    (N'app.vw_request_detail',    N'request_id',
+     N'request_ref,request_status,status_group,target_label,class_code,route_id,creation_comment,last_decision_by,last_decision_at_utc,apply_outcome,applied_at_utc,applied_build_run_id,approved_value,sap_value_current,sap_sync_status,export_batch_id,export_sheet_name,export_excel_row,export_line_status'),
+    (N'app.vw_request_event',     N'event_id',
+     N'request_id,event_type,approval_stage,actor,actor_group,occurred_at_utc,comments,status_from,status_to,gold_build_run_id,gold_event_id'),
+    (N'app.vw_equipment_request', N'request_id',
+     N'entity_type,atlas_entity_id,functional_location,field_code,target_label,target_key,request_ref,request_status,is_open,source_label,requested_at_utc,other_open_requests_same_target'),
+    (N'app.vw_target_value',      N'target_value_key',
+     N'entity_type,atlas_entity_id,target_table,column_name,class_name,characteristic_name,value_seq,current_value,sap_sync_status'),
+    (N'app.vw_primary_class',     N'entity_key',
+     N'entity_type,atlas_entity_id,primary_class,class_count');
 
-    (N'vw_request_detail', N'request_id', N'bigint'), (N'vw_request_detail', N'request_ref', N'nvarchar(12)'),
-    (N'vw_request_detail', N'request_status', N'nvarchar(24)'), (N'vw_request_detail', N'approval_stage', N'nvarchar(12)'),
-    (N'vw_request_detail', N'entity_type', N'nvarchar(10)'), (N'vw_request_detail', N'equipment_id', N'int'),
-    (N'vw_request_detail', N'equipment_number', N'nvarchar(18)'), (N'vw_request_detail', N'functional_location', N'nvarchar(40)'),
-    (N'vw_request_detail', N'equipment_tag_number', N'nvarchar(30)'), (N'vw_request_detail', N'profit_center_name', N'nvarchar(40)'),
-    (N'vw_request_detail', N'field_code', N'nvarchar(64)'), (N'vw_request_detail', N'field_label', N'nvarchar(100)'),
-    (N'vw_request_detail', N'sap_field', N'nvarchar(40)'), (N'vw_request_detail', N'old_value', N'nvarchar(400)'),
-    (N'vw_request_detail', N'new_value', N'nvarchar(400)'), (N'vw_request_detail', N'reason', N'nvarchar(400)'),
-    (N'vw_request_detail', N'note', N'nvarchar(200)'), (N'vw_request_detail', N'source_type', N'nvarchar(20)'),
-    (N'vw_request_detail', N'source_rule_id', N'nvarchar(64)'), (N'vw_request_detail', N'source_rule_version', N'int'),
-    (N'vw_request_detail', N'source_label', N'nvarchar(120)'), (N'vw_request_detail', N'requested_by', N'nvarchar(256)'),
-    (N'vw_request_detail', N'requested_at_utc', N'datetime2(3)'), (N'vw_request_detail', N'detected_at_utc', N'datetime2(3)'),
-    (N'vw_request_detail', N'responsible_group', N'nvarchar(64)'), (N'vw_request_detail', N'accountable_group', N'nvarchar(64)'),
-    (N'vw_request_detail', N'return_recipient_type', N'nvarchar(10)'), (N'vw_request_detail', N'return_recipient', N'nvarchar(256)'),
-    (N'vw_request_detail', N'age_hours', N'int'), (N'vw_request_detail', N'photo_count', N'int'),
-    (N'vw_request_detail', N'updated_at_utc', N'datetime2(3)'),
-    (N'vw_request_detail', N'class_code', N'nvarchar(30)'), (N'vw_request_detail', N'route_id', N'int'),
-    (N'vw_request_detail', N'creation_comment', N'nvarchar(1000)'), (N'vw_request_detail', N'last_decision_by', N'nvarchar(256)'),
-    (N'vw_request_detail', N'last_decision_at_utc', N'datetime2(3)'), (N'vw_request_detail', N'merge_outcome', N'nvarchar(16)'),
-    (N'vw_request_detail', N'merged_at_utc', N'datetime2(3)'), (N'vw_request_detail', N'golden_version_id', N'int'),
-    (N'vw_request_detail', N'exported_at_utc', N'datetime2(3)'), (N'vw_request_detail', N'evolve_batch_id', N'bigint'),
-    (N'vw_request_detail', N'evolve_row_number', N'int'),
-
-    (N'vw_request_event', N'event_id', N'bigint'), (N'vw_request_event', N'request_id', N'bigint'),
-    (N'vw_request_event', N'event_type', N'nvarchar(24)'), (N'vw_request_event', N'approval_stage', N'nvarchar(12)'),
-    (N'vw_request_event', N'actor', N'nvarchar(256)'), (N'vw_request_event', N'actor_group', N'nvarchar(64)'),
-    (N'vw_request_event', N'occurred_at_utc', N'datetime2(3)'), (N'vw_request_event', N'comments', N'nvarchar(1000)'),
-    (N'vw_request_event', N'status_from', N'nvarchar(24)'), (N'vw_request_event', N'status_to', N'nvarchar(24)'),
-
-    (N'vw_equipment_request', N'request_id', N'bigint'), (N'vw_equipment_request', N'equipment_id', N'int'),
-    (N'vw_equipment_request', N'functional_location', N'nvarchar(40)'), (N'vw_equipment_request', N'field_code', N'nvarchar(64)'),
-    (N'vw_equipment_request', N'field_label', N'nvarchar(100)'), (N'vw_equipment_request', N'request_ref', N'nvarchar(12)'),
-    (N'vw_equipment_request', N'request_status', N'nvarchar(24)'), (N'vw_equipment_request', N'is_open', N'bit'),
-    (N'vw_equipment_request', N'source_label', N'nvarchar(120)'), (N'vw_equipment_request', N'requested_at_utc', N'datetime2(3)'),
-    (N'vw_equipment_request', N'other_open_requests_same_field', N'int');
-
-DECLARE @views TABLE (seq int IDENTITY(1,1) NOT NULL PRIMARY KEY, view_name sysname NOT NULL, key_col sysname NOT NULL);
-INSERT INTO @views (view_name, key_col) VALUES
-    (N'vw_request_queue', N'request_id'), (N'vw_request_detail', N'request_id'),
-    (N'vw_request_event', N'event_id'), (N'vw_equipment_request', N'request_id');
-
-DECLARE @d TABLE (column_ordinal int NULL, name sysname NULL, system_type_name nvarchar(256) NULL, is_nullable bit NULL, error_message nvarchar(4000) NULL);
-DECLARE @vn sysname, @kc sysname, @sqlt nvarchar(400), @vi int = 1;
-
-WHILE @vi <= 4
+DECLARE @v sysname, @key sysname, @must nvarchar(1000), @q nvarchar(400);
+DECLARE @d TABLE (name sysname NULL, system_type_name nvarchar(256) NULL, is_nullable bit NULL, error_message nvarchar(4000) NULL);
+DECLARE vc CURSOR LOCAL FAST_FORWARD FOR SELECT view_name, key_col, must_have FROM @views ORDER BY view_name;
+OPEN vc;
+FETCH NEXT FROM vc INTO @v, @key, @must;
+WHILE @@FETCH_STATUS = 0
 BEGIN
-    SELECT @vn = v.view_name, @kc = v.key_col FROM @views AS v WHERE v.seq = @vi;
+    SET @checks += 1; SET @txt = N'';
+    DELETE FROM @d;
+    SET @q = N'SELECT * FROM ' + @v;
     BEGIN TRY
-        SET @checks += 1;
-        DELETE FROM @d;
-        SET @sqlt = N'SELECT * FROM app.' + @vn;
-        INSERT INTO @d (column_ordinal, name, system_type_name, is_nullable, error_message)
-        SELECT column_ordinal, name, system_type_name, is_nullable, error_message
-        FROM sys.dm_exec_describe_first_result_set(@sqlt, NULL, 0);
-
-        SET @problems = NULL;
+        INSERT INTO @d (name, system_type_name, is_nullable, error_message)
+        SELECT name, system_type_name, is_nullable, error_message FROM sys.dm_exec_describe_first_result_set(@q, NULL, 0);
         IF EXISTS (SELECT 1 FROM @d WHERE error_message IS NOT NULL)
-            SELECT TOP (1) @problems = N'SQL Server cannot describe the view: ' + error_message FROM @d WHERE error_message IS NOT NULL;
+            SELECT TOP (1) @txt = N' cannot be described: ' + LEFT(error_message, 300) FROM @d WHERE error_message IS NOT NULL;
         ELSE
-            SELECT @problems = STRING_AGG(CAST(x.msg AS nvarchar(max)), N'; ')
-            FROM
-            (
-                SELECT e.col_name + N': ' + CASE WHEN d.name IS NULL THEN N'missing' ELSE N'type is ' + ISNULL(d.system_type_name, N'?') + N', expected ' + e.col_type END AS msg
-                FROM @exp AS e
-                LEFT JOIN @d AS d ON d.name COLLATE Latin1_General_BIN2 = e.col_name COLLATE Latin1_General_BIN2
-                WHERE e.view_name = @vn AND (d.name IS NULL OR d.system_type_name <> e.col_type)
-                UNION ALL
-                SELECT d.name + N': not in 09 section 9' FROM @d AS d
-                WHERE NOT EXISTS (SELECT 1 FROM @exp AS e WHERE e.view_name = @vn AND e.col_name COLLATE Latin1_General_BIN2 = d.name COLLATE Latin1_General_BIN2)
-            ) AS x;
-        SELECT @n = COUNT(*) FROM @d WHERE system_type_name LIKE N'%(max)%';
-        SELECT @n2 = COUNT(*) FROM @d WHERE name = @kc AND is_nullable = 0;
-        IF @n <> 0 SET @problems = ISNULL(@problems + N'; ', N'') + CAST(@n AS nvarchar(10)) + N' (max) column(s)';
-        IF @n2 <> 1 SET @problems = ISNULL(@problems + N'; ', N'') + N'the key ' + @kc + N' is reported as nullable';
-
-        IF @problems IS NULL PRINT 'OK  V1 ' + @vn + ': exactly the columns of 09 section 9 with the right types, key ' + @kc + ' not nullable, no (max) column';
-        ELSE BEGIN SET @fails += 1; PRINT 'FAIL V1 ' + @vn + ': ' + LEFT(@problems, 1500); END
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM @d WHERE name = @key AND is_nullable = 0) SET @txt += N' key ' + @key + N' missing or nullable;';
+            SELECT @n = COUNT(*) FROM @d WHERE system_type_name LIKE N'%(max)%';
+            IF @n > 0 SET @txt += N' ' + CAST(@n AS nvarchar(5)) + N' (max) column(s);';
+            SELECT @txt += N' missing ' + LTRIM(RTRIM(s.value)) + N';'
+            FROM STRING_SPLIT(@must, N',') AS s
+            WHERE NOT EXISTS (SELECT 1 FROM @d WHERE name = LTRIM(RTRIM(s.value)));
+        END
     END TRY
     BEGIN CATCH
-        SET @fails += 1;
-        PRINT 'FAIL V1 ' + @vn + ' error ' + CAST(ERROR_NUMBER() AS varchar(12)) + ': ' + ERROR_MESSAGE();
+        SET @txt = N' error ' + CAST(ERROR_NUMBER() AS nvarchar(12)) + N': ' + ERROR_MESSAGE();
     END CATCH;
-    SET @vi += 1;
+    IF @txt = N'' PRINT 'OK   V1 ' + @v + ': key ' + @key + ' not nullable, no (max) column, the 09 columns present';
+    ELSE BEGIN SET @fails += 1; PRINT 'FAIL V1 ' + @v + ':' + LEFT(@txt, 1500); END
+    FETCH NEXT FROM vc INTO @v, @key, @must;
 END
+CLOSE vc;
+DEALLOCATE vc;
 
-/* ---- V2 rows (synthetic stub only; rolled back) ----------------------------------------------- */
-IF OBJECT_ID(N'gold.vw_equipment_current', N'V') IS NULL OR OBJECT_DEFINITION(OBJECT_ID(N'gold.vw_equipment_current')) NOT LIKE N'%ATLAS-STUB%'
-   OR OBJECT_ID(N'app.usp_request_create', N'P') IS NULL OR OBJECT_ID(N'app.usp_request_cancel', N'P') IS NULL OR OBJECT_ID(N'app.usp_request_record_merge', N'P') IS NULL
-BEGIN
-    PRINT 'INFO V2 skipped: it needs the synthetic gold stub and the APP-3 procedures (real gold has replaced the stub, or the procedures are not installed).';
-END
-ELSE
-BEGIN
-    DECLARE @u nvarchar(256) = N't3v.requester@example.test';
-    DECLARE @eid int, @eqnum nvarchar(18), @tag nvarchar(30), @cur nvarchar(400), @id bigint, @id2 bigint, @id3 bigint, @out nvarchar(24);
-    DECLARE @s nvarchar(400), @s2 nvarchar(400), @a int, @b int;
-    SELECT TOP (1) @eid = e.equipment_id, @eqnum = e.equipment_number, @tag = e.equipment_tag_number, @cur = e.manufacturer
-    FROM gold.vw_equipment_current AS e
-    WHERE e.equipment_number LIKE N'SYN-EQ-2%' AND e.equipment_tag_number IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM app.change_request AS r WHERE r.equipment_id = e.equipment_id
-                      AND r.request_status <> N'APPROVED' AND r.request_status <> N'REJECTED' AND r.request_status <> N'CANCELLED')
-    ORDER BY e.equipment_id;
+/* ---- V2 / V3 rows, in fixture mode -------------------------------------------------------------------------------- */
+DECLARE @id bigint, @id2 bigint, @ref nvarchar(12), @out nvarchar(24), @rgo nvarchar(64), @ago nvarchar(64), @ns nvarchar(24), @na bit, @zero bit = 0;
+DECLARE @a_out nvarchar(16), @a_sync nvarchar(12), @a_ns nvarchar(24), @a_run int, @a_msg nvarchar(400);
+DECLARE @eq nvarchar(10) = N'EQUIPMENT', @manual nvarchar(20) = N'MANUAL', @why nvarchar(400) = N't_request_views', @approve nvarchar(10) = N'APPROVE';
+DECLARE @code nvarchar(200), @nv nvarchar(400), @cmt nvarchar(1000) = N'creation comment V2', @sysrule nvarchar(256) = N'system:rule-run', @rulesrc nvarchar(20) = N'BUSINESS_RULE';
+DECLARE @rid_rule nvarchar(64) = N'FXT_RULE_V', @rver int = 1;
+DECLARE @u_req nvarchar(256) = N'tv.requester@example.test', @u_admin nvarchar(256) = N'tv.admin@example.test';
 
+BEGIN TRY
+    EXEC sys.sp_set_session_context @key = N'atlas_fixture', @value = 1;
     BEGIN TRANSACTION;
-    BEGIN TRY
-        SET @checks += 1;
-        SET @problems = N'';
-        INSERT INTO app.principal_identity (external_id, user_email, display_name, is_active, bound_by)
-        VALUES (N'00000000-0000-4000-8000-0000000003b1', @u, N'T3V requester', 1, N'test:t_request_views');
+    EXEC dev.usp_test_fixture @fixture = N'REQUESTS';
+    INSERT INTO app.principal_identity (external_id, user_email, display_name, is_active, bound_by) VALUES
+        (N'00000000-0000-4000-8000-0000000023a1', @u_req,   N'TV requester', 1, N'test:t_request_views'),
+        (N'00000000-0000-4000-8000-0000000023a2', @u_admin, N'TV admin',     1, N'test:t_request_views');
+    INSERT INTO app.principal_role_assignment (principal_type, principal_key, principal_display_name, role_name, scope_type, scope_value, is_active)
+    VALUES (N'USER', @u_admin, N'TV admin', N'Admin', N'ALL_ORCM', NULL, 1);
+    INSERT INTO dev.rules_business_rule (rule_id, rule_version, rule_name, description, entity_type, severity, request_mode, query_text, query_hash, status,
+                                         owner_group, resolution_group, change_reason, created_by, created_at_utc, updated_by, updated_at_utc)
+    VALUES (@rid_rule, @rver, N'SYN FXT rule V', N'Synthetic rule for t_request_views', N'EQUIPMENT', N'WARN', N'CREATE_REQUEST', N'SELECT 1',
+            REPLICATE('0', 64), N'PUBLISHED', N'UNROUTED', NULL, N'test', N'test:t_request_views', SYSUTCDATETIME(), N'test:t_request_views', SYSUTCDATETIME());
 
-        EXEC app.usp_request_create @source_type = N'MANUAL', @entity_type = N'EQUIPMENT', @field_code = N'MANUFACTURER', @new_value = N'T3V MFR',
-            @reason = N'T3V views', @requested_by = @u, @equipment_id = @eid, @old_value = @cur, @comment = N'first look',
-            @emit_result = 0, @o_request_id = @id OUTPUT, @o_outcome = @out OUTPUT;
-        IF @out <> N'CREATED' SET @problems += N' create gave ' + ISNULL(@out, N'NULL') + N';';
+    /* V2 */
+    SET @checks += 1; SET @txt = N'';
+    SET @code = N'F:MANUFACTURER'; SET @nv = N'TV MFR';
+    EXEC app.usp_request_create @source_type = @manual, @entity_type = @eq, @atlas_entity_id = -900011, @target_code = @code, @new_value = @nv,
+         @reason = @why, @requested_by = @u_req, @comment = @cmt, @emit_result = @zero, @o_request_id = @id OUTPUT, @o_request_ref = @ref OUTPUT, @o_outcome = @out OUTPUT,
+         @o_responsible_group = @rgo OUTPUT, @o_accountable_group = @ago OUTPUT;
+    IF NOT EXISTS (SELECT 1 FROM app.vw_request_queue WHERE request_id = @id AND approval_stage = N'RESPONSIBLE' AND status_group = N'DECISION_OPEN'
+                   AND equipment_tag_number = N'SYN-FXT-TAG900011' AND in_heater_population = 1 AND target_label = N'Manufacturer'
+                   AND source_label = N'Manual request' AND age_hours IS NOT NULL AND photo_count = 0 AND sap_status IS NULL)
+        SET @txt += N' the open queue row is wrong;';
+    EXEC app.usp_request_decide @request_id = @id, @actor_email = @u_admin, @decision = @approve, @emit_result = @zero, @o_new_status = @ns OUTPUT, @o_needs_apply = @na OUTPUT;
+    EXEC app.usp_request_decide @request_id = @id, @actor_email = @u_admin, @decision = @approve, @emit_result = @zero, @o_new_status = @ns OUTPUT, @o_needs_apply = @na OUTPUT;
+    EXEC app.usp_request_apply_approved @request_id = @id, @actor = @u_admin, @emit_result = @zero,
+         @o_outcome = @a_out OUTPUT, @o_sync_status = @a_sync OUTPUT, @o_new_status = @a_ns OUTPUT, @o_build_run_id = @a_run OUTPUT, @o_message = @a_msg OUTPUT;
+    IF NOT EXISTS (SELECT 1 FROM app.vw_request_detail WHERE request_id = @id AND creation_comment = @cmt AND last_decision_by = @u_admin
+                   AND apply_outcome = N'APPLIED' AND applied_build_run_id = @a_run AND approved_value = N'TV MFR' AND sap_sync_status = N'PendingSAP'
+                   AND status_group = N'IN_FLIGHT' AND sap_status = N'PendingSAP' AND export_batch_id IS NULL)
+        SET @txt += N' the detail row after the apply is wrong;';
+    IF NOT EXISTS (SELECT 1 FROM app.vw_request_event WHERE request_id = @id AND event_type = N'APPLIED' AND gold_build_run_id = @a_run AND status_to = N'APPLIED')
+        SET @txt += N' the event view has no APPLIED event with its build run;';
+    IF @txt = N'' PRINT 'OK   V2 one request through the views: open queue row (stage, Tech ID, population), detail after the apply, APPLIED event';
+    ELSE BEGIN SET @fails += 1; PRINT 'FAIL V2' + @txt; END
 
-        -- the queue view
-        SELECT @s = approval_stage, @s2 = field_label, @n = age_hours, @n2 = photo_count FROM app.vw_request_queue WHERE request_id = @id;
-        IF @s <> N'RESPONSIBLE' OR @s2 <> N'Manufacturer' OR @n < 0 OR @n2 <> 0 SET @problems += N' queue row: stage ' + ISNULL(@s, N'NULL') + N', label ' + ISNULL(@s2, N'NULL') + N', age ' + ISNULL(CAST(@n AS nvarchar(10)), N'NULL') + N', photos ' + ISNULL(CAST(@n2 AS nvarchar(10)), N'NULL') + N';';
-        IF NOT EXISTS (SELECT 1 FROM app.vw_request_queue WHERE request_id = @id AND source_label = N'Manual request' AND equipment_number = @eqnum
-                       AND equipment_tag_number = @tag AND request_status = N'PENDING_RESPONSIBLE' AND new_value = N'T3V MFR' AND detected_at_utc IS NULL)
-            SET @problems += N' queue row: source label, number, tag, status or value differ;';
-        SELECT @n = COUNT(*) FROM app.vw_request_queue WHERE request_id = @id;
-        IF @n <> 1 SET @problems += N' the queue view has ' + CAST(@n AS nvarchar(10)) + N' rows for one request;';
+    /* V3 overlap: a person and a rule propose the same value on the same target (different keys, both decision-open) */
+    SET @checks += 1; SET @txt = N'';
+    SET @code = N'F:MODEL_NUMBER'; SET @nv = N'TV MODEL';
+    EXEC app.usp_request_create @source_type = @manual, @entity_type = @eq, @atlas_entity_id = -900012, @target_code = @code, @new_value = @nv,
+         @reason = @why, @requested_by = @u_req, @emit_result = @zero, @o_request_id = @id OUTPUT, @o_request_ref = @ref OUTPUT, @o_outcome = @out OUTPUT,
+         @o_responsible_group = @rgo OUTPUT, @o_accountable_group = @ago OUTPUT;
+    SET @code = N'H:equipment.model_number';
+    EXEC app.usp_request_create @source_type = @rulesrc, @entity_type = @eq, @atlas_entity_id = -900012, @target_code = @code, @new_value = @nv,
+         @reason = @why, @requested_by = @sysrule, @source_rule_id = @rid_rule, @source_rule_version = @rver, @emit_result = @zero,
+         @o_request_id = @id2 OUTPUT, @o_request_ref = @ref OUTPUT, @o_outcome = @out OUTPUT, @o_responsible_group = @rgo OUTPUT, @o_accountable_group = @ago OUTPUT;
+    IF @out <> N'CREATED' SET @txt += N' the rule request gave ' + ISNULL(@out, N'NULL') + N';';
+    SELECT @n = COUNT(*) FROM app.vw_equipment_request WHERE request_id IN (@id, @id2) AND is_open = 1 AND other_open_requests_same_target = 1;
+    IF @n <> 2 SET @txt += N' the two open requests do not count each other (' + CAST(@n AS nvarchar(5)) + N' of 2);';
+    EXEC app.usp_request_cancel @request_id = @id, @actor_email = @u_req, @emit_result = @zero, @o_new_status = @ns OUTPUT;
+    IF NOT EXISTS (SELECT 1 FROM app.vw_equipment_request WHERE request_id = @id2 AND other_open_requests_same_target = 0)
+       OR NOT EXISTS (SELECT 1 FROM app.vw_equipment_request WHERE request_id = @id AND is_open = 0 AND other_open_requests_same_target = 0)
+        SET @txt += N' the withdrawn request still counts;';
+    IF @txt = N'' PRINT 'OK   V3 two decision-open requests on the same target count each other; a withdrawn one drops out';
+    ELSE BEGIN SET @fails += 1; PRINT 'FAIL V3' + @txt; END
 
-        -- the detail view: the same row plus the creation comment, nothing merged yet
-        IF NOT EXISTS (SELECT 1 FROM app.vw_request_detail WHERE request_id = @id AND creation_comment = N'first look' AND last_decision_by IS NULL
-                       AND merge_outcome IS NULL AND merged_at_utc IS NULL AND exported_at_utc IS NULL AND class_code IS NOT NULL)
-            SET @problems += N' detail row: creation comment, decision or merge facts differ;';
+    ROLLBACK TRANSACTION;
+    EXEC sys.sp_set_session_context @key = N'atlas_fixture', @value = NULL;
 
-        -- the event view
-        SELECT @n = COUNT(*) FROM app.vw_request_event WHERE request_id = @id AND event_type = N'CREATED' AND status_to = N'PENDING_RESPONSIBLE';
-        IF @n <> 1 SET @problems += N' the event view does not show the CREATED event;';
-
-        -- the equipment view: one open request, no overlap; a second open request on the same field overlaps it
-        SELECT @a = other_open_requests_same_field FROM app.vw_equipment_request WHERE request_id = @id AND is_open = 1;
-        IF @a <> 0 SET @problems += N' overlap flag is ' + ISNULL(CAST(@a AS nvarchar(10)), N'NULL') + N' for a lone request;';
-        -- a second open request for the same field, written straight into the table (the procedure would block it)
-        INSERT INTO app.change_request (entity_type, equipment_id, equipment_number, functional_location, profit_center_name, class_code, request_action,
-                                        source_type, field_code, old_value, new_value, reason, requested_by, request_status, responsible_group, accountable_group, route_id, deduplication_key)
-        SELECT r.entity_type, r.equipment_id, r.equipment_number, r.functional_location, r.profit_center_name, r.class_code, r.request_action,
-               r.source_type, r.field_code, r.old_value, N'T3V OTHER', r.reason, r.requested_by, N'PENDING_RESPONSIBLE', r.responsible_group, r.accountable_group, r.route_id,
-               CONVERT(char(64), HASHBYTES('SHA2_256', N't3v overlap'), 2)
-        FROM app.change_request AS r WHERE r.request_id = @id;
-        SET @id2 = SCOPE_IDENTITY();
-        SELECT @a = other_open_requests_same_field FROM app.vw_equipment_request WHERE request_id = @id;
-        SELECT @b = other_open_requests_same_field FROM app.vw_equipment_request WHERE request_id = @id2;
-        IF @a <> 1 OR @b <> 1 SET @problems += N' overlap flags ' + ISNULL(CAST(@a AS nvarchar(10)), N'NULL') + N' / ' + ISNULL(CAST(@b AS nvarchar(10)), N'NULL') + N' (expected 1 and 1);';
-        -- withdrawing one clears the flag of the other and closes its own row
-        EXEC app.usp_request_cancel @request_id = @id2, @actor_email = @u, @emit_result = 0;
-        SELECT @a = other_open_requests_same_field FROM app.vw_equipment_request WHERE request_id = @id;
-        SELECT @b = other_open_requests_same_field FROM app.vw_equipment_request WHERE request_id = @id2;
-        IF @a <> 0 OR @b <> 0 OR EXISTS (SELECT 1 FROM app.vw_equipment_request WHERE request_id = @id2 AND is_open = 1)
-            SET @problems += N' after the withdrawal the flags are ' + ISNULL(CAST(@a AS nvarchar(10)), N'NULL') + N' / ' + ISNULL(CAST(@b AS nvarchar(10)), N'NULL') + N' or the row is still open;';
-        SELECT @n = age_hours FROM app.vw_request_queue WHERE request_id = @id2;
-        IF @n IS NOT NULL SET @problems += N' a closed request still has an age;';
-
-        -- a merge fact and an export fact flow into the detail view
-        UPDATE app.change_request SET request_status = N'APPROVED' WHERE request_id = @id;
-        INSERT INTO app.change_request_event (request_id, event_type, actor, status_from, status_to) VALUES (@id, N'ACCOUNTABLE_APPROVED', N'test:t_request_views', N'PENDING_RESPONSIBLE', N'APPROVED');
-        EXEC app.usp_request_record_merge @request_id = @id, @outcome = N'STALE', @message = N'moved on', @golden_version_id = NULL;
-        SELECT @s = merge_outcome FROM app.vw_request_detail WHERE request_id = @id;
-        IF @s <> N'STALE' SET @problems += N' detail merge outcome is ' + ISNULL(@s, N'NULL') + N' (expected STALE);';
-        SELECT @s = last_decision_by FROM app.vw_request_detail WHERE request_id = @id;
-        IF @s <> N'test:t_request_views' SET @problems += N' detail last decision by is ' + ISNULL(@s, N'NULL') + N';';
-
-        IF @problems = N'' PRINT 'OK  V2 rows: queue (stage, label, source, tag, age, photos), detail (comment, decision, merge facts), event and equipment (overlap flag up and down) views read as designed';
-        ELSE BEGIN SET @fails += 1; PRINT 'FAIL V2' + @problems; END
-    END TRY
-    BEGIN CATCH
-        SET @fails += 1;
-        PRINT 'FAIL V2 error ' + CAST(ERROR_NUMBER() AS varchar(12)) + ' on line ' + CAST(ERROR_LINE() AS varchar(12)) + ': ' + ERROR_MESSAGE();
-    END CATCH;
+    SET @checks += 1;
+    IF NOT EXISTS (SELECT 1 FROM app.change_request WHERE atlas_entity_id BETWEEN -900099 AND -900001)
+       AND NOT EXISTS (SELECT 1 FROM app.principal_identity WHERE user_email LIKE N'tv.%@example.test')
+       AND NOT EXISTS (SELECT 1 FROM dev.gold_equipment WHERE atlas_equipment_id BETWEEN -900099 AND -900001)
+        PRINT 'OK   V4 the rollback left nothing behind';
+    ELSE BEGIN SET @fails += 1; PRINT 'FAIL V4 rows of the test are still there after the rollback'; END
+END TRY
+BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-
-    SELECT @n = COUNT(*) FROM app.change_request WHERE requested_by LIKE N't3v.%@example.test';
-    SELECT @n2 = COUNT(*) FROM app.principal_identity WHERE user_email LIKE N't3v.%@example.test';
-    IF @n <> 0 OR @n2 <> 0 BEGIN SET @fails += 1; PRINT 'FAIL V2 the rollback left ' + CAST(@n AS varchar(10)) + ' requests and ' + CAST(@n2 AS varchar(10)) + ' people behind'; END
-END
+    EXEC sys.sp_set_session_context @key = N'atlas_fixture', @value = NULL;
+    SET @fails += 1;
+    PRINT 'FAIL t_request_views stopped by error ' + CAST(ERROR_NUMBER() AS varchar(12)) + ' at line ' + CAST(ERROR_LINE() AS varchar(12)) + ': ' + ERROR_MESSAGE();
+END CATCH;
 
 IF @fails = 0
-    PRINT 't_request_views RESULT: ALL ' + CAST(@checks AS varchar(12)) + ' CHECKS PASS';
+    PRINT 't_request_views RESULT: ALL ' + CAST(@checks AS varchar(12)) + ' CHECKS PASSED';
 ELSE
     PRINT 't_request_views RESULT: ' + CAST(@fails AS varchar(12)) + ' OF ' + CAST(@checks AS varchar(12)) + ' CHECK(S) FAILED';

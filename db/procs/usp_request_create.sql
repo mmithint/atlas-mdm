@@ -1,73 +1,73 @@
 /* =====================================================================
-   app.usp_request_create       APP-3; contract FINAL PLAN/01 section 6.3 ("the only door into the
-                                workflow"); FINAL PLAN/03 APP-3 step 1; tests: db/tests/t_request_lifecycle.sql
+   app.usp_request_create       APP-3; MIG-2 rewrite on targets. Contract: FINAL_PLAN_2.0/03 section 6.3 ("the only door
+                                into the workflow"), 4.2 (targets, D-30); columns 09 section 4.1.
+                                Tests: db/tests/t_request_targets.sql, t_request_lifecycle.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Needs: the gold views (stub or the data engineer's), app.usp_route_resolve, app.fn_value_check,
-   app.fn_requester_rights, app.usp_notification_enqueue, setting ADMIN_ONLY_FIELDS (seed 0109).
+   Needs: app.fn_request_targets, app.fn_value_check, app.fn_requester_rights, app.usp_route_resolve,
+   app.usp_notification_enqueue, app.vw_gold_equipment / vw_gold_floc, app.vw_rules_business_rule.
 
-   Every source (field user, desktop user, rule run, data-engineer import) creates a request here.
+   Every source (field user, desktop user, rule run, data-engineer import) creates a request here. The caller names
+   the object by ATLAS id and the target by a TARGET CODE from app.fn_request_targets; the procedure stores the
+   explicit target the gold build expects (target_table, column_name, class_name, characteristic_name, change_action).
 
-   What it does, in order (a refusal is a THROW, nothing is written):
-     1  checks who and what: source type and requester agree (a person for FIELD / MANUAL; system:...
-        for BUSINESS_RULE / CORRECTION_IMPORT); a person must be registered and may submit requests;
-        a rule request names its rule and version
-     2  checks the field: in the catalogue, active, editable, belongs to the entity type; the four
-        admin-only classification fields (setting ADMIN_ONLY_FIELDS) need can_manage_admin from a person
-     3  finds the target in gold: the heater (EQUIPMENT) or the functional location (FLOC), and copies
-        the facts the routing and the approval checks need (profit centre, class, FLOC, golden version)
-     4  checks the value: it differs from the old one, and app.fn_value_check accepts it (length,
-        number format, allowed list, a new FLOC must exist, D-18)
-     5  suppresses or blocks (no error, an outcome):
-          DUPLICATE_SUPPRESSED  an open request with the same de-duplication key exists; for a RULE source
-                                also when the latest request with that key was REJECTED or CANCELLED
-                                (REF-52 [L0187]: "after rejection/cancellation unless explicitly
-                                resubmitted"; a person raising it again counts as explicit)
-          BLOCKED_INCOMPATIBLE  another open request proposes a different value for the same field of the
-                                same heater (or FLOC)
-        Both return the OTHER request's id and reference.
-     6  routes it (app.usp_route_resolve: field > class > wildcard); a rule's own responsible /
-        accountable group, when set, overrides the route's groups
-     7  in ONE transaction: inserts the request as PENDING_RESPONSIBLE, writes the CREATED event with the
-        evidence snapshot (+ golden version and baseline watermark), queues the notification to the
-        responsible group. A concurrent twin (unique index) is reported as DUPLICATE_SUPPRESSED.
+   In order (a refusal is a THROW, nothing is written):
+     1  who and what: source and requester agree (a person for FIELD / MANUAL; system:... for BUSINESS_RULE /
+        CORRECTION_IMPORT); a person must be registered and may submit; a rule request names an existing rule
+        version (app.vw_rules_business_rule)
+     2  the object in gold (equipment or FLOC by ATLAS id): equipment number, FLOC, profit centre
+     3  the target: never the functional location (F-03); the code must be in the object's list now; a characteristic
+        that two of the object's classes define needs the class in the code (50117); an admin-only target
+        (ADMIN_ONLY_TARGETS) needs can_manage_admin from a person
+     4  the value: app.fn_value_check accepts it and it differs from the old value (the value the requester saw; when
+        not given, the current golden value). Only a rule may leave the new value empty: the request is then
+        NEEDS_VALUE, held by the rule's resolution group (handoff G-08)
+     5  suppresses or blocks (no error, an outcome; both return the OTHER request's id and reference):
+          DUPLICATE_SUPPRESSED  a request with the same de-duplication key is decision-open or in flight; for a rule
+                                source also when the latest request with the same result hash or the same key ended
+                                REJECTED or CANCELLED (rejection memory, 09 section 4.5)
+          BLOCKED_INCOMPATIBLE  another decision-open request proposes a different value for the same target of the
+                                same object
+     6  routes it (app.usp_route_resolve: field code, then characteristic, then column; class = the target's class or
+        the object's primary class, the routing class)
+     7  ONE transaction: the request (PENDING_RESPONSIBLE, or NEEDS_VALUE), the CREATED event with the evidence snapshot,
+        the notification (responsible group; for NEEDS_VALUE the resolution group) unless @notify = 0 (the rule run
+        sends one digest per group instead). A concurrent twin (unique index) is reported as DUPLICATE_SUPPRESSED.
 
-   De-duplication key: SHA-256 (upper-case hex, char(64)) over rule id (empty for non-rule sources),
-   entity type, entity key (equipment number, or the FLOC), field code, old value, new value, joined by
-   character 31. Run id and rule version are left out on purpose, so a new rule version does not
-   duplicate an open request (01 section 6.3, 09 section 4.1).
+   De-duplication key: SHA-256 (upper-case hex, char(64)) over rule id (empty for other sources), entity type, ATLAS
+   id, target key, old value, new value, joined by character 31 (09 section 4.1). Rule version and run are left out,
+   so a new rule version does not duplicate an open request.
 
-   Class used for routing: the heater's equip_class (EQUIPMENT) or the FLOC's floc_class (FLOC).
+   Results: ONE row (request_id, request_ref, outcome, responsible_group, accountable_group) when @emit_result = 1, and
+   always the OUTPUT parameters. Outcome: CREATED, NEEDS_VALUE_CREATED, DUPLICATE_SUPPRESSED, BLOCKED_INCOMPATIBLE.
+   Do not call it from INSERT ... EXEC (it uses INSERT ... EXEC itself); read the OUTPUT parameters.
 
-   Results: ONE row (request_id, request_ref, outcome, responsible_group, accountable_group) when
-   @emit_result = 1 (the default), and always the five @o_ OUTPUT parameters. A caller that creates many
-   requests in a loop (the rule engine) passes @emit_result = 0. Do not call this procedure from
-   INSERT ... EXEC: it uses INSERT ... EXEC itself (SQL Server does not allow nesting); read the OUTPUT
-   parameters instead.
-
-   Refusal numbers (THROW): 50101 unknown source, 50102 source not available here, 50103 unknown entity
-   type, 50104 requester missing or not an e-mail, 50105 source and requester do not agree, 50106 a rule
-   request without its rule, 50107 not registered or may not submit, 50108 unknown rule version,
-   50110 unknown field, 50111 field inactive or not editable, 50112 field belongs to another entity type,
-   50113 field is admin-only, 50114 no heater / location named, 50115 not found in gold, 50116 no profit
-   centre, 50120 new value equals the old, 50121 value not acceptable, 50122 evidence is not JSON,
-   50123 no reason.
+   Refusals (THROW): 50101 unknown source, 50102 source not created here (NEW_CHARACTERISTIC, NEW_RECORD have their own
+   procedures), 50103 entity type, 50104 requester, 50105 source and requester disagree, 50106 rule missing or named by a
+   non-rule source, 50107 not registered or may not submit, 50108 unknown rule version, 50110 malformed target code or
+   unknown field, 50111 field switched off or not changeable, 50112 field of the other entity type, 50113 admin-only
+   target, 50114 no object named, 50115 object not in gold, 50116 no profit centre, 50117 ambiguous class, 50118 target not
+   offered for this object, 50119 functional location (no equipment moves, F-03), 50120 new value equals the old,
+   50121 value not acceptable, 50122 evidence not JSON, 50123 no reason, 50124 only a rule may leave the value empty.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_request_create
     @source_type         nvarchar(20),
     @entity_type         nvarchar(10),
-    @field_code          nvarchar(64),
-    @new_value           nvarchar(400),
+    @atlas_entity_id     int,
+    @target_code         nvarchar(200),
     @reason              nvarchar(400),
     @requested_by        nvarchar(256),
-    @equipment_id        int            = NULL,
-    @functional_location nvarchar(40)   = NULL,
     @old_value           nvarchar(400)  = NULL,
+    @new_value           nvarchar(400)  = NULL,
     @note                nvarchar(200)  = NULL,
     @source_rule_id      nvarchar(64)   = NULL,
     @source_rule_version int            = NULL,
+    @source_run_id       bigint         = NULL,
     @source_result_id    bigint         = NULL,
+    @source_result_hash  char(64)       = NULL,
+    @detected_at_utc     datetime2(3)   = NULL,
     @comment             nvarchar(1000) = NULL,
     @evidence_json       nvarchar(4000) = NULL,
+    @notify              bit            = 1,
     @emit_result         bit            = 1,
     @o_request_id        bigint         = NULL OUTPUT,
     @o_request_ref       nvarchar(12)   = NULL OUTPUT,
@@ -81,16 +81,15 @@ BEGIN
     DECLARE @msg nvarchar(2048);
     DECLARE @by nvarchar(256) = LOWER(LTRIM(RTRIM(@requested_by)));
     DECLARE @is_system bit = CASE WHEN LEFT(@by, 7) = N'system:' THEN 1 ELSE 0 END;
-    DECLARE @newv nvarchar(400) = LTRIM(RTRIM(@new_value));
-    DECLARE @oldv nvarchar(400) = NULLIF(LTRIM(RTRIM(@old_value)), N'');
-    DECLARE @floc_in nvarchar(40) = NULLIF(LTRIM(RTRIM(@functional_location)), N'');
+    DECLARE @code nvarchar(200) = LTRIM(RTRIM(@target_code));
+    DECLARE @newv nvarchar(400) = NULLIF(LTRIM(RTRIM(@new_value)), N'');
     DECLARE @why nvarchar(400) = LTRIM(RTRIM(@reason));
 
     /* ---- 1 who and what ---------------------------------------------------------- */
     IF @source_type IS NULL OR @source_type NOT IN (N'BUSINESS_RULE', N'FIELD', N'MANUAL', N'CORRECTION_IMPORT', N'NEW_CHARACTERISTIC', N'NEW_RECORD')
         THROW 50101, N'Unknown request source.', 1;
     IF @source_type IN (N'NEW_CHARACTERISTIC', N'NEW_RECORD')
-        THROW 50102, N'This source is not created through usp_request_create (a new field request has its own procedure, APP-9).', 1;
+        THROW 50102, N'This source is not created through usp_request_create (a new field request and new equipment have their own procedures).', 1;
     IF @entity_type IS NULL OR @entity_type NOT IN (N'EQUIPMENT', N'FLOC')
         THROW 50103, N'The entity type must be EQUIPMENT or FLOC.', 1;
     IF @by IS NULL OR @by = N'' OR (@is_system = 0 AND CHARINDEX(N'@', @by) < 2)
@@ -100,11 +99,16 @@ BEGIN
         THROW 50105, N'The requester does not fit the source: a person raises FIELD and MANUAL requests; the rule run and the data engineer''s import (system:...) raise BUSINESS_RULE and CORRECTION_IMPORT requests.', 1;
     IF @source_type = N'BUSINESS_RULE' AND (@source_rule_id IS NULL OR @source_rule_version IS NULL)
         THROW 50106, N'A rule request must name its rule and rule version.', 1;
-    IF @source_type = N'BUSINESS_RULE'
-       AND NOT EXISTS (SELECT 1 FROM app.business_rules AS br WHERE br.rule_id = @source_rule_id AND br.rule_version = @source_rule_version)
-        THROW 50108, N'Unknown rule version.', 1;
     IF @source_type <> N'BUSINESS_RULE' AND (@source_rule_id IS NOT NULL OR @source_rule_version IS NOT NULL)
         THROW 50106, N'Only a rule request may name a rule.', 1;
+    DECLARE @resolution_group nvarchar(64) = NULL;
+    IF @source_type = N'BUSINESS_RULE'
+    BEGIN
+        IF NOT EXISTS (SELECT 1 FROM app.vw_rules_business_rule AS br WHERE br.rule_id = @source_rule_id AND br.rule_version = @source_rule_version)
+            THROW 50108, N'Unknown rule version.', 1;
+        SELECT @resolution_group = br.resolution_group FROM app.vw_rules_business_rule AS br
+        WHERE br.rule_id = @source_rule_id AND br.rule_version = @source_rule_version;
+    END
 
     DECLARE @reg bit = 1, @can_submit bit = 1, @is_admin bit = 1;
     IF @is_system = 0
@@ -120,100 +124,135 @@ BEGIN
     IF @evidence_json IS NOT NULL AND ISJSON(@evidence_json) = 0
         THROW 50122, N'The evidence must be valid JSON.', 1;
 
-    /* ---- 2 the field -------------------------------------------------------------- */
-    DECLARE @f_entity nvarchar(10), @f_editable bit, @f_active bit, @f_type nvarchar(10), @f_label nvarchar(100);
-    SELECT @f_entity = c.entity_type, @f_editable = c.is_editable, @f_active = c.is_active, @f_type = c.data_type, @f_label = c.label
-    FROM app.field_catalog AS c
-    WHERE c.field_code = @field_code;
-    IF @f_entity IS NULL
-        THROW 50110, N'That field is not in the catalogue.', 1;
-    IF @f_active = 0 OR @f_editable = 0
-        THROW 50111, N'That field is switched off or cannot be changed by a request.', 1;
-    IF @f_entity <> @entity_type
-        THROW 50112, N'That field belongs to the other entity type (heater or location).', 1;
-
-    DECLARE @admin_only nvarchar(400) = ISNULL((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'ADMIN_ONLY_FIELDS'), N'');
-    IF @is_system = 0 AND @is_admin = 0
-       AND EXISTS (SELECT 1 FROM STRING_SPLIT(@admin_only, N',') AS a WHERE LTRIM(RTRIM(a.value)) = @field_code)
-        THROW 50113, N'Only an admin may ask to change this field by hand (a rule or the data engineer''s import may propose it).', 1;
-
-    /* ---- 3 the target in gold ----------------------------------------------------- */
-    DECLARE @eqnum nvarchar(18), @floc nvarchar(40), @pc nvarchar(40), @class nvarchar(30);
-    DECLARE @golden int, @baseline datetime2(3), @entity_key nvarchar(40);
+    /* ---- 2 the object in gold ------------------------------------------------------- */
+    IF @atlas_entity_id IS NULL
+        THROW 50114, N'Name the equipment or functional location (its ATLAS id).', 1;
+    DECLARE @eqnum bigint = NULL, @floc nvarchar(40) = NULL, @pc nvarchar(40) = NULL, @found bit = 0, @entity_label nvarchar(60);
     IF @entity_type = N'EQUIPMENT'
-    BEGIN
-        IF @equipment_id IS NULL
-            THROW 50114, N'Name the heater (equipment_id).', 1;
-        SELECT @eqnum = e.equipment_number, @floc = e.functional_location, @pc = e.profit_center_name,
-               @class = e.equip_class, @golden = e.golden_version_id, @baseline = e.baseline_as_of_utc
-        FROM gold.vw_equipment_current AS e
-        WHERE e.equipment_id = @equipment_id;
-        IF @@ROWCOUNT = 0
-            THROW 50115, N'That heater is not in gold.', 1;
-        SET @entity_key = @eqnum;
-    END
+        SELECT @found = 1, @eqnum = e.equipment_number, @floc = e.functional_location, @pc = e.profit_center_name
+        FROM app.vw_gold_equipment AS e WHERE e.atlas_equipment_id = @atlas_entity_id;
     ELSE
-    BEGIN
-        IF @floc_in IS NULL
-            THROW 50114, N'Name the functional location.', 1;
-        SELECT @floc = f.functional_location, @pc = f.profit_center_name, @class = f.floc_class, @golden = f.golden_version_id
-        FROM gold.vw_floc_current AS f
-        WHERE f.functional_location = @floc_in;
-        IF @@ROWCOUNT = 0
-            THROW 50115, N'That functional location is not in gold.', 1;
-        SET @equipment_id = NULL;
-        SET @entity_key = @floc;
-    END
+        SELECT @found = 1, @floc = f.functional_location, @pc = f.profit_center_name
+        FROM app.vw_gold_floc AS f WHERE f.atlas_floc_id = @atlas_entity_id;
+    IF @found = 0
+        THROW 50115, N'That equipment or functional location is not in gold.', 1;
     IF @pc IS NULL OR @pc = N''
-        THROW 50116, N'The heater or location has no profit centre, so the request cannot be routed.', 1;
+        THROW 50116, N'The object has no profit centre, so the request cannot be routed.', 1;
+    SET @entity_label = ISNULL(CAST(@eqnum AS nvarchar(20)), @floc);
 
-    /* ---- 4 the value --------------------------------------------------------------- */
-    DECLARE @same bit = 0;
-    IF @f_type = N'DECIMAL' AND TRY_CONVERT(decimal(18,4), @newv) IS NOT NULL AND TRY_CONVERT(decimal(18,4), @oldv) IS NOT NULL
-        SET @same = CASE WHEN TRY_CONVERT(decimal(18,4), @newv) = TRY_CONVERT(decimal(18,4), @oldv) THEN 1 ELSE 0 END;
-    ELSE
-        SET @same = CASE WHEN ISNULL(@oldv, N'') COLLATE Latin1_General_BIN2 = ISNULL(@newv, N'') COLLATE Latin1_General_BIN2 THEN 1 ELSE 0 END;
-
-    DECLARE @problem nvarchar(400) = (SELECT v.problem FROM app.fn_value_check(@field_code, @newv) AS v);
-    IF @problem IS NOT NULL
+    /* ---- 3 the target ----------------------------------------------------------------- */
+    IF @code IS NULL OR @code NOT LIKE N'[FHCK]:_%'
+        THROW 50110, N'The target code is missing or malformed (expected F:, H:, C: or K:, from the target list).', 1;
+    IF @code = N'F:FUNCTIONAL_LOCATION' OR @code LIKE N'H:%.functional[_]location'
+        THROW 50119, N'The functional location of equipment cannot be changed: there are no equipment moves in the POC (F-03, D-28).', 1;
+    IF LEFT(@code, 2) = N'F:'
     BEGIN
-        SET @msg = N'The new value is not acceptable: ' + @problem + N'.';
-        THROW 50121, @msg, 1;
+        DECLARE @f_entity nvarchar(10), @f_ok bit;
+        SELECT @f_entity = c.entity_type, @f_ok = CASE WHEN c.is_active = 1 AND c.is_editable = 1 THEN 1 ELSE 0 END
+        FROM app.field_catalog AS c WHERE c.field_code = SUBSTRING(@code, 3, 64);
+        IF @f_entity IS NULL
+            THROW 50110, N'That field is not in the catalogue.', 1;
+        IF @f_ok = 0
+            THROW 50111, N'That field is switched off or cannot be changed by a request.', 1;
+        IF @f_entity <> @entity_type
+            THROW 50112, N'That field belongs to the other entity type (equipment or functional location).', 1;
     END
-    IF @same = 1
-        THROW 50120, N'The new value is the same as the old value.', 1;
 
-    /* ---- 5 duplicates and conflicts ------------------------------------------------- */
+    DECLARE @t_found bit = 0, @t_field nvarchar(64), @t_label nvarchar(100), @t_table nvarchar(64), @t_col nvarchar(128),
+            @t_class nvarchar(20), @t_char nvarchar(30), @t_action nvarchar(16), @t_admin bit, @t_amb bit,
+            @t_route_class nvarchar(20), @t_current nvarchar(400), @t_type nvarchar(10);
+    SELECT @t_found = 1, @t_field = t.field_code, @t_label = t.label, @t_table = t.target_table, @t_col = t.column_name,
+           @t_class = t.class_name, @t_char = t.characteristic_name, @t_action = t.change_action, @t_admin = t.is_admin_only,
+           @t_amb = t.is_ambiguous, @t_route_class = t.routing_class, @t_current = t.current_value, @t_type = t.data_type
+    FROM app.fn_request_targets(@entity_type, @atlas_entity_id) AS t
+    WHERE t.target_code = @code;
+    IF @t_found = 0
+    BEGIN
+        SET @msg = N'The target ' + LEFT(@code, 120) + N' is not offered for this object (not in its list of changeable targets).';
+        THROW 50118, @msg, 1;
+    END
+    IF @t_amb = 1
+    BEGIN
+        SET @msg = N'Two or more classes of this object define ' + ISNULL(@t_char, N'that characteristic') + N': name the class (C:<class>:' + ISNULL(@t_char, N'') + N').';
+        THROW 50117, @msg, 1;
+    END
+    IF @is_system = 0 AND @is_admin = 0 AND @t_admin = 1
+        THROW 50113, N'Only an admin may ask to change this by hand (a rule or the data engineer''s import may propose it).', 1;
+
+    /* ---- 4 the value ------------------------------------------------------------------ */
+    DECLARE @oldv nvarchar(400);
+    IF @t_action = N'ADD_CLASS'
+    BEGIN
+        SET @oldv = NULL;
+        IF @t_class IS NOT NULL AND @newv IS NOT NULL AND @newv COLLATE Latin1_General_BIN2 <> @t_class COLLATE Latin1_General_BIN2
+        BEGIN
+            SET @msg = N'The new value is not acceptable: the value must be the class to add (' + @t_class + N').';
+            THROW 50121, @msg, 1;
+        END
+        SET @newv = ISNULL(@newv, @t_class);                              -- K:<class> needs no value of its own
+        SET @t_class = ISNULL(@t_class, @newv);                           -- F:..._CLASS: the value is the class (H-05)
+        SET @t_route_class = ISNULL(@t_class, @t_route_class);            -- a class addition routes by the class added
+    END
+    ELSE
+        SET @oldv = CASE WHEN @old_value IS NULL THEN @t_current ELSE NULLIF(LTRIM(RTRIM(@old_value)), N'') END;
+
+    DECLARE @status nvarchar(24) = N'PENDING_RESPONSIBLE', @outcome_new nvarchar(24) = N'CREATED';
+    IF @newv IS NULL
+    BEGIN
+        IF @source_type <> N'BUSINESS_RULE'
+            THROW 50124, N'A new value is required (only a rule may flag a field without proposing a value).', 1;
+        SELECT @status = N'NEEDS_VALUE', @outcome_new = N'NEEDS_VALUE_CREATED';
+    END
+    ELSE
+    BEGIN
+        DECLARE @problem nvarchar(400) =
+            (SELECT v.problem FROM app.fn_value_check(@entity_type, @atlas_entity_id, @t_field, @t_table, @t_col, @t_class, @t_char, @t_action, @newv) AS v);
+        IF @problem IS NOT NULL
+        BEGIN
+            SET @msg = N'The new value is not acceptable: ' + @problem + N'.';
+            THROW 50121, @msg, 1;
+        END
+        IF @t_action = N'SET'
+           AND (   ISNULL(@oldv, N'') COLLATE Latin1_General_BIN2 = @newv COLLATE Latin1_General_BIN2
+                OR (@t_type IN (N'DECIMAL', N'INTEGER') AND TRY_CONVERT(decimal(38, 10), @oldv) = TRY_CONVERT(decimal(38, 10), @newv)))
+            THROW 50120, N'The new value is the same as the old value.', 1;
+    END
+
+    /* ---- 5 duplicates and conflicts ----------------------------------------------------- */
+    DECLARE @tkey nvarchar(200) = CASE WHEN @t_action = N'ADD_CLASS' THEN @t_table + N'|+' + ISNULL(@t_class, N'')
+                                       ELSE @t_table + N'|' + ISNULL(@t_col, N'') + N'|' + ISNULL(@t_char, N'') END;
     DECLARE @key char(64) = CONVERT(char(64), HASHBYTES('SHA2_256',
-        CONCAT(ISNULL(@source_rule_id, N''), NCHAR(31), @entity_type, NCHAR(31), @entity_key, NCHAR(31),
-               @field_code, NCHAR(31), ISNULL(@oldv, N''), NCHAR(31), @newv)), 2);
+        CONCAT(ISNULL(@source_rule_id, N''), NCHAR(31), @entity_type, NCHAR(31), CAST(@atlas_entity_id AS nvarchar(12)), NCHAR(31),
+               @tkey, NCHAR(31), ISNULL(@oldv, N''), NCHAR(31), ISNULL(@newv, N''))), 2);
 
     DECLARE @outcome nvarchar(24) = NULL, @id bigint = NULL, @ref nvarchar(12) = NULL;
     DECLARE @rg nvarchar(64), @ag nvarchar(64), @route_id int, @route_used nvarchar(12);
 
+    -- decision-open or in flight with the same key (the 8 statuses below are the closed and attention ones)
     SELECT TOP (1) @id = d.request_id, @ref = d.request_ref, @rg = d.responsible_group, @ag = d.accountable_group, @outcome = N'DUPLICATE_SUPPRESSED'
     FROM app.change_request AS d
     WHERE d.deduplication_key = @key
-      AND d.request_status <> N'APPROVED' AND d.request_status <> N'REJECTED' AND d.request_status <> N'CANCELLED'
+      AND d.request_status NOT IN (N'REJECTED', N'CANCELLED', N'STALE', N'SUPERSEDED', N'SAP_VERIFIED', N'ATLAS_ONLY', N'SAP_MISMATCH', N'SAP_REJECTED')
     ORDER BY d.request_id;
 
+    -- rejection memory for rule sources: the latest request with the same result hash, or else the same key
     IF @outcome IS NULL AND @source_type = N'BUSINESS_RULE'
-        SELECT TOP (1) @id = d.request_id, @ref = d.request_ref, @rg = d.responsible_group, @ag = d.accountable_group, @outcome = N'DUPLICATE_SUPPRESSED'
+        SELECT TOP (1) @id = d.request_id, @ref = d.request_ref, @rg = d.responsible_group, @ag = d.accountable_group,
+               @outcome = CASE WHEN d.request_status IN (N'REJECTED', N'CANCELLED') THEN N'DUPLICATE_SUPPRESSED' END
         FROM app.change_request AS d
-        WHERE d.deduplication_key = @key
-          AND d.request_id = (SELECT MAX(l.request_id) FROM app.change_request AS l WHERE l.deduplication_key = @key)
-          AND (d.request_status = N'REJECTED' OR d.request_status = N'CANCELLED');
+        WHERE (@source_result_hash IS NOT NULL AND d.source_result_hash = @source_result_hash) OR d.deduplication_key = @key
+        ORDER BY d.request_id DESC;
+    IF @outcome IS NULL SELECT @id = NULL, @ref = NULL, @rg = NULL, @ag = NULL;
 
     IF @outcome IS NULL
         SELECT TOP (1) @id = o.request_id, @ref = o.request_ref, @rg = o.responsible_group, @ag = o.accountable_group, @outcome = N'BLOCKED_INCOMPATIBLE'
         FROM app.change_request AS o
-        WHERE o.field_code = @field_code
-          AND o.request_status <> N'APPROVED' AND o.request_status <> N'REJECTED' AND o.request_status <> N'CANCELLED'
-          AND (   (@entity_type = N'EQUIPMENT' AND o.equipment_id = @equipment_id)
-               OR (@entity_type = N'FLOC' AND o.entity_type = N'FLOC' AND o.functional_location = @floc))
+        WHERE o.entity_type = @entity_type AND o.atlas_entity_id = @atlas_entity_id AND o.target_key = @tkey
+          AND o.request_status IN (N'NEEDS_VALUE', N'PENDING_RESPONSIBLE', N'PENDING_ACCOUNTABLE', N'RETURNED')
+          AND ISNULL(o.new_value, N'') COLLATE Latin1_General_BIN2 <> ISNULL(@newv, N'') COLLATE Latin1_General_BIN2
         ORDER BY o.request_id;
 
-    /* ---- 6 and 7 route and write ----------------------------------------------------- */
+    /* ---- 6 and 7 route and write ------------------------------------------------------ */
     IF @outcome IS NULL
     BEGIN
         DECLARE @route TABLE
@@ -221,22 +260,24 @@ BEGIN
             route_id int NULL, route_used nvarchar(12) NULL, responsible_role nvarchar(64) NULL,
             responsible_group nvarchar(64) NULL, accountable_role nvarchar(64) NULL, accountable_group nvarchar(64) NULL
         );
+        DECLARE @update nvarchar(10) = N'UPDATE';
         INSERT INTO @route (route_id, route_used, responsible_role, responsible_group, accountable_role, accountable_group)
-        EXEC app.usp_route_resolve @entity_type = @entity_type, @request_action = N'UPDATE', @profit_center_name = @pc,
-                                   @field_code = @field_code, @class_code = @class;
-        SELECT TOP (1) @route_id = r.route_id, @route_used = r.route_used, @rg = ISNULL(r.responsible_group, N'UNROUTED'), @ag = ISNULL(r.accountable_group, N'UNROUTED')
+        EXEC app.usp_route_resolve @entity_type = @entity_type, @request_action = @update, @profit_center_name = @pc,
+                                   @field_code = @t_field, @class_code = @t_route_class, @characteristic_name = @t_char, @column_name = @t_col;
+        SELECT TOP (1) @route_id = r.route_id, @route_used = r.route_used, @rg = r.responsible_group, @ag = r.accountable_group
         FROM @route AS r;
         SET @rg = ISNULL(@rg, N'UNROUTED');
         SET @ag = ISNULL(@ag, N'UNROUTED');
 
-        IF @source_type = N'BUSINESS_RULE'
-            SELECT @rg = ISNULL(br.responsible_group, @rg), @ag = ISNULL(br.accountable_group, @ag)
-            FROM app.business_rules AS br
-            WHERE br.rule_id = @source_rule_id AND br.rule_version = @source_rule_version;
+        DECLARE @rtype nvarchar(10) = NULL, @rrec nvarchar(256) = NULL;
+        IF @status = N'NEEDS_VALUE'
+            SELECT @rtype = N'GROUP', @rrec = ISNULL(@resolution_group, @rg);
 
         DECLARE @details nvarchar(max) =
-            (SELECT N'CREATED' AS [event], @source_type AS source_type, @entity_type AS entity_type, @entity_key AS entity_key,
-                    @route_used AS route_used, @golden AS golden_version_id, @baseline AS baseline_as_of_utc,
+            (SELECT N'CREATED' AS [event], @source_type AS source_type, @entity_type AS entity_type, @atlas_entity_id AS atlas_entity_id,
+                    @entity_label AS entity_key, @code AS target_code, @t_current AS current_value_at_creation,
+                    @route_used AS route_used, @t_route_class AS routing_class,
+                    @source_run_id AS source_run_id, @source_result_id AS source_result_id,
                     JSON_QUERY(@evidence_json) AS evidence
              FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
 
@@ -246,29 +287,44 @@ BEGIN
             IF @own = 1 BEGIN TRANSACTION;
 
             INSERT INTO app.change_request
-                (entity_type, equipment_id, equipment_number, functional_location, profit_center_name, class_code, request_action,
-                 source_type, source_result_id, source_rule_id, source_rule_version, field_code, old_value, new_value, reason, note,
-                 requested_by, request_status, responsible_group, accountable_group, route_id, deduplication_key)
+                (entity_type, atlas_entity_id, equipment_number, functional_location, profit_center_name, class_code, request_action,
+                 target_table, column_name, class_name, characteristic_name, change_action, field_code, target_label,
+                 source_type, source_rule_id, source_rule_version, source_run_id, source_result_id, source_result_hash, detected_at_utc,
+                 old_value, new_value, reason, note, requested_by, request_status, responsible_group, accountable_group, route_id,
+                 return_recipient_type, return_recipient, deduplication_key)
             VALUES
-                (@entity_type, @equipment_id, @eqnum, @floc, @pc, @class, N'UPDATE',
-                 @source_type, @source_result_id, @source_rule_id, @source_rule_version, @field_code, @oldv, @newv, @why, @note,
-                 @by, N'PENDING_RESPONSIBLE', @rg, @ag, @route_id, @key);
+                (@entity_type, @atlas_entity_id, @eqnum, @floc, @pc, @t_route_class, N'UPDATE',
+                 @t_table, @t_col, @t_class, @t_char, @t_action, @t_field, @t_label,
+                 @source_type, @source_rule_id, @source_rule_version, @source_run_id, @source_result_id, @source_result_hash, @detected_at_utc,
+                 @oldv, @newv, @why, @note, @by, @status, @rg, @ag, @route_id,
+                 @rtype, @rrec, @key);
             SET @id = SCOPE_IDENTITY();
             SET @ref = (SELECT c.request_ref FROM app.change_request AS c WHERE c.request_id = @id);
 
             INSERT INTO app.change_request_event
                 (request_id, event_type, approval_stage, actor, actor_group, comments, status_from, status_to, event_details_json)
             VALUES
-                (@id, N'CREATED', NULL, @by, NULL, @comment, NULL, N'PENDING_RESPONSIBLE', @details);
+                (@id, N'CREATED', NULL, @by, NULL, @comment, NULL, @status, @details);
 
-            DECLARE @title nvarchar(200) = N'Request ' + @ref + N' needs your approval';
-            DECLARE @body nvarchar(1000) = LEFT(@ref + N': ' + @f_label + N' of ' + ISNULL(@entity_key, N'') + N' from "' + ISNULL(@oldv, N'(blank)')
-                                                + N'" to "' + @newv + N'". Reason: ' + @why, 1000);
-            EXEC app.usp_notification_enqueue @topic = N'REQUEST_PENDING_RESPONSIBLE', @request_id = @id, @event_key = N'CREATED',
-                                              @title = @title, @body = @body, @recipient_group = @rg;
+            IF @notify = 1
+            BEGIN
+                DECLARE @title nvarchar(200), @body nvarchar(1000), @topic nvarchar(30), @to_group nvarchar(64), @ek nvarchar(60) = N'CREATED';
+                IF @status = N'NEEDS_VALUE'
+                    SELECT @topic = N'REQUEST_NEEDS_VALUE', @to_group = @rrec,
+                           @title = N'Request ' + @ref + N' needs a value',
+                           @body = LEFT(@ref + N': a rule flagged ' + @t_label + N' of ' + ISNULL(@entity_label, N'') + N' (now "' + ISNULL(@oldv, N'(blank)')
+                                        + N'") without proposing a value. Reason: ' + @why, 1000);
+                ELSE
+                    SELECT @topic = N'REQUEST_PENDING_RESPONSIBLE', @to_group = @rg,
+                           @title = N'Request ' + @ref + N' needs your approval',
+                           @body = LEFT(@ref + N': ' + @t_label + N' of ' + ISNULL(@entity_label, N'') + N' from "' + ISNULL(@oldv, N'(blank)')
+                                        + N'" to "' + @newv + N'". Reason: ' + @why, 1000);
+                EXEC app.usp_notification_enqueue @topic = @topic, @request_id = @id, @event_key = @ek,
+                                                  @title = @title, @body = @body, @recipient_group = @to_group;
+            END
 
             IF @own = 1 COMMIT TRANSACTION;
-            SET @outcome = N'CREATED';
+            SET @outcome = @outcome_new;
         END TRY
         BEGIN CATCH
             SET @errno = ERROR_NUMBER();
@@ -280,7 +336,7 @@ BEGIN
                 SELECT TOP (1) @id = d.request_id, @ref = d.request_ref, @rg = d.responsible_group, @ag = d.accountable_group
                 FROM app.change_request AS d
                 WHERE d.deduplication_key = @key
-                  AND d.request_status <> N'APPROVED' AND d.request_status <> N'REJECTED' AND d.request_status <> N'CANCELLED'
+                  AND d.request_status NOT IN (N'REJECTED', N'CANCELLED', N'STALE', N'SUPERSEDED', N'SAP_VERIFIED', N'ATLAS_ONLY', N'SAP_MISMATCH', N'SAP_REJECTED')
                 ORDER BY d.request_id;
                 IF @id IS NULL THROW;
                 SET @outcome = N'DUPLICATE_SUPPRESSED';
