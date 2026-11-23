@@ -37,6 +37,19 @@ Run order and how to run a file: `FINAL PLAN/04_Your_Runbook.md` RB-02. No clien
 | `gen_ref46_seed.py` | reads the REF-46 extract and writes `seed/0101`–`0105` (never reads or writes e-mails) |
 | `bundle_sql.py` | builds `dist/*.sql` and checks the engine and boundary rules; from MIG-1 also generates the two switch files from `views/l1/`; `--check` fails when they are out of date |
 
+## MIG-1 files (22 Nov)
+
+| Kind | Files |
+|---|---|
+| Generator | `tools/gen_mirror.py`: one transcription of the handoff §8; writes the four generated items below (`--check` fails when they are out of date). Change a mirror column there, never in the generated files |
+| Mirror (generated) | `dev/mirror/de_mirror_ddl.sql`: 20 `dev.<schema>_<table>` tables + `dev.mirror_defect`; drops and re-creates them only |
+| Mirror rows | `dev/mirror/de_mirror_seed.sql`: synthetic, deterministic (data plan in its header); loads only into an empty mirror |
+| Stand-in procedures | `dev/mirror/usp_build_golden.sql` (REQUEST mode on the mirror), `usp_simulate_gold_event.sql` (SAP lifecycle events), `usp_test_fixture.sql` (fixture STANDIN, ids -900001..) |
+| First-level views (generated) | `views/l1/vw_<schema>_<table>.sql` × 20 |
+| Function | `procs/fn_gold_source.sql` (DEV / GOLD and the build procedure; a test session always gets DEV) |
+| Tests | `t_dev_mirror` (generated; `@against_real = 1` at G1), `t_view_layer` (generated), `t_build_standin` |
+| Bundles | `dist/mig1_1_mirror.sql`, `mig1_2_views.sql`, `mig1_3_tests.sql`; and the generated `mig6_switch_to_gold.sql` / `mig6_switch_to_dev.sql` |
+
 ## MIG-0 files (22 Nov)
 
 | Kind | Files |
