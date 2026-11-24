@@ -321,6 +321,33 @@ STAGES: dict[str, tuple[str, list[str]]] = {
         "MIG-4 stage 2: tests t_ingest_gold_events, t_rule_results_to_requests, t_gold_admin (fixture mode, rolled back)",
         ["db/tests/t_ingest_gold_events.sql", "db/tests/t_rule_results_to_requests.sql", "db/tests/t_gold_admin.sql"],
     ),
+    # APP-5: rule catalogue and results, read only (FINAL_PLAN_2.0/04 section 4). Run app5_1 -> app5_2, then deploy.
+    # usp_request_from_rule_results is re-created because its target mapping moved into fn_rule_target_code.
+    "app5_1_rule_reads": (
+        "APP-5 stage 1: fn_rule_target_code, usp_request_from_rule_results (uses it), rule views, invalid_rule_count, rule read procedures, equipment detail set 7",
+        [
+            "db/procs/fn_rule_target_code.sql",
+            "db/procs/usp_request_from_rule_results.sql",
+            "db/views/vw_rule_current.sql",
+            "db/views/vw_dq_exception_summary.sql",
+            "db/views/vw_equipment_rule_status.sql",
+            "db/views/vw_rule_catalog.sql",
+            "db/views/vw_equipment_search.sql",
+            "db/procs/usp_rule_catalog.sql",
+            "db/procs/usp_rule_get.sql",
+            "db/procs/usp_rule_results.sql",
+            "db/procs/usp_equipment_detail.sql",
+        ],
+    ),
+    "app5_2_tests": (
+        "APP-5 stage 2: tests t_rule_reads, and again t_rule_results_to_requests, t_equipment_search, t_equipment_read (fixture mode, rolled back)",
+        [
+            "db/tests/t_rule_reads.sql",
+            "db/tests/t_rule_results_to_requests.sql",
+            "db/tests/t_equipment_search.sql",
+            "db/tests/t_equipment_read.sql",
+        ],
+    ),
 }
 
 # Stages written before the gold v2 migration (APP-1 to APP-4). They ran in Fabric between 14 and 19 Nov and are FROZEN

@@ -3,7 +3,7 @@
  * MIG-3 on the version-2 contract: ATLAS ids, the heater / all-ORCM switch D-34, CR-1's column filters D-35).
  *
  *   searchEquipment     -> app.usp_equipment_search   (the search rules live there)
- *   getEquipmentDetail  -> app.usp_equipment_detail   (six result sets, one connection)
+ *   getEquipmentDetail  -> app.usp_equipment_detail   (seven result sets, one connection; set 7 = rule badges, APP-5)
  *   getFlocDetail       -> app.usp_floc_detail        (six result sets, one connection)
  *
  * Each one checks the caller, checks the input, runs ONE procedure and returns typed rows. Nothing is written. Names
@@ -58,7 +58,7 @@ export interface EquipmentSearchRow {
   openRequestCount: number;
   /** Approved requests not yet verified in SAP. */
   pendingSapCount: number;
-  /** NULL until APP-5 ("not computed yet", never zero). */
+  /** Rules in force that flag the equipment (APP-5); NULL while no rule in force has run ("not computed", never zero). */
   invalidRuleCount: number | null;
   /** NULL until APP-9a. */
   verificationPct: number | null;
@@ -161,6 +161,38 @@ export interface FlocChildRow {
   flocDescription: string | null;
 }
 
+/** One rule in force that applies to the equipment (usp_equipment_detail set 7, app.vw_equipment_rule_status; APP-5). */
+export interface RuleStatusRow {
+  ruleId: string;
+  ruleVersion: number | null;
+  ruleName: string | null;
+  /** ERROR or WARN. */
+  severity: string | null;
+  /** CREATE_REQUEST or REPORT_ONLY. */
+  requestMode: string | null;
+  /** INVALID, VALID or NOT_RUN (the rule has no successful run yet). */
+  ruleStatus: string;
+  /** The run the status comes from (bigint, as text). */
+  runId: string | null;
+  checkedAtUtc: string | null;
+  resultCount: number;
+  resultId: string | null;
+  violationDescription: string | null;
+  note: string | null;
+  currentValue: string | null;
+  proposedValue: string | null;
+  /** The target the "Fix" button opens the request dialog on; null = nothing a request can change. */
+  fixTargetCode: string | null;
+  fixTargetLabel: string | null;
+  /** The value the dialog starts with (the rule's proposal, or the class to add). */
+  fixValue: string | null;
+  /** The request made from the result, or the one that suppressed it. */
+  requestId: number | null;
+  requestRef: string | null;
+  requestStatus: string | null;
+  requestOutcome: string | null;
+}
+
 /** Milliseconds measured inside the function. */
 export interface ReadTiming {
   connectMs: number;
@@ -188,6 +220,8 @@ export interface EquipmentDetailResult {
   characteristics: CharacteristicRow[];
   openChanges: OpenChangeRow[];
   ownership: OwnershipRow[];
+  /** APP-5: the rule badges (empty when no rule in force applies). */
+  ruleStatus: RuleStatusRow[];
   timing: ReadTiming;
   error: string | null;
 }
@@ -239,6 +273,13 @@ const OWNERSHIP_KEYS: Record<keyof OwnershipRow, true> = {
   fieldOwnershipKey: true, entityType: true, fieldCode: true, label: true, responsibleRole: true, accountableRole: true, routeId: true,
 };
 
+const RULE_STATUS_KEYS: Record<keyof RuleStatusRow, true> = {
+  ruleId: true, ruleVersion: true, ruleName: true, severity: true, requestMode: true, ruleStatus: true, runId: true,
+  checkedAtUtc: true, resultCount: true, resultId: true, violationDescription: true, note: true, currentValue: true,
+  proposedValue: true, fixTargetCode: true, fixTargetLabel: true, fixValue: true, requestId: true, requestRef: true,
+  requestStatus: true, requestOutcome: true,
+};
+
 const FLOC_DETAIL_KEYS: Record<keyof FlocDetailRow, true> = {
   atlasFlocId: true, functionalLocation: true, flocDescription: true, parentAtlasFlocId: true, parentFunctionalLocation: true,
   functionalLocationCategory: true, hierarchyDepth: true, profitCenterName: true, plannerGroup: true, userStatusPrimary: true,
@@ -260,6 +301,7 @@ export const COLUMN_COUNTS = {
   characteristic: Object.keys(CHAR_KEYS).length,
   openChange: Object.keys(CHANGE_KEYS).length,
   ownership: Object.keys(OWNERSHIP_KEYS).length,
+  ruleStatus: Object.keys(RULE_STATUS_KEYS).length,
   flocDetail: Object.keys(FLOC_DETAIL_KEYS).length,
 } as const;
 
@@ -549,7 +591,7 @@ export async function runEquipmentDetail(
     const { value, timing } = await withPool(getSqlToken, (pool) =>
       pool.request().input('atlas_equipment_id', sql.Int, id).execute<Record<string, unknown>>('app.usp_equipment_detail')
     );
-    // Six result sets, always in this order (db/procs/usp_equipment_detail.sql).
+    // Seven result sets, always in this order (db/procs/usp_equipment_detail.sql).
     const sets = (value.recordsets ?? []) as unknown as Record<string, unknown>[][];
     const head = sets[0]?.[0];
     const flocRow = sets[1]?.[0];
@@ -561,14 +603,15 @@ export async function runEquipmentDetail(
       characteristics: (sets[3] ?? []).map((r) => mapRow<CharacteristicRow>(r, CHAR_KEYS)),
       openChanges: (sets[4] ?? []).map((r) => mapRow<OpenChangeRow>(r, CHANGE_KEYS)),
       ownership: (sets[5] ?? []).map((r) => mapRow<OwnershipRow>(r, OWNERSHIP_KEYS)),
+      ruleStatus: (sets[6] ?? []).map((r) => mapRow<RuleStatusRow>(r, RULE_STATUS_KEYS)),
       timing,
       error: null,
     };
-    console.log(`getEquipmentDetail: found=${result.found} characteristics=${result.characteristics.length} totalMs=${timing.totalMs}`);
+    console.log(`getEquipmentDetail: found=${result.found} characteristics=${result.characteristics.length} rules=${result.ruleStatus.length} totalMs=${timing.totalMs}`);
     return result;
   } catch (err) {
     return {
-      found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [],
+      found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [], ruleStatus: [],
       timing: failedTiming(started), error: errorText('getEquipmentDetail', err),
     };
   }

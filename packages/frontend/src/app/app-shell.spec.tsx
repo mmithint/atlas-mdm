@@ -49,7 +49,7 @@ const menu = () => screen.getByRole('navigation', { name: 'Main' });
 describe('App shell', () => {
   beforeEach(() => {
     // A screen that is not built yet, so the shell is tested without a screen's own reads.
-    window.location.hash = '#/rules';
+    window.location.hash = '#/measures';
   });
   afterEach(() => {
     window.location.hash = '';
@@ -73,16 +73,17 @@ describe('App shell', () => {
   it('marks the current page, and marks screens that are not built yet', async () => {
     renderShell(async () => PROFILE);
     await screen.findByLabelText('Signed in as');
-    expect(within(menu()).getByRole('link', { name: /Rules/ })).toHaveAttribute('aria-current', 'page');
-    expect(within(menu()).getByRole('link', { name: /Rules/ })).toHaveAttribute('title', 'Built in APP-5');
+    expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('title', 'Built in APP-9');
+    expect(within(menu()).getByRole('link', { name: /Rules/ })).not.toHaveAttribute('title');
     expect(within(menu()).getByRole('link', { name: /Equipment/ })).not.toHaveAttribute('title');
     expect(within(menu()).getByRole('link', { name: /Approvals/ })).not.toHaveAttribute('title');
   });
 
   it('shows a placeholder, with the phase, for a screen that is not built yet', async () => {
     renderShell(async () => PROFILE);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Rules' })).toBeInTheDocument();
-    expect(screen.getByText(/It arrives in/)).toHaveTextContent('APP-5');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Verification' })).toBeInTheDocument();
+    expect(screen.getByText(/It arrives in/)).toHaveTextContent('APP-9');
   });
 
   it('keeps a person without the admin right out of the admin screen', async () => {
@@ -158,6 +159,6 @@ describe('App shell', () => {
   it('puts the screen name in the page title', async () => {
     renderShell(async () => PROFILE);
     await screen.findByLabelText('Signed in as');
-    expect(document.title).toBe('Rules · ATLAS');
+    expect(document.title).toBe('Verification · ATLAS');
   });
 });

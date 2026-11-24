@@ -7,7 +7,7 @@
  *                                                          was deferred; admin check, then app.usp_request_apply_approved)
  *   getGoldStatus       -> app.usp_gold_status            (watermarks, last build runs, which copy of gold the views read)
  *   simulateGoldEvent   -> app.usp_gold_simulate_event    (SPIKE: the "Simulate SAP event" card; mirror only. Removed with
- *                                                          the card in APP-10)
+ *                                                          the card in MIG-6: D-54 / D-55 keep it through the readout)
  *
  * Thin, like every function (D-03): check the inputs, find out who is calling from the verified token, run ONE
  * procedure, hand the answer back. Every rule, including "admin only", is in the procedures.
@@ -288,7 +288,7 @@ export async function runGoldStatus(accessToken: string | null | undefined, getS
 }
 
 // ---------------------------------------------------------------------------
-// simulateGoldEvent (spike; removed in APP-10)
+// simulateGoldEvent (spike; removed in MIG-6, D-55)
 // ---------------------------------------------------------------------------
 
 const EMPTY_SIMULATE = { eventId: null, buildRunId: null, eventType: null, requestId: null };

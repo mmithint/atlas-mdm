@@ -35,7 +35,9 @@ EXEC (N'/* =====================================================================
      open_request_count         decision-open requests on the equipment or on its FLOC
      pending_sap_count          its approved requests not yet verified in SAP (APPROVED, APPLIED, SUBMITTED, SAP_MISMATCH,
                                 SAP_REJECTED)
-     invalid_rule_count         NULL until APP-5 (NULL = not computed, shown as a dash, never as zero)
+     invalid_rule_count         APP-5: the rules in force (app.vw_rule_current) whose latest successful run has a result
+                                for the equipment; NULL while no rule in force has run (not computed, shown as a dash,
+                                never as zero). The same count as the INVALID rows of app.vw_equipment_rule_status
      verification_pct           NULL until APP-9a (app.vw_verification_score)
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_equipment_search
@@ -74,7 +76,7 @@ SELECT
     CAST(hd.v AS nvarchar(70))                                        AS heat_duty,
     CAST(ISNULL(oc.n, 0) AS int)                                      AS open_request_count,
     CAST(ISNULL(ps.n, 0) AS int)                                      AS pending_sap_count,
-    CAST(NULL AS int)                                                 AS invalid_rule_count,
+    CAST(CASE WHEN rr.any_run = 1 THEN ISNULL(ir.n, 0) END AS int)   AS invalid_rule_count,
     CAST(NULL AS decimal(5,2))                                        AS verification_pct,
     e.rebuilt_at_utc
 FROM app.vw_gold_equipment AS e
@@ -103,7 +105,14 @@ OUTER APPLY (SELECT COUNT(*) AS n
 OUTER APPLY (SELECT COUNT(*) AS n
              FROM app.change_request AS r
              WHERE r.request_status IN (N''APPROVED'', N''APPLIED'', N''SUBMITTED'', N''SAP_MISMATCH'', N''SAP_REJECTED'')
-               AND r.entity_type = N''EQUIPMENT'' AND r.atlas_entity_id = e.atlas_equipment_id) AS ps;
+               AND r.entity_type = N''EQUIPMENT'' AND r.atlas_entity_id = e.atlas_equipment_id) AS ps
+OUTER APPLY (SELECT COUNT(DISTINCT rc.rule_id) AS n
+             FROM app.vw_rule_current AS rc
+             JOIN app.vw_rules_rule_result AS x ON x.run_id = rc.last_run_id AND x.rule_id = rc.rule_id
+             WHERE rc.entity_type = N''EQUIPMENT'' AND x.entity_type = N''EQUIPMENT'' AND x.atlas_entity_id = e.atlas_equipment_id) AS ir
+CROSS JOIN (SELECT CASE WHEN EXISTS (SELECT 1 FROM app.vw_rule_current AS rc
+                                     WHERE rc.entity_type = N''EQUIPMENT'' AND rc.last_run_id IS NOT NULL)
+                        THEN 1 ELSE 0 END AS any_run) AS rr;
 ');
 
 PRINT N'--- db/procs/usp_equipment_search.sql';
@@ -356,6 +365,16 @@ EXEC (N'/* =====================================================================
                          gold''s SAP status (sap_status) and the approved value: request_id, request_ref, request_status,
                          status_group, target_label, target_key, old_value, new_value, sap_status, requested_at_utc
      6  owners           app.vw_field_ownership (who approves which catalogue field)
+     7  rule status      APP-5: app.vw_equipment_rule_status for the equipment (Valid / Invalid badges), INVALID first,
+                         then ERROR before WARN, by rule: rule_id, rule_version, rule_name, severity, request_mode,
+                         rule_status, run_id, checked_at_utc, result_count, result_id, violation_description, note,
+                         current_value, proposed_value,
+                         fix_target_code   the target the S-5 "Fix" button opens the request dialog on: the result''s
+                                           target code if app.fn_request_targets offers it on this equipment now (a raw
+                                           code that a catalogued field shadows becomes F:<field_code>); NULL = nothing
+                                           a request can change (ambiguous, not allowed, or no target)
+                         fix_target_label, fix_value (the value the dialog starts with: the rule''s proposal, or the
+                                           class to add), request_id, request_ref, request_status, request_outcome
    @only_set (testing aid, NULL = all): only that numbered set, so a test can read it with INSERT ... EXEC.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_equipment_detail
@@ -433,6 +452,33 @@ BEGIN
     /* 6 */
     IF @only_set IS NULL OR @only_set = 6
     SELECT o.* FROM app.vw_field_ownership AS o;
+
+    /* 7 */
+    IF @only_set IS NULL OR @only_set = 7
+    BEGIN
+        DECLARE @targets TABLE (target_code nvarchar(200) NOT NULL PRIMARY KEY, label nvarchar(200) NULL, field_code nvarchar(64) NULL,
+                                is_shadowed bit NOT NULL, is_ambiguous bit NOT NULL);
+        IF EXISTS (SELECT 1 FROM app.vw_equipment_rule_status AS s WHERE s.atlas_equipment_id = @atlas_equipment_id AND s.target_code IS NOT NULL)
+            INSERT INTO @targets (target_code, label, field_code, is_shadowed, is_ambiguous)
+            SELECT t.target_code, t.label, t.field_code, ISNULL(t.is_shadowed, 0), ISNULL(t.is_ambiguous, 0)
+            FROM app.fn_request_targets(N''EQUIPMENT'', @atlas_equipment_id) AS t;
+
+        SELECT s.rule_id, s.rule_version, s.rule_name, s.severity, s.request_mode, s.rule_status, s.run_id, s.checked_at_utc,
+               s.result_count, s.result_id, s.violation_description, s.note, s.current_value, s.proposed_value,
+               fx.code AS fix_target_code, CAST(fl.label AS nvarchar(200)) AS fix_target_label,
+               CAST(CASE WHEN fx.code IS NULL THEN NULL ELSE s.request_value END AS nvarchar(400)) AS fix_value,
+               s.request_id, c.request_ref, c.request_status, s.request_outcome
+        FROM app.vw_equipment_rule_status AS s
+        LEFT JOIN @targets AS t ON t.target_code = s.target_code AND t.is_ambiguous = 0
+        OUTER APPLY (SELECT CAST(CASE WHEN t.target_code IS NULL THEN NULL
+                                      WHEN t.is_shadowed = 1 AND t.field_code IS NOT NULL THEN N''F:'' + t.field_code
+                                      ELSE t.target_code END AS nvarchar(200)) AS code) AS fx
+        LEFT JOIN @targets AS fl ON fl.target_code = fx.code
+        LEFT JOIN app.change_request AS c ON c.request_id = s.request_id
+        WHERE s.atlas_equipment_id = @atlas_equipment_id
+        ORDER BY CASE s.rule_status WHEN N''INVALID'' THEN 1 WHEN N''NOT_RUN'' THEN 2 ELSE 3 END,
+                 CASE s.severity WHEN N''ERROR'' THEN 1 ELSE 2 END, s.rule_id;
+    END
 END
 ');
 

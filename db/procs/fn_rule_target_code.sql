@@ -1,0 +1,49 @@
+/* =====================================================================
+   app.fn_rule_target_code      APP-5; FINAL_PLAN_2.0/03 section 4.2 (target codes), handoff 7.1 (rule output)
+   Single statement per file; CREATE OR ALTER, safe to run again. Reads nothing.
+   Used by: app.usp_request_from_rule_results (MIG-4, which carried this rule inline until APP-5) and
+   app.vw_equipment_rule_status (the S-5 "Fix" button). One home for "which request target does a rule result name".
+
+   Input: the explicit target of one rule result (entity_type, target_table, column_name, characteristic_name,
+   class_name, change_action) and its proposed value. Output: ONE row
+     target_code    the code app.usp_request_create accepts (03 section 4.2), or NULL when the result names nothing a
+                    request can change:
+                      ADD_CLASS, or target equipment_class / floc_class      K:<class>          (value: the class)
+                      target equipment / floc with a column                  H:<table>.<column>
+                      target equipment_ / floc_characteristic                C:<class>:<char>, or C:*:<char> without a class
+     request_value  the value the request proposes: the class for K:, else the proposed value (may be NULL: a
+                    "needs value" request)
+   Whether the code is allowed on that object at that moment is not decided here: app.fn_request_targets and
+   app.usp_request_create decide (a functional_location column gives H:equipment.functional_location here and is
+   refused there, F-03).
+   ===================================================================== */
+CREATE OR ALTER FUNCTION app.fn_rule_target_code
+(
+    @entity_type         nvarchar(10),
+    @target_table        nvarchar(64),
+    @column_name         nvarchar(128),
+    @characteristic_name nvarchar(30),
+    @class_name          nvarchar(20),
+    @change_action       nvarchar(16),
+    @proposed_value      nvarchar(400)
+)
+RETURNS TABLE
+AS
+RETURN
+SELECT
+    CAST(CASE
+        WHEN (@change_action = N'ADD_CLASS' OR @target_table IN (N'equipment_class', N'floc_class')) AND ISNULL(@class_name, @proposed_value) IS NOT NULL
+             AND ((@entity_type = N'EQUIPMENT' AND @target_table IN (N'equipment', N'equipment_class')) OR (@entity_type = N'FLOC' AND @target_table IN (N'floc', N'floc_class')))
+            THEN N'K:' + ISNULL(@class_name, @proposed_value)
+        WHEN ISNULL(@change_action, N'SET') = N'SET' AND @column_name IS NOT NULL
+             AND ((@entity_type = N'EQUIPMENT' AND @target_table = N'equipment') OR (@entity_type = N'FLOC' AND @target_table = N'floc'))
+            THEN N'H:' + @target_table + N'.' + @column_name
+        WHEN ISNULL(@change_action, N'SET') = N'SET' AND @characteristic_name IS NOT NULL
+             AND ((@entity_type = N'EQUIPMENT' AND @target_table = N'equipment_characteristic') OR (@entity_type = N'FLOC' AND @target_table = N'floc_characteristic'))
+            THEN N'C:' + ISNULL(@class_name, N'*') + N':' + @characteristic_name
+        ELSE NULL END AS nvarchar(200)) AS target_code,
+    CAST(CASE
+        WHEN (@change_action = N'ADD_CLASS' OR @target_table IN (N'equipment_class', N'floc_class')) AND ISNULL(@class_name, @proposed_value) IS NOT NULL
+             AND ((@entity_type = N'EQUIPMENT' AND @target_table IN (N'equipment', N'equipment_class')) OR (@entity_type = N'FLOC' AND @target_table IN (N'floc', N'floc_class')))
+            THEN ISNULL(@class_name, @proposed_value)
+        ELSE @proposed_value END AS nvarchar(400)) AS request_value;

@@ -156,6 +156,7 @@ export function equipmentDetail(over: Partial<EquipmentDetail> = {}): EquipmentD
     ownership: [
       { fieldCode: 'MANUFACTURER', responsibleRole: 'Operations-IOC', accountableRole: 'SAPBusinessSupport' },
     ] as unknown as EquipmentDetail['ownership'],
+    ruleStatus: [],
     catalog: [],
     ...over,
   };

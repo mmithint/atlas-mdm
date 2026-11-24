@@ -13,13 +13,16 @@ import { characteristicLines, fieldLines, type CharacteristicLine } from './deta
 import { fetchEquipment, type EquipmentDetail as Detail } from './equipment-api';
 import { EquipmentRequests } from './equipment-requests.component';
 import { RequestDialog } from './request-dialog.component';
+import { RuleBadges } from './rule-badges.component';
+import type { FixStart } from './rule-badges-model';
 import { buildTargetChoices, submitBlockReason, type AccessInput, type TargetChoice } from './request-dialog-model';
 
 /**
  * S-5 Equipment detail (POC-APP-06; MIG-3 on the version-2 contract): the golden record of one equipment by its ATLAS id,
  * its classes and characteristics with their SAP definitions, the FLOC it is installed at, who answers for every field,
- * the change requests on it with their SAP status, and honest placeholders for what later phases add. Reading changes
- * nothing; "Request change" opens a dialog over the targets the server offers for this equipment.
+ * the change requests on it with their SAP status, the business rules' verdicts (APP-5) with "Fix", and honest
+ * placeholders for what later phases add. Reading changes nothing; "Request change" and "Fix" open a dialog over the
+ * targets the server offers for this equipment.
  */
 export function EquipmentDetail({ idText }: { idText: string }) {
   const valid = /^-?\d+$/.test(idText);
@@ -89,7 +92,8 @@ function Equipment({ detail }: { detail: Detail }) {
   const choiceByCode = new Map(choices.map((c) => [c.targetCode, c]));
   const requestBlock = (code: string | null) =>
     code === null ? 'Nothing on this line can be requested.' : (blockReason ?? choiceByCode.get(code)?.unavailableReason ?? null);
-  const [dialog, setDialog] = useState<{ targetCode: string | null } | null>(null);
+  const [dialog, setDialog] = useState<{ targetCode: string | null; value?: string; reason?: string } | null>(null);
+  const offered = (code: string) => choiceByCode.has(code) && choiceByCode.get(code)?.unavailableReason === null;
   const [requestsReload, setRequestsReload] = useState(0);
 
   return (
@@ -170,6 +174,13 @@ function Equipment({ detail }: { detail: Detail }) {
         </SummaryCard>
       </div>
 
+      <RuleBadges
+        rows={detail.ruleStatus}
+        requestBlock={requestBlock}
+        offered={offered}
+        onFix={(start: FixStart) => setDialog({ targetCode: start.targetCode, value: start.value, reason: start.reason })}
+      />
+
       {options.status === 'loading' ? <LoadingState rows={4} label="Loading what can be changed" /> : null}
       {options.status === 'error' ? (
         <ErrorState title="What can be changed could not be loaded" message={options.message} onRetry={options.retry} />
@@ -188,8 +199,7 @@ function Equipment({ detail }: { detail: Detail }) {
         <h2 id="later-title" className="text-400 font-semibold">
           Still to come on this page
         </h2>
-        <div className="grid gap-300 md:grid-cols-3">
-          <Later title="Rule results" phase="APP-5" text="Valid or Invalid badges from the business rules, each with a Fix button." />
+        <div className="grid gap-300 md:grid-cols-2">
           <Later title="Verification" phase="APP-9a" text="How many of the key fields were verified, and when." />
           <Later title="Evidence" phase="APP-7a" text="Photos from the field and the P&ID drawings for this site." />
         </div>
@@ -202,6 +212,8 @@ function Equipment({ detail }: { detail: Detail }) {
           choices={choices}
           values={options.data.values}
           initialTargetCode={dialog.targetCode}
+          initialValue={dialog.value}
+          initialReason={dialog.reason}
           onClose={() => setDialog(null)}
           onCreated={() => setRequestsReload((n) => n + 1)}
         />

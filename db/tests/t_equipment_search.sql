@@ -7,7 +7,8 @@
    E2  a fixture heater: Tech ID, FLOC and its description, primary class, class count, population, fired / unfired
    E3  an equipment outside the population (-900031) is in the view with in_heater_population = 0 (all ORCM, D-34)
    E4  open_request_count counts a decision-open request on the equipment (pending_sap_count stays 0)
-   E5  invalid_rule_count and verification_pct are NULL (APP-5, APP-9a), never 0
+   E5  invalid_rule_count is NULL only while no rule in force has run, else 0 or more (APP-5; values in t_rule_reads);
+       verification_pct is NULL until APP-9a, never 0
    E6  the rollback left nothing behind
    ===================================================================== */
 SET NOCOUNT ON;
@@ -74,11 +75,14 @@ BEGIN TRY
         PRINT 'OK   E4 open_request_count counts the decision-open request (pending_sap_count 0)';
     ELSE BEGIN SET @fails += 1; PRINT 'FAIL E4 the counts of -900011 are wrong'; END
 
-    /* E5 */
+    /* E5 (APP-5: invalid_rule_count is computed; its values are checked in t_rule_reads) */
     SET @checks += 1;
-    IF NOT EXISTS (SELECT 1 FROM app.vw_equipment_search WHERE atlas_equipment_id BETWEEN -900099 AND -900001 AND (invalid_rule_count IS NOT NULL OR verification_pct IS NOT NULL))
-        PRINT 'OK   E5 invalid_rule_count and verification_pct are NULL until APP-5 / APP-9a';
-    ELSE BEGIN SET @fails += 1; PRINT 'FAIL E5 a placeholder count is not NULL'; END
+    DECLARE @any_run bit = CASE WHEN EXISTS (SELECT 1 FROM app.vw_rule_current WHERE entity_type = N'EQUIPMENT' AND last_run_id IS NOT NULL) THEN 1 ELSE 0 END;
+    IF NOT EXISTS (SELECT 1 FROM app.vw_equipment_search WHERE atlas_equipment_id BETWEEN -900099 AND -900001
+                   AND (verification_pct IS NOT NULL OR invalid_rule_count < 0
+                        OR (@any_run = 1 AND invalid_rule_count IS NULL) OR (@any_run = 0 AND invalid_rule_count IS NOT NULL)))
+        PRINT 'OK   E5 invalid_rule_count is NULL only while no rule in force has run (APP-5); verification_pct is NULL until APP-9a';
+    ELSE BEGIN SET @fails += 1; PRINT 'FAIL E5 invalid_rule_count or verification_pct is wrong for a fixture heater'; END
 
     ROLLBACK TRANSACTION;
     EXEC sys.sp_set_session_context @key = N'atlas_fixture', @value = NULL;

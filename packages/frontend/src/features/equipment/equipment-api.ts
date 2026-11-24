@@ -30,6 +30,8 @@ export type ClassRow = Detail['classes'][number];
 export type CharacteristicRow = Detail['characteristics'][number];
 export type OpenChangeRow = Detail['openChanges'][number];
 export type OwnershipRow = Detail['ownership'][number];
+/** One rule badge (APP-5, app.vw_equipment_rule_status). */
+export type RuleStatusRow = Detail['ruleStatus'][number];
 export type FlocDetailRow = NonNullable<Floc['floc']>;
 export type FlocEquipmentRow = Floc['equipment'][number];
 export type FlocChildRow = Floc['children'][number];
@@ -130,6 +132,8 @@ export interface EquipmentDetail {
   /** Its requests that are not closed, with gold's SAP status. */
   openChanges: OpenChangeRow[];
   ownership: OwnershipRow[];
+  /** The rules in force that apply to it, with their verdict (APP-5). */
+  ruleStatus: RuleStatusRow[];
   catalog: CatalogRow[];
 }
 
@@ -148,6 +152,7 @@ export async function fetchEquipment(atlasEquipmentId: number): Promise<Equipmen
     characteristics: detail.characteristics,
     openChanges: detail.openChanges,
     ownership: detail.ownership,
+    ruleStatus: detail.ruleStatus ?? [],
     catalog,
   };
 }

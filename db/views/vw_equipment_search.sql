@@ -16,7 +16,9 @@
      open_request_count         decision-open requests on the equipment or on its FLOC
      pending_sap_count          its approved requests not yet verified in SAP (APPROVED, APPLIED, SUBMITTED, SAP_MISMATCH,
                                 SAP_REJECTED)
-     invalid_rule_count         NULL until APP-5 (NULL = not computed, shown as a dash, never as zero)
+     invalid_rule_count         APP-5: the rules in force (app.vw_rule_current) whose latest successful run has a result
+                                for the equipment; NULL while no rule in force has run (not computed, shown as a dash,
+                                never as zero). The same count as the INVALID rows of app.vw_equipment_rule_status
      verification_pct           NULL until APP-9a (app.vw_verification_score)
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_equipment_search
@@ -55,7 +57,7 @@ SELECT
     CAST(hd.v AS nvarchar(70))                                        AS heat_duty,
     CAST(ISNULL(oc.n, 0) AS int)                                      AS open_request_count,
     CAST(ISNULL(ps.n, 0) AS int)                                      AS pending_sap_count,
-    CAST(NULL AS int)                                                 AS invalid_rule_count,
+    CAST(CASE WHEN rr.any_run = 1 THEN ISNULL(ir.n, 0) END AS int)   AS invalid_rule_count,
     CAST(NULL AS decimal(5,2))                                        AS verification_pct,
     e.rebuilt_at_utc
 FROM app.vw_gold_equipment AS e
@@ -84,4 +86,11 @@ OUTER APPLY (SELECT COUNT(*) AS n
 OUTER APPLY (SELECT COUNT(*) AS n
              FROM app.change_request AS r
              WHERE r.request_status IN (N'APPROVED', N'APPLIED', N'SUBMITTED', N'SAP_MISMATCH', N'SAP_REJECTED')
-               AND r.entity_type = N'EQUIPMENT' AND r.atlas_entity_id = e.atlas_equipment_id) AS ps;
+               AND r.entity_type = N'EQUIPMENT' AND r.atlas_entity_id = e.atlas_equipment_id) AS ps
+OUTER APPLY (SELECT COUNT(DISTINCT rc.rule_id) AS n
+             FROM app.vw_rule_current AS rc
+             JOIN app.vw_rules_rule_result AS x ON x.run_id = rc.last_run_id AND x.rule_id = rc.rule_id
+             WHERE rc.entity_type = N'EQUIPMENT' AND x.entity_type = N'EQUIPMENT' AND x.atlas_entity_id = e.atlas_equipment_id) AS ir
+CROSS JOIN (SELECT CASE WHEN EXISTS (SELECT 1 FROM app.vw_rule_current AS rc
+                                     WHERE rc.entity_type = N'EQUIPMENT' AND rc.last_run_id IS NOT NULL)
+                        THEN 1 ELSE 0 END AS any_run) AS rr;

@@ -18,6 +18,7 @@ export type ScreenId =
   | 'field'
   | 'new-heater'
   | 'new-field'
+  | 'rule'
   | 'rules'
   | 'measures'
   | 'export'
@@ -43,7 +44,7 @@ export interface RouteDef {
 }
 
 /** Phases whose screens exist; every other route shows a placeholder (and a "soon" mark in the menu). */
-export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4'];
+export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5'];
 
 export const isBuilt = (route: RouteDef): boolean => BUILT_PHASES.includes(route.builtIn);
 
@@ -127,6 +128,16 @@ export const ROUTES: readonly RouteDef[] = [
     inMenu: true,
     needsAdmin: false,
     builtIn: 'APP-9',
+  },
+  {
+    id: 'rule',
+    screen: 'S-9',
+    title: 'Rule',
+    summary: 'One business rule: what it checks, its query, its versions, its runs and what it found.',
+    pattern: '/rules/:id',
+    inMenu: false,
+    needsAdmin: false,
+    builtIn: 'APP-5',
   },
   {
     id: 'rules',

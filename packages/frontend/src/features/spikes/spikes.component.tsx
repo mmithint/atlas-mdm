@@ -435,7 +435,7 @@ function SpikeCard({
   );
 }
 
-// ---- MIG-4 card: the SAP lifecycle on the dev mirror (admin only; removed with this page in APP-10) -------------------
+// ---- MIG-4 card: the SAP lifecycle on the dev mirror (admin only; kept until MIG-6, D-55: APP-10 keeps this card) ---
 // "Simulate" writes one gold event into the mirror for a request, as the data engineer's export and SAP load would.
 // "Refresh SAP status" reads the gold events now (the nightly pipeline calls the same procedure), so the request moves.
 // The procedures check the admin role and refuse to simulate once the app reads real gold.

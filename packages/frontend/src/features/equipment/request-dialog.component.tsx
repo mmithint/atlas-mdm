@@ -30,6 +30,9 @@ export interface RequestDialogProps {
   values: readonly TargetValue[];
   /** The target to start on (the row's pencil button), or null to let the person pick. */
   initialTargetCode: string | null;
+  /** APP-5 "Fix" on a rule badge: the value and the reason the form starts with (the person may change both). */
+  initialValue?: string;
+  initialReason?: string;
   onClose: () => void;
   /** Called once when a NEW request was created (not for a suppressed duplicate), so the page can reload its list. */
   onCreated: () => void;
@@ -43,12 +46,13 @@ export interface RequestDialogProps {
  * and the dialog stays open. A request that already exists (same change, or a different value for the same field) is
  * not an error: the server answers with the OTHER request, shown with a link.
  */
-export function RequestDialog({ entity, title, choices, values, initialTargetCode, onClose, onCreated }: RequestDialogProps) {
+export function RequestDialog({ entity, title, choices, values, initialTargetCode, initialValue = '', initialReason = '', onClose, onCreated }: RequestDialogProps) {
   const ids = useId();
   const available = choices.filter((c) => c.unavailableReason === null);
   const [targetCode, setTargetCode] = useState(() => (available.some((c) => c.targetCode === initialTargetCode) ? (initialTargetCode ?? '') : ''));
-  const [newValue, setNewValue] = useState('');
-  const [reason, setReason] = useState('');
+  const startsOnTarget = available.some((c) => c.targetCode === initialTargetCode);
+  const [newValue, setNewValue] = useState(() => (startsOnTarget ? initialValue : ''));
+  const [reason, setReason] = useState(initialReason);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<CreateAnswer | null>(null);

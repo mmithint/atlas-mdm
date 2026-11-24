@@ -100,7 +100,7 @@ beforeEach(() => {
 
 describe('the contract sizes (FINAL PLAN/01 section 6.1 and 09 section 9)', () => {
   it('carries the version-2 column counts', () => {
-    expect(COLUMN_COUNTS).toEqual({ search: 36, installedAt: 8, classRow: 5, characteristic: 11, openChange: 10, ownership: 7, flocDetail: 14 });
+    expect(COLUMN_COUNTS).toEqual({ search: 36, installedAt: 8, classRow: 5, characteristic: 11, openChange: 10, ownership: 7, ruleStatus: 21, flocDetail: 14 });
   });
 });
 
@@ -264,7 +264,13 @@ describe('runEquipmentDetail', () => {
   const charRaw = { class_name: 'SYN_HEATER', characteristic: 'SYN_CHAR', data_type: 'CHAR', current_value: 'A', has_value_list: false, has_definition: true };
   const changeRaw = { request_id: BigInt(12), request_ref: 'CR-000012', request_status: 'APPLIED', status_group: 'SAP_FLOW', target_label: 'Manufacturer', target_key: 'F:MANUFACTURER', sap_status: 'PendingSAP', requested_at_utc: new Date('2026-11-14T10:00:00Z') };
   const ownerRaw = { field_ownership_key: 'EQUIPMENT|HEAT_DUTY', entity_type: 'EQUIPMENT', field_code: 'HEAT_DUTY', label: 'Heat duty', responsible_role: 'Operations-IOC', accountable_role: 'SAPBusinessSupport', route_id: 3 };
-  const six = () => ({ recordsets: [[heaterRaw], [flocRaw], [classRaw], [charRaw], [changeRaw], [ownerRaw]] });
+  const ruleRaw = {
+    rule_id: 'SYN_RULE', rule_version: 1, rule_name: 'SYN rule', severity: 'WARN', request_mode: 'REPORT_ONLY', rule_status: 'INVALID',
+    run_id: '-1', checked_at_utc: new Date('2026-11-22T02:11:00Z'), result_count: 1, result_id: '-7', violation_description: 'SYN found',
+    note: null, current_value: 'A', proposed_value: 'B', fix_target_code: 'F:MANUFACTURER', fix_target_label: 'Manufacturer', fix_value: 'B',
+    request_id: null, request_ref: null, request_status: null, request_outcome: null,
+  };
+  const six = () => ({ recordsets: [[heaterRaw], [flocRaw], [classRaw], [charRaw], [changeRaw], [ownerRaw], [ruleRaw]] });
 
   it('refuses a caller who is not signed in, and a bad id, before touching the database', async () => {
     expect((await runEquipmentDetail(-4, undefined, getSqlToken)).error).toMatch(/not signed in/);
@@ -294,7 +300,7 @@ describe('runEquipmentDetail', () => {
     }
   });
 
-  it('maps the six result sets', async () => {
+  it('maps the seven result sets', async () => {
     makePool(six());
     const r = await runEquipmentDetail(-4, TOKEN, getSqlToken);
     expect(r.error).toBeNull();
@@ -308,6 +314,15 @@ describe('runEquipmentDetail', () => {
     expect(Object.keys(r.characteristics[0] ?? {})).toHaveLength(COLUMN_COUNTS.characteristic);
     expect(r.openChanges[0]).toMatchObject({ requestId: '12', sapStatus: 'PendingSAP', requestedAtUtc: '2026-11-14T10:00:00.000Z' });
     expect(r.ownership[0]).toMatchObject({ fieldCode: 'HEAT_DUTY', routeId: 3 });
+    expect(r.ruleStatus[0]).toMatchObject({ ruleId: 'SYN_RULE', ruleStatus: 'INVALID', runId: '-1', fixTargetCode: 'F:MANUFACTURER', fixValue: 'B', requestId: null, checkedAtUtc: '2026-11-22T02:11:00.000Z' });
+    expect(Object.keys(r.ruleStatus[0] ?? {})).toHaveLength(COLUMN_COUNTS.ruleStatus);
+  });
+
+  it('gives no badges when the procedure sends no seventh set (before app5_1 ran)', async () => {
+    makePool({ recordsets: [[heaterRaw], [], [], [], [], []] });
+    const r = await runEquipmentDetail(-4, TOKEN, getSqlToken);
+    expect(r.error).toBeNull();
+    expect(r.ruleStatus).toEqual([]);
   });
 
   it('says "not found" for an id with no equipment, and still carries the owners', async () => {
@@ -322,7 +337,7 @@ describe('runEquipmentDetail', () => {
     const r = await runEquipmentDetail(-4, TOKEN, getSqlToken);
     expect(r.error).toMatch(/Could not read the equipment.*boom/);
     expect(r.error).not.toContain('sql-token-value');
-    expect(r).toMatchObject({ found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [] });
+    expect(r).toMatchObject({ found: false, equipment: null, floc: null, classes: [], characteristics: [], openChanges: [], ownership: [], ruleStatus: [] });
     expect(close).toHaveBeenCalledTimes(1);
   });
 

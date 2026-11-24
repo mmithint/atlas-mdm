@@ -2,6 +2,8 @@ import { Approvals } from '@/features/approvals/approvals.component';
 import { RequestDetail } from '@/features/approvals/request-detail.component';
 import { EquipmentDetail } from '@/features/equipment/equipment-detail.component';
 import { EquipmentSearch } from '@/features/equipment/equipment-search.component';
+import { RuleDetail } from '@/features/rules/rule-detail.component';
+import { RulesCatalog } from '@/features/rules/rules-catalog.component';
 import { Spikes } from '@/features/spikes/spikes.component';
 
 import { NoAccess, NotFound, Placeholder } from './placeholder.component';
@@ -27,6 +29,10 @@ export function Screen({ route, canManageAdmin }: { route: CurrentRoute; canMana
       return <EquipmentSearch />;
     case 'equipment-detail':
       return <EquipmentDetail key={params['id']} idText={params['id'] ?? ''} />;
+    case 'rules':
+      return <RulesCatalog />;
+    case 'rule':
+      return <RuleDetail key={params['id']} idText={params['id'] ?? ''} />;
     case 'spikes':
       return <Spikes />;
     default:

@@ -1027,6 +1027,161 @@
       "functionCode": "udf.func(\r\n  'getGoldStatus',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<GoldStatusResult> => runGoldStatus(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
     },
     {
+      "name": "listRules",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "listRules"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<ListRulesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'listRules',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<ListRulesResult> => runListRules(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "getRuleDefinition",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getRuleDefinition"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RuleDefinitionResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ruleVersion",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'getRuleDefinition',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RuleDefinitionResult> => runRuleDefinition(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "getRuleResults",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getRuleResults"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RuleResultsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "runId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "population",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "offset",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "pageSize",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'getRuleResults',\r\n  async (\r\n    ruleId: string,\r\n    runId: string,\r\n    population: string,\r\n    offset: number,\r\n    pageSize: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RuleResultsResult> =>\r\n    runRuleResults({ ruleId, runId, population, offset, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
       "name": "simulateGoldEvent",
       "scriptFile": "src\\function_app.ts",
       "bindings": [

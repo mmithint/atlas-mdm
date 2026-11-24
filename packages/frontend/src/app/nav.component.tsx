@@ -33,6 +33,7 @@ const PARENT: Partial<Record<ScreenId, ScreenId>> = {
   'equipment-detail': 'equipment',
   request: 'approvals',
   'new-heater': 'equipment',
+  rule: 'rules',
 };
 
 /**

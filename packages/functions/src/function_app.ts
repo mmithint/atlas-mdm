@@ -37,6 +37,14 @@ import {
   type RequestQueueResult,
 } from './request-reads.js';
 import {
+  runListRules,
+  runRuleDefinition,
+  runRuleResults,
+  type ListRulesResult,
+  type RuleDefinitionResult,
+  type RuleResultsResult,
+} from './rules.js';
+import {
   runBulkApprove,
   runCancelRequest,
   runCreateRequest,
@@ -315,6 +323,43 @@ udf.func(
   async (
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<GoldStatusResult> => runGoldStatus(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// APP-5, the rule reads behind S-9 (rules.ts). Reads only; every signed-in person may read the rules and their SQL
+// (POC-APP-15). Until gate G3 they come from the dev mirror (FINAL_PLAN_2.0/03 section 3.4).
+udf.func(
+  'listRules',
+  async (
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<ListRulesResult> => runListRules(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// One rule version with its SQL; ruleVersion 0 = the version in force (else the highest).
+udf.func(
+  'getRuleDefinition',
+  async (
+    ruleId: string,
+    ruleVersion: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<RuleDefinitionResult> => runRuleDefinition(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// What one run of a rule found, a page at a time. runId as text ('' = the latest successful run); population ALL or
+// POV_HEATER.
+udf.func(
+  'getRuleResults',
+  async (
+    ruleId: string,
+    runId: string,
+    population: string,
+    offset: number,
+    pageSize: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<RuleResultsResult> =>
+    runRuleResults({ ruleId, runId, population, offset, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 

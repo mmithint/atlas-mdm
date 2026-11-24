@@ -59,7 +59,7 @@ describe('S-5 Equipment detail', () => {
     renderDetail();
     expect(await screen.findByRole('heading', { level: 1, name: 'SYN-TAG-0001' })).toBeInTheDocument();
     expect(fetchEquipment).toHaveBeenCalledWith(-1);
-    expect(fetchFormOptions).toHaveBeenCalledWith(ENTITY);
+    await waitFor(() => expect(fetchFormOptions).toHaveBeenCalledWith(ENTITY));
     expect(screen.getAllByText('SYN-EQ-0001').length).toBeGreaterThan(0);
   });
 
@@ -91,7 +91,7 @@ describe('S-5 Equipment detail', () => {
   it('says what is still to come', async () => {
     renderDetail();
     await screen.findByRole('heading', { level: 1 });
-    for (const name of ['Rule results', 'Verification', 'Evidence']) {
+    for (const name of ['Verification', 'Evidence']) {
       expect(screen.getByRole('region', { name: `${name}, not built yet` })).toBeInTheDocument();
     }
   });
@@ -214,6 +214,65 @@ describe('S-5 Equipment detail', () => {
       );
       await waitFor(() => expect(fetchEquipmentRequests).toHaveBeenCalledTimes(2));
       expect((await screen.findAllByRole('link', { name: 'CR-000008' })).length).toBeGreaterThan(1);
+    });
+  });
+
+  describe('Rule checks (APP-5)', () => {
+    const badge = (over: Record<string, unknown>) => ({
+      ruleId: 'SYN_RULE_A', ruleVersion: 1, ruleName: 'SYN rule A', severity: 'WARN', requestMode: 'REPORT_ONLY', ruleStatus: 'VALID',
+      runId: '-1', checkedAtUtc: '2026-11-22T02:11:00.000Z', resultCount: 0, resultId: null, violationDescription: null, note: null,
+      currentValue: null, proposedValue: null, fixTargetCode: null, fixTargetLabel: null, fixValue: null, requestId: null,
+      requestRef: null, requestStatus: null, requestOutcome: null, ...over,
+    });
+    const invalid = badge({
+      ruleId: 'SYN_RULE_B', ruleName: 'SYN rule B', ruleStatus: 'INVALID', resultCount: 1, resultId: '-7',
+      violationDescription: 'SYN manufacturer looks wrong', currentValue: 'SYNTHETIC MFR A', proposedValue: 'SYNTHETIC MFR B',
+      fixTargetCode: 'F:MANUFACTURER', fixTargetLabel: 'Manufacturer', fixValue: 'SYNTHETIC MFR B',
+    });
+    const turned = badge({
+      ruleId: 'SYN_RULE_C', ruleName: 'SYN rule C', ruleStatus: 'INVALID', requestMode: 'CREATE_REQUEST', severity: 'ERROR',
+      resultCount: 1, violationDescription: 'SYN fired', fixTargetCode: 'F:MANUFACTURER', requestId: 9, requestRef: 'CR-000009',
+      requestStatus: 'PENDING_RESPONSIBLE', requestOutcome: 'CREATED',
+    });
+
+    it('shows one card per rule with its verdict and a summary line', async () => {
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid, turned, badge({}), badge({ ruleId: 'SYN_RULE_D', ruleName: 'SYN rule D', ruleStatus: 'NOT_RUN' })] as never }));
+      renderDetail();
+      expect(await screen.findByRole('heading', { name: 'Rule checks' })).toBeInTheDocument();
+      expect(screen.getByText('2 of 4 rules flag this equipment.', { exact: false })).toBeInTheDocument();
+      expect(screen.getByRole('article', { name: 'SYN rule A: Valid' })).toBeInTheDocument();
+      expect(screen.getByRole('article', { name: 'SYN rule D: Not run yet' })).toHaveTextContent('The rule has not run yet.');
+      const c = screen.getByRole('article', { name: 'SYN rule C: Invalid' });
+      expect(within(c).getByRole('link', { name: /CR-000009/ })).toHaveAttribute('href', '#/requests/9');
+      expect(within(c).queryByRole('button', { name: 'Fix' })).toBeNull();
+      expect(within(c).getByText('Auto-route')).toBeInTheDocument();
+    });
+
+    it('"Fix" opens the request dialog on the target of the rule, with its value and a reason', async () => {
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid] as never }));
+      renderDetail();
+      const card = await screen.findByRole('article', { name: 'SYN rule B: Invalid' });
+      const fix = within(card).getByRole('button', { name: 'Fix' });
+      await waitFor(() => expect(fix).toBeEnabled());
+      fireEvent.click(fix);
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByLabelText('What to change')).toHaveValue('F:MANUFACTURER');
+      expect(within(dialog).getByLabelText('New value')).toHaveValue('SYNTHETIC MFR B');
+      expect(within(dialog).getByLabelText('Reason for the change')).toHaveValue('Rule SYN_RULE_B: SYN manufacturer looks wrong');
+    });
+
+    it('keeps "Fix" off when the person may not request that target', async () => {
+      fetchFormOptions.mockResolvedValue(formOptions({ targets: [target({ isBlocked: true, blockedReason: 'Only an admin may ask to change this by hand.' })] }));
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid] as never }));
+      renderDetail();
+      const card = await screen.findByRole('article', { name: 'SYN rule B: Invalid' });
+      await waitFor(() => expect(within(card).getByRole('button', { name: 'Fix' })).toHaveAttribute('title', 'You may not request a change to this field.'));
+      expect(within(card).getByRole('button', { name: 'Fix' })).toBeDisabled();
+    });
+
+    it('says so when no rule applies', async () => {
+      renderDetail();
+      expect(await screen.findByText('No rule in force applies to this equipment.', { exact: false })).toBeInTheDocument();
     });
   });
 });

@@ -350,8 +350,8 @@ EXEC (N'/* =====================================================================
    app.usp_request_from_rule_results   MIG-4; FINAL_PLAN_2.0/03 sections 5 and 6.2 (handoff 5.4, G-08); table 09 section 6.1
                                        Tests: db/tests/t_rule_results_to_requests.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Needs: app.fn_gold_source, app.fn_requester_rights, app.vw_rules_rule_run, app.vw_rules_rule_result,
-   app.rule_result_request, app.usp_request_create, app.usp_notification_enqueue.
+   Needs: app.fn_gold_source, app.fn_requester_rights, app.fn_rule_target_code (APP-5), app.vw_rules_rule_run,
+   app.vw_rules_rule_result, app.rule_result_request, app.usp_request_create, app.usp_notification_enqueue.
 
    Turns the results of one rule run into requests. Called by the data engineer''s nightly pipeline (step 6, after
    rules.usp_run_rules DETECT, @actor = system:pipeline) and later by app.usp_rules_run_now (MIG-7, an admin).
@@ -360,7 +360,7 @@ EXEC (N'/* =====================================================================
      2  reads app.vw_rules_rule_result for the run, request_mode = CREATE_REQUEST only (REPORT_ONLY results are
         exceptions only: never read, never recorded), in result_id order
      3  skips a result already in app.rule_result_request for this source (GOLD or DEV): a rerun creates nothing new
-     4  per result, the target code the app understands (03 section 4.2):
+     4  per result, the target code the app understands (03 section 4.2; app.fn_rule_target_code since APP-5):
           ADD_CLASS, or target equipment_class / floc_class      K:<class>          (value: the class)
           target equipment / floc with a column                  H:<table>.<column>
           target equipment_ / floc_characteristic                C:<class>:<char>, or C:*:<char> without a class
@@ -459,19 +459,9 @@ BEGIN
 
         /* ---- 4 the target code ----------------------------------------------------------------- */
         SELECT @outcome = NULL, @req = NULL, @msg = NULL, @o_id = NULL, @o_ref = NULL, @o_out = NULL, @o_rg = NULL, @o_ag = NULL;
-        SET @code = CASE
-            WHEN (@act = N''ADD_CLASS'' OR @ttable IN (N''equipment_class'', N''floc_class'')) AND ISNULL(@cls, @prop) IS NOT NULL
-                 AND ((@etype = N''EQUIPMENT'' AND @ttable IN (N''equipment'', N''equipment_class'')) OR (@etype = N''FLOC'' AND @ttable IN (N''floc'', N''floc_class'')))
-                THEN N''K:'' + ISNULL(@cls, @prop)
-            WHEN ISNULL(@act, N''SET'') = N''SET'' AND @col IS NOT NULL
-                 AND ((@etype = N''EQUIPMENT'' AND @ttable = N''equipment'') OR (@etype = N''FLOC'' AND @ttable = N''floc''))
-                THEN N''H:'' + @ttable + N''.'' + @col
-            WHEN ISNULL(@act, N''SET'') = N''SET'' AND @chr IS NOT NULL
-                 AND ((@etype = N''EQUIPMENT'' AND @ttable = N''equipment_characteristic'') OR (@etype = N''FLOC'' AND @ttable = N''floc_characteristic''))
-                THEN N''C:'' + ISNULL(@cls, N''*'') + N'':'' + @chr
-            ELSE NULL END;
-        IF @code IS NOT NULL AND (@act = N''ADD_CLASS'' OR @ttable IN (N''equipment_class'', N''floc_class''))
-            SET @prop = ISNULL(@cls, @prop);
+        -- APP-5: the mapping lives in app.fn_rule_target_code (also read by the S-5 rule badges)
+        SELECT @code = t.target_code, @prop = t.request_value
+        FROM app.fn_rule_target_code(@etype, @ttable, @col, @chr, @cls, @act, @prop) AS t;
 
         IF @code IS NULL
             SELECT @outcome = N''INVALID_TARGET'',
