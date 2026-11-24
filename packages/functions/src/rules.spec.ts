@@ -135,6 +135,9 @@ describe('getRuleDefinition', () => {
     expect(r.classes).toEqual([{ entityType: 'EQUIPMENT', classCode: '*' }]);
     expect(r.versions.map((v) => [v.ruleVersion, v.isInForce])).toEqual([[2, true], [1, false]]);
     expect(r.runs[0]).toMatchObject({ runId: '-1', resultCount: 20, notProcessed: 0 });
+    // MIG-7: sets 5 and 6 (none in this answer): no rights, no fixtures
+    expect(r.rights).toEqual({ mayEdit: false, mayPreview: false, mayPublish: false, isAdmin: false, openDraftVersion: null });
+    expect(r.fixtures).toEqual([]);
     expect(business(calls)[0]?.inputs).toEqual({ actor_email: EMAIL, rule_id: 'SYN_A', rule_version: null });
 
     openPool.mockReset();

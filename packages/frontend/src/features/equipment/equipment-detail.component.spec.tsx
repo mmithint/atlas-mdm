@@ -10,7 +10,7 @@ const { fetchEquipment, fetchFormOptions, fetchEquipmentRequests, submitChangeRe
   submitChangeRequest: vi.fn(),
 }));
 vi.mock('./equipment-api', () => ({ fetchEquipment }));
-vi.mock('./change-request-api', () => ({ fetchFormOptions, fetchEquipmentRequests, submitChangeRequest }));
+vi.mock('./change-request-api', () => ({ fetchFormOptions, fetchEquipmentRequests, submitChangeRequest, checkAgainstRules: vi.fn().mockResolvedValue([]) }));
 
 import { EquipmentDetail } from './equipment-detail.component';
 import { equipmentDetail, formOptions, requestRow, target } from './test-fixtures';

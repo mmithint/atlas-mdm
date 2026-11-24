@@ -3,6 +3,7 @@ import { RequestDetail } from '@/features/approvals/request-detail.component';
 import { EquipmentDetail } from '@/features/equipment/equipment-detail.component';
 import { EquipmentSearch } from '@/features/equipment/equipment-search.component';
 import { RuleDetail } from '@/features/rules/rule-detail.component';
+import { RuleEditorScreen } from '@/features/rules/rule-editor.component';
 import { RulesCatalog } from '@/features/rules/rules-catalog.component';
 import { Spikes } from '@/features/spikes/spikes.component';
 
@@ -33,6 +34,10 @@ export function Screen({ route, canManageAdmin }: { route: CurrentRoute; canMana
       return <RulesCatalog />;
     case 'rule':
       return <RuleDetail key={params['id']} idText={params['id'] ?? ''} />;
+    case 'rule-new':
+      return <RuleEditorScreen key="new" idText={null} />;
+    case 'rule-edit':
+      return <RuleEditorScreen key={params['id']} idText={params['id'] ?? ''} />;
     case 'spikes':
       return <Spikes />;
     default:

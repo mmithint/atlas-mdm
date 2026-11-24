@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { submitChangeRequest } = vi.hoisted(() => ({ submitChangeRequest: vi.fn() }));
-vi.mock('./change-request-api', () => ({ submitChangeRequest }));
+const { submitChangeRequest, checkAgainstRules } = vi.hoisted(() => ({ submitChangeRequest: vi.fn(), checkAgainstRules: vi.fn() }));
+vi.mock('./change-request-api', () => ({ submitChangeRequest, checkAgainstRules }));
 
 import { RequestDialog, type RequestDialogProps } from './request-dialog.component';
 import { buildTargetChoices } from './request-dialog-model';
@@ -61,6 +61,8 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 describe('Request dialog', () => {
   beforeEach(() => {
     submitChangeRequest.mockReset();
+    checkAgainstRules.mockReset();
+    checkAgainstRules.mockResolvedValue([]);
   });
 
   it('opens on the chosen field with its current value read-only and who approves', () => {
@@ -172,6 +174,42 @@ describe('Request dialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Operations-IOC-Carlsbad');
     expect(screen.getByRole('link', { name: 'CR-000042' })).toHaveAttribute('href', '#/requests/42');
     expect(onCreated).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows what the published rules say before the first submit, and "Submit anyway" sends it (MIG-7, D-38)', async () => {
+    submitChangeRequest.mockResolvedValue(created());
+    checkAgainstRules.mockResolvedValue([
+      { ruleId: 'SYN_DUTY', ruleVersion: 1, ruleName: 'SYN heat duty range', severity: 'WARN', entityType: 'EQUIPMENT', atlasEntityId: -7,
+        targetTable: 'equipment_characteristic', columnName: null, characteristicName: 'HEAT_DUTY', currentValue: '3.5', proposedValue: null,
+        violationDescription: 'Heat duty looks high' },
+    ]);
+    open({ initialTargetCode: 'F:HEAT_DUTY' });
+    type('New value', '3.5');
+    type('Reason for the change', 'bigger burner');
+    await act(async () => {
+      fireEvent.click(submitButton());
+    });
+    expect(checkAgainstRules).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(checkAgainstRules.mock.calls[0]?.[0]))[0]).toMatchObject({ entity_type: 'EQUIPMENT', atlas_entity_id: -7, new_value: '3.5' });
+    expect(submitChangeRequest).not.toHaveBeenCalled();
+    expect(screen.getByRole('region', { name: 'What the rules say' })).toHaveTextContent('Heat duty looks high');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Submit anyway' }));
+    });
+    expect(submitChangeRequest).toHaveBeenCalledTimes(1);
+    expect(checkAgainstRules).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits when the rule check itself fails (advisory only)', async () => {
+    submitChangeRequest.mockResolvedValue(created());
+    checkAgainstRules.mockRejectedValue(new Error('rules engine down'));
+    open({ initialTargetCode: 'F:HEAT_DUTY' });
+    type('New value', '3.5');
+    type('Reason for the change', 'bigger burner');
+    await act(async () => {
+      fireEvent.click(submitButton());
+    });
+    expect(submitChangeRequest).toHaveBeenCalledTimes(1);
   });
 
   it('closes from the success state', async () => {

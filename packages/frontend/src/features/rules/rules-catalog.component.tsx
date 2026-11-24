@@ -1,12 +1,16 @@
-import { Info } from 'lucide-react';
+import { Info, Play, Plus } from 'lucide-react';
+import { useState } from 'react';
 
 import { hrefFor } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import { badge, card } from '@/components/ui';
+import { badge, button, card } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
+import { errorText } from '@/lib/act-answer';
 import { BLANK, formatUtc } from '@/lib/format';
 
 import { fetchRules, type CatalogRule } from './rules-api';
+import { runRulesNow } from './rule-editor-api';
+import { runNote } from './rule-editor-model';
 import {
   classesText,
   requestModeHint,
@@ -19,12 +23,16 @@ import {
 } from './rules-model';
 
 /**
- * S-9 Rules, the catalogue (POC-APP-15; APP-5, read only). Every business rule with its status, what it applies to,
- * how it routes and what its last run found. Everyone may read it; each rule opens its own page with the SQL.
- * Writing, testing and publishing rules arrive with the editor (MIG-7).
+ * S-9 Rules, the catalogue (POC-APP-15; APP-5). Every business rule with its status, what it applies to, how it routes
+ * and what its last run found. Everyone may read it; each rule opens its own page with the SQL. MIG-7 / APP-6: a person
+ * who may edit rules starts a new one here; an admin runs every rule now (the nightly run, on demand), and the
+ * findings of auto-route rules become requests.
  */
 export function RulesCatalog() {
-  const state = useLoad('rules', fetchRules);
+  const [loads, setLoads] = useState(0);
+  // The answer of "Run rules now": kept here because the catalogue reloads underneath it.
+  const [ranNote, setRanNote] = useState<string | null>(null);
+  const state = useLoad(`rules:${loads}`, fetchRules);
 
   return (
     <div className="space-y-400">
@@ -36,11 +44,24 @@ export function RulesCatalog() {
         </p>
       </header>
 
+      {ranNote !== null ? (
+        <p role="status" className="text-300">
+          {ranNote}
+        </p>
+      ) : null}
       {state.status === 'loading' ? <LoadingState rows={5} label="Loading the rules" /> : null}
       {state.status === 'error' ? <ErrorState title="The rules could not be loaded" message={state.message} onRetry={state.retry} /> : null}
       {state.status === 'ready' ? (
         <>
           <Notices rulesSource={state.data.rulesSource} />
+          <Toolbar
+            canEdit={state.data.canEditRules}
+            canRun={state.data.canRunRules}
+            onRan={(note) => {
+              setRanNote(note);
+              setLoads((n) => n + 1);
+            }}
+          />
           {state.data.rules.length === 0 ? (
             <EmptyState title="No rules yet" hint="No business rule has been written yet. Rules arrive with the data engineer's rules tables." />
           ) : (
@@ -56,7 +77,50 @@ function Notices({ rulesSource }: { rulesSource: string | null }) {
   return (
     <div className="space-y-200">
       <SourceNotice rulesSource={rulesSource} />
-      <p className="text-200 text-muted-foreground">Writing, testing and publishing rules come with the rule editor.</p>
+    </div>
+  );
+}
+
+/** "New rule" (people whose role may edit rules) and "Run rules now" (admins). */
+function Toolbar({ canEdit, canRun, onRan }: { canEdit: boolean; canRun: boolean; onRan: (note: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!canEdit && !canRun) return null;
+
+  async function run() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onRan(runNote(await runRulesNow('')));
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-200">
+      <div className="flex flex-wrap items-center gap-200">
+        {canEdit ? (
+          <a className={button.primary} href={hrefFor('/rules/new')}>
+            <Plus aria-hidden="true" className="icon-size-200" />
+            New rule
+          </a>
+        ) : null}
+        {canRun ? (
+          <button type="button" className={button.secondary} onClick={() => void run()} disabled={busy}>
+            <Play aria-hidden="true" className="icon-size-200" />
+            {busy ? 'Running the rules…' : 'Run rules now'}
+          </button>
+        ) : null}
+      </div>
+      {error !== null ? (
+        <p role="alert" className="rounded-md border border-destructive bg-card px-300 py-200 text-300">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

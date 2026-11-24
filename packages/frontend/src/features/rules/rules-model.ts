@@ -109,7 +109,8 @@ export function outcomeLabel(outcome: string | null, requestMode: string | null)
 
 /** Where the rules come from, for the notice on top of S-9. Null = the data engineer's own tables (nothing to say). */
 export function sourceNotice(rulesSource: string | null): string | null {
-  if (rulesSource === 'GOLD') return null;
+  // RULES (MIG-7, app.fn_rules_source) or GOLD (APP-5 answers): the data engineer's engine and tables
+  if (rulesSource === 'RULES' || rulesSource === 'GOLD') return null;
   return 'These rules, their runs and their findings come from the stand-in copy of the data engineer\'s tables (synthetic data). The app switches to the real rules engine when the data engineer delivers it.';
 }
 

@@ -23,8 +23,11 @@ EXEC (N'/* =====================================================================
    One dev.<schema>_<table> per source in FINAL_PLAN_2.0/09 section 9.1, same columns, types,
    nullability and primary key as the handoff (provisional, section 8.0; MIG-5 corrects them),
    no foreign keys, a CHECK (< 0) on every ATLAS id. Plus dev.mirror_defect (the planted defects).
-   Re-runnable: DROPS AND RE-CREATES the 21 mirror tables only (their rows are synthetic; run
-   de_mirror_seed.sql after it). Touches nothing in app or in any data-engineer schema.
+   MIG-7 (D-55): also the five tables only the rules stand-in reads (sap_equipment, sap_floc and
+   three rules input tables; no first-level view) and dev.rules_rule_fixture (DA-15).
+   Re-runnable: DROPS AND RE-CREATES the 27 mirror tables only (their rows are synthetic; run
+   de_mirror_seed.sql and de_mirror_seed_standin.sql after it). Touches nothing in app or in any
+   data-engineer schema. On a mirror in use, run de_mirror_ddl_standin.sql instead (keeps the rows).
    ===================================================================== */
 SET NOCOUNT ON;
 
@@ -63,7 +66,13 @@ BEGIN TRY
     IF OBJECT_ID(N''dev.rules_rule_result'', N''U'') IS NOT NULL DROP TABLE dev.rules_rule_result;
     IF OBJECT_ID(N''dev.evolve_export_batch'', N''U'') IS NOT NULL DROP TABLE dev.evolve_export_batch;
     IF OBJECT_ID(N''dev.evolve_export_line'', N''U'') IS NOT NULL DROP TABLE dev.evolve_export_line;
+    IF OBJECT_ID(N''dev.sap_equipment'', N''U'') IS NOT NULL DROP TABLE dev.sap_equipment;
+    IF OBJECT_ID(N''dev.sap_floc'', N''U'') IS NOT NULL DROP TABLE dev.sap_floc;
+    IF OBJECT_ID(N''dev.rules_class_combination_map'', N''U'') IS NOT NULL DROP TABLE dev.rules_class_combination_map;
+    IF OBJECT_ID(N''dev.rules_value_alias'', N''U'') IS NOT NULL DROP TABLE dev.rules_value_alias;
+    IF OBJECT_ID(N''dev.rules_data_correction'', N''U'') IS NOT NULL DROP TABLE dev.rules_data_correction;
     IF OBJECT_ID(N''dev.mirror_defect'', N''U'') IS NOT NULL DROP TABLE dev.mirror_defect;
+    IF OBJECT_ID(N''dev.rules_rule_fixture'', N''U'') IS NOT NULL DROP TABLE dev.rules_rule_fixture;
 
     /* gold.equipment (handoff 8.3) */
     CREATE TABLE dev.gold_equipment
@@ -523,6 +532,172 @@ BEGIN TRY
         line_status nvarchar(12) NOT NULL,
         CONSTRAINT ck_evolve_export_line_atlas_entity_id_neg CHECK (atlas_entity_id < 0),
         CONSTRAINT pk_evolve_export_line PRIMARY KEY (batch_id, line_id)
+    );
+    SET @n += 1;
+
+    /* sap.equipment (handoff 8.1) */
+    CREATE TABLE dev.sap_equipment
+    (
+        equipment_number bigint NOT NULL,
+        equipment_description nvarchar(40) NULL,
+        equipment_category nvarchar(40) NULL,
+        category_code nvarchar(1) NULL,
+        object_type nvarchar(10) NULL,
+        class_type nvarchar(30) NULL,
+        functional_location nvarchar(40) NULL,
+        startup_date date NULL,
+        acquisition_date date NULL,
+        divested_date date NULL,
+        decommissioned_date date NULL,
+        manufacturer nvarchar(30) NULL,
+        model_number nvarchar(20) NULL,
+        manufacturer_serial_number nvarchar(30) NULL,
+        manufacturer_part_number nvarchar(30) NULL,
+        construct_year smallint NULL,
+        construct_month tinyint NULL,
+        criticality nvarchar(30) NULL,
+        criticality_code nvarchar(1) NULL,
+        cost_center bigint NULL,
+        planning_plant nvarchar(4) NULL,
+        maintenance_plant nvarchar(4) NULL,
+        planner_group nvarchar(3) NULL,
+        planner_group_description nvarchar(40) NULL,
+        failure_catalog nvarchar(9) NULL,
+        equipment_tag_number nvarchar(25) NULL,
+        equipment_user_status nvarchar(40) NULL,
+        user_status_primary nvarchar(4) NULL,
+        equipment_system_status nvarchar(40) NULL,
+        is_deleted bit NULL,
+        is_inactive bit NULL,
+        profit_center nvarchar(10) NULL,
+        profit_center_name nvarchar(40) NULL,
+        changed_date date NULL,
+        _row_hash char(64) NOT NULL,
+        _source_loaded_at_utc datetime2(3) NOT NULL,
+        _batch_id int NOT NULL,
+        CONSTRAINT pk_sap_equipment PRIMARY KEY (equipment_number)
+    );
+    SET @n += 1;
+
+    /* sap.floc (handoff 8.1) */
+    CREATE TABLE dev.sap_floc
+    (
+        functional_location nvarchar(40) NOT NULL,
+        functional_location_id nvarchar(20) NULL,
+        functional_location_description nvarchar(40) NULL,
+        parent_functional_location nvarchar(40) NULL,
+        functional_location_category nvarchar(40) NULL,
+        category_code nvarchar(1) NULL,
+        tech_object_type nvarchar(10) NULL,
+        class_type nvarchar(30) NULL,
+        hierarchy_depth tinyint NULL,
+        level1_id nvarchar(40) NULL,
+        level2_id nvarchar(40) NULL,
+        level3_id nvarchar(40) NULL,
+        level4_id nvarchar(40) NULL,
+        level5_id nvarchar(40) NULL,
+        level6_id nvarchar(40) NULL,
+        level7_id nvarchar(40) NULL,
+        location nvarchar(10) NULL,
+        latitude nvarchar(30) NULL,
+        longitude nvarchar(30) NULL,
+        latitude_num decimal(9,6) NULL,
+        longitude_num decimal(9,6) NULL,
+        datum nvarchar(30) NULL,
+        gis_validated nvarchar(10) NULL,
+        gis_validated_flag bit NULL,
+        route nvarchar(40) NULL,
+        criticality nvarchar(30) NULL,
+        criticality_code nvarchar(1) NULL,
+        cost_center bigint NULL,
+        planning_plant nvarchar(4) NULL,
+        maintenance_plant nvarchar(4) NULL,
+        planner_group nvarchar(3) NULL,
+        planner_group_description nvarchar(40) NULL,
+        floc_user_status nvarchar(40) NULL,
+        user_status_primary nvarchar(4) NULL,
+        floc_system_status nvarchar(40) NULL,
+        is_deleted bit NULL,
+        is_inactive bit NULL,
+        divested_date date NULL,
+        decommissioned_date date NULL,
+        profit_center nvarchar(10) NULL,
+        profit_center_name nvarchar(40) NULL,
+        changed_date date NULL,
+        _row_hash char(64) NOT NULL,
+        _source_loaded_at_utc datetime2(3) NOT NULL,
+        _batch_id int NOT NULL,
+        CONSTRAINT pk_sap_floc PRIMARY KEY (functional_location)
+    );
+    SET @n += 1;
+
+    /* rules.class_combination_map (handoff 8.4) */
+    CREATE TABLE dev.rules_class_combination_map
+    (
+        map_id int NOT NULL,
+        entity_type nvarchar(10) NOT NULL,
+        current_floc_class nvarchar(20) NULL,
+        current_equip_class nvarchar(20) NULL,
+        current_class_type nvarchar(30) NULL,
+        current_fired nvarchar(20) NULL,
+        target_floc_class nvarchar(20) NULL,
+        target_equip_class nvarchar(20) NULL,
+        target_class_type nvarchar(30) NULL,
+        target_fired nvarchar(20) NULL,
+        is_active bit NOT NULL,
+        source_ref nvarchar(100) NOT NULL,
+        changed_by nvarchar(256) NOT NULL,
+        changed_at_utc datetime2(3) NOT NULL,
+        CONSTRAINT pk_rules_class_combination_map PRIMARY KEY (map_id)
+    );
+    SET @n += 1;
+
+    /* rules.value_alias (handoff 8.4) */
+    CREATE TABLE dev.rules_value_alias
+    (
+        alias_id int NOT NULL,
+        target_table nvarchar(64) NOT NULL,
+        column_name nvarchar(128) NULL,
+        characteristic_name nvarchar(30) NULL,
+        alias_value nvarchar(400) NOT NULL,
+        canonical_value nvarchar(400) NOT NULL,
+        is_active bit NOT NULL,
+        approved_by nvarchar(256) NULL,
+        approved_at_utc datetime2(3) NULL,
+        source_ref nvarchar(100) NOT NULL,
+        CONSTRAINT pk_rules_value_alias PRIMARY KEY (alias_id)
+    );
+    SET @n += 1;
+
+    /* rules.data_correction (handoff 8.4) */
+    CREATE TABLE dev.rules_data_correction
+    (
+        correction_id int NOT NULL,
+        entity_type nvarchar(10) NOT NULL,
+        entity_key nvarchar(40) NOT NULL,
+        target_table nvarchar(64) NOT NULL,
+        column_name nvarchar(128) NULL,
+        characteristic_name nvarchar(30) NULL,
+        original_value nvarchar(400) NOT NULL,
+        corrected_value nvarchar(400) NOT NULL,
+        status nvarchar(8) NOT NULL,
+        reason nvarchar(400) NOT NULL,
+        requested_by nvarchar(256) NOT NULL,
+        source_ref nvarchar(100) NOT NULL,
+        CONSTRAINT pk_rules_data_correction PRIMARY KEY (correction_id)
+    );
+    SET @n += 1;
+
+    /* not a data-engineer table: the test fixtures of DA-15 [INFERRED shape] */
+    CREATE TABLE dev.rules_rule_fixture
+    (
+        rule_id nvarchar(64) NOT NULL,
+        rule_version int NOT NULL,
+        atlas_entity_id int NOT NULL,
+        expect nvarchar(4) NOT NULL,
+        note nvarchar(200) NULL,
+        CONSTRAINT ck_rules_rule_fixture_expect CHECK (expect IN (N''BAD'', N''GOOD'')),
+        CONSTRAINT pk_rules_rule_fixture PRIMARY KEY (rule_id, rule_version, atlas_entity_id)
     );
     SET @n += 1;
 

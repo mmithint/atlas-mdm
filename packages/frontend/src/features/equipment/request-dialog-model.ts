@@ -33,6 +33,9 @@ export interface TargetChoice {
   label: string;
   group: TargetGroup;
   fieldCode: string | null;
+  /** The data engineer's table and column the target names (MIG-7: sent to the advisory rule check). */
+  targetTable: string | null;
+  columnName: string | null;
   className: string | null;
   characteristicName: string | null;
   /** SET or ADD_CLASS. */
@@ -67,6 +70,8 @@ export function buildTargetChoices(targets: readonly TargetOption[], ownership: 
       label: t.label || t.targetCode,
       group: groupOf(t),
       fieldCode: t.fieldCode,
+      targetTable: t.targetTable || null,
+      columnName: t.columnName,
       className: t.className,
       characteristicName: t.characteristicName,
       changeAction: t.changeAction,
@@ -181,4 +186,23 @@ export function buildCreateArguments(entity: EntityRef, target: TargetChoice, va
     comment: '',
     evidenceJson: '',
   };
+}
+
+/**
+ * The change as the advisory rule check takes it (MIG-7; handoff 5.3 validate: entity_type, atlas_entity_id,
+ * target_table, column_name, class_name, characteristic_name, change_action, new_value), as a JSON list of one.
+ */
+export function validationChanges(entity: EntityRef, target: TargetChoice, value: string): string {
+  return JSON.stringify([
+    {
+      entity_type: entity.entityType,
+      atlas_entity_id: entity.atlasEntityId,
+      target_table: target.targetTable,
+      column_name: target.columnName,
+      class_name: target.className,
+      characteristic_name: target.characteristicName,
+      change_action: target.changeAction,
+      new_value: trimmed(value),
+    },
+  ]);
 }

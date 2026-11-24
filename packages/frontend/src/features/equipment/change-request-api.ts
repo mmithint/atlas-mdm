@@ -58,6 +58,14 @@ export async function submitChangeRequest(args: CreateArguments): Promise<Create
   return unwrapAct(await (await getRayfinClient()).functions.createChangeRequest.invoke(args));
 }
 
+/** One finding of the advisory rule check (MIG-7, D-38): what a published rule would say about the change. */
+export type RuleFinding = AppFunctionsSchema['validateChanges']['output']['findings'][number];
+
+/** The advisory rule check of the submit step (validateChanges). Never blocks: the caller submits whatever it answers. */
+export async function checkAgainstRules(changesJson: string): Promise<RuleFinding[]> {
+  return unwrapAct(await (await getRayfinClient()).functions.validateChanges.invoke({ changesJson })).findings;
+}
+
 export async function fetchEquipmentRequests(entity: EntityRef): Promise<EquipmentRequests> {
   const answer = unwrapAct(await (await getRayfinClient()).functions.getEquipmentRequests.invoke(entity));
   return { totalCount: answer.totalCount, rows: answer.rows };

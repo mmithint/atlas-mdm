@@ -3,7 +3,8 @@
  * and their SQL). Until gate G3 the rules come from the dev mirror (03 section 3.4); the screens say so.
  *
  *   listRules          -> app.usp_rule_catalog   (the catalogue, and what the caller may do in the editor later)
- *   getRuleDefinition  -> app.usp_rule_get       (one version with its SQL text, the versions, the runs)
+ *   getRuleDefinition  -> app.usp_rule_get       (one version with its SQL text, the versions, the runs; since MIG-7 also
+ *                                                what the caller may do with the rule and the version's test fixtures)
  *   getRuleResults     -> app.usp_rule_results   (what one run found, a page at a time)
  *
  * Thin, like every function (D-03): check the inputs, find out who is calling from the verified token, run ONE
@@ -143,6 +144,24 @@ export interface RuleRunRow {
   sampleAtlasIds: string | null;
 }
 
+/** What the caller may do with this rule (usp_rule_get set 5, app.fn_rule_rights; MIG-7). */
+export interface RuleRights {
+  mayEdit: boolean;
+  mayPreview: boolean;
+  mayPublish: boolean;
+  isAdmin: boolean;
+  /** The DRAFT / TESTED version above the published ones; null = none. */
+  openDraftVersion: number | null;
+}
+
+/** A known-bad or known-good object the test checks (DA-15; usp_rule_get set 6). */
+export interface RuleFixtureRow {
+  atlasEntityId: number;
+  /** BAD (must be found) or GOOD (must not be found). */
+  expect: string;
+  note: string | null;
+}
+
 export interface RuleDefinitionResult {
   ok: boolean;
   status: string;
@@ -155,6 +174,8 @@ export interface RuleDefinitionResult {
   classes: RuleClassRow[];
   versions: RuleVersionSummary[];
   runs: RuleRunRow[];
+  rights: RuleRights;
+  fixtures: RuleFixtureRow[];
 }
 
 /** One result of a run (usp_rule_results set 2). Ids that are bigint come as text. */
@@ -361,6 +382,17 @@ function resultRow(r: Row): RuleResultRow {
   };
 }
 
+function rightsRow(r: Row | undefined): RuleRights {
+  if (!r) return { ...NO_RIGHTS };
+  return {
+    mayEdit: on(r['may_edit']),
+    mayPreview: on(r['may_preview']),
+    mayPublish: on(r['may_publish']),
+    isAdmin: on(r['is_admin']),
+    openDraftVersion: num(r['open_draft_version']),
+  };
+}
+
 /** Exposed for the unit test: the shapes the procedures must keep. */
 export const ROW_READERS = { catalogRow, versionRow, runRow, resultRow } as const;
 
@@ -387,7 +419,16 @@ export async function runListRules(accessToken: string | null | undefined, getSq
   });
 }
 
-const EMPTY_DEFINITION = { found: false, version: null, classes: [] as RuleClassRow[], versions: [] as RuleVersionSummary[], runs: [] as RuleRunRow[] };
+const NO_RIGHTS: RuleRights = { mayEdit: false, mayPreview: false, mayPublish: false, isAdmin: false, openDraftVersion: null };
+const EMPTY_DEFINITION = {
+  found: false,
+  version: null,
+  classes: [] as RuleClassRow[],
+  versions: [] as RuleVersionSummary[],
+  runs: [] as RuleRunRow[],
+  rights: NO_RIGHTS,
+  fixtures: [] as RuleFixtureRow[],
+};
 
 export async function runRuleDefinition(
   ruleId: string,
@@ -432,6 +473,8 @@ export async function runRuleDefinition(
         isInForce: on(v['is_in_force']),
       })),
       runs: (sets[3] ?? []).map(runRow),
+      rights: rightsRow(sets[4]?.[0]),
+      fixtures: (sets[5] ?? []).map((f) => ({ atlasEntityId: num(f['atlas_entity_id']) ?? 0, expect: str(f['expect']) ?? '', note: str(f['note']) })),
     };
   });
 }

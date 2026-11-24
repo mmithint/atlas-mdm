@@ -1,14 +1,19 @@
 import { ArrowLeft } from 'lucide-react';
+import clsx from 'clsx';
 import { useId, useState, type ReactNode } from 'react';
 
 import { hrefFor } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { badge, button, card, input } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
+import { errorText } from '@/lib/act-answer';
 import { BLANK, formatUtc, orBlank } from '@/lib/format';
 
 import { SourceNotice } from './rules-catalog.component';
 import { fetchRuleDefinition, fetchRuleResults, type RuleDefinition, type RuleResultRow, type RuleRun, type RuleVersion } from './rules-api';
+import { previewRule, publishRule, retireRule, type PreviewAnswer } from './rule-editor-api';
+import { lineDiff } from './rule-editor-model';
+import { PreviewPanel } from './rule-preview.component';
 import {
   outcomeLabel,
   requestModeHint,
@@ -24,13 +29,18 @@ import {
 export const FINDINGS_PAGE = 25;
 
 /**
- * S-9 one rule (POC-APP-15; APP-5, read only): what the rule checks, its SQL (readable by everyone), how it routes, its
- * versions, its runs, and what its last successful run found, with the request each finding became.
+ * S-9 one rule (POC-APP-15; APP-5): what the rule checks, its SQL (readable by everyone), how it routes, its versions,
+ * its runs, and what its last successful run found, with the request each finding became. MIG-7 / APP-6 adds, for the
+ * people the server allows: edit (opens the editor), preview, publish a tested version, retire, and a diff between two
+ * versions of the query.
  */
 export function RuleDetail({ idText }: { idText: string }) {
   const ruleId = decodeURIComponent(idText);
   const [version, setVersion] = useState(0);
-  const state = useLoad(`rule:${ruleId}:${version}`, () => fetchRuleDefinition(ruleId, version));
+  const [loads, setLoads] = useState(0);
+  // What the last action did (published, retired): kept here because the rule reloads underneath it.
+  const [notice, setNotice] = useState<string | null>(null);
+  const state = useLoad(`rule:${ruleId}:${version}:${loads}`, () => fetchRuleDefinition(ruleId, version));
 
   return (
     <div className="space-y-400">
@@ -41,6 +51,11 @@ export function RuleDetail({ idText }: { idText: string }) {
         </a>
       </nav>
 
+      {notice !== null ? (
+        <p role="status" className={`${badge.success} text-300`}>
+          {notice}
+        </p>
+      ) : null}
       {state.status === 'loading' ? <LoadingState rows={6} label="Loading the rule" /> : null}
       {state.status === 'error' ? <ErrorState title="The rule could not be loaded" message={state.message} onRetry={state.retry} /> : null}
       {state.status === 'ready' && state.data === null ? (
@@ -55,13 +70,31 @@ export function RuleDetail({ idText }: { idText: string }) {
         />
       ) : null}
       {state.status === 'ready' && state.data !== null && state.data.version !== null ? (
-        <Rule definition={state.data} version={state.data.version} onPickVersion={setVersion} />
+        <Rule
+          definition={state.data}
+          version={state.data.version}
+          onPickVersion={setVersion}
+          onChanged={(note) => {
+            setNotice(note);
+            setLoads((n) => n + 1);
+          }}
+        />
       ) : null}
     </div>
   );
 }
 
-function Rule({ definition, version: v, onPickVersion }: { definition: RuleDefinition; version: RuleVersion; onPickVersion: (n: number) => void }) {
+function Rule({
+  definition,
+  version: v,
+  onPickVersion,
+  onChanged,
+}: {
+  definition: RuleDefinition;
+  version: RuleVersion;
+  onPickVersion: (n: number) => void;
+  onChanged: (note: string) => void;
+}) {
   const ids = useId();
   return (
     <>
@@ -82,6 +115,8 @@ function Rule({ definition, version: v, onPickVersion }: { definition: RuleDefin
       </header>
 
       <SourceNotice rulesSource={v.rulesSource} />
+
+      <Actions definition={definition} version={v} onChanged={onChanged} />
 
       {definition.versions.length > 1 ? (
         <div className="flex flex-wrap items-center gap-200">
@@ -140,6 +175,17 @@ function Rule({ definition, version: v, onPickVersion }: { definition: RuleDefin
             )}
           </Item>
           <Item label="Why this version" value={v.changeReason} />
+          <Item label="Test objects (known-bad / known-good)">
+            {definition.fixtures.length === 0 ? (
+              <span className="text-muted-foreground">none named</span>
+            ) : (
+              <span className="font-mono text-200">
+                {definition.fixtures.filter((f) => f.expect === 'BAD').map((f) => f.atlasEntityId).join(', ') || BLANK}
+                {' / '}
+                {definition.fixtures.filter((f) => f.expect === 'GOOD').map((f) => f.atlasEntityId).join(', ') || BLANK}
+              </span>
+            )}
+          </Item>
         </Card>
       </div>
 
@@ -154,6 +200,8 @@ function Rule({ definition, version: v, onPickVersion }: { definition: RuleDefin
         </div>
         <pre className="overflow-x-auto whitespace-pre-wrap break-words px-400 py-300 font-mono text-200">{v.queryText ?? BLANK}</pre>
       </section>
+
+      {definition.versions.length > 1 ? <VersionDiff ruleId={v.ruleId} shown={v} versions={definition.versions.map((x) => x.ruleVersion)} /> : null}
 
       <Runs runs={definition.runs} />
 
@@ -369,3 +417,174 @@ function Item({ label, value, children }: { label: string; value?: string | null
   );
 }
 
+
+/**
+ * What the caller may do with the shown version (the server's answer, app.fn_rule_rights): edit (the editor opens the
+ * open draft, or starts the next version), preview, publish a tested version, retire the version in force.
+ */
+function Actions({ definition, version: v, onChanged }: { definition: RuleDefinition; version: RuleVersion; onChanged: (note: string) => void }) {
+  const ids = useId();
+  const r = definition.rights;
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewAnswer | null>(null);
+  const [retiring, setRetiring] = useState(false);
+  const [reason, setReason] = useState('');
+
+  const canPublish = r.mayPublish && v.status === 'TESTED' && v.testIsCurrent;
+  const canRetire = r.mayPublish && v.isInForce;
+  if (!r.mayEdit && !r.mayPreview && !canPublish && !canRetire) return null;
+
+  async function run(name: string, work: () => Promise<string | null>) {
+    if (busy !== null) return;
+    setBusy(name);
+    setError(null);
+    try {
+      const message = await work();
+      if (message !== null) onChanged(message);
+    } catch (failure) {
+      setError(errorText(failure));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-label="Rule actions" className="space-y-300">
+      <div className="flex flex-wrap items-center gap-200">
+        {r.mayEdit ? (
+          <a className={button.secondary} href={hrefFor(`/rules/${encodeURIComponent(v.ruleId)}/edit`)}>
+            {r.openDraftVersion !== null ? `Edit draft (version ${r.openDraftVersion})` : 'Edit (starts a new version)'}
+          </a>
+        ) : null}
+        {r.mayPreview ? (
+          <button
+            type="button"
+            className={button.secondary}
+            disabled={busy !== null}
+            onClick={() =>
+              void run('preview', async () => {
+                setPreview(await previewRule(v.ruleId, v.ruleVersion));
+                return null;
+              })
+            }
+          >
+            {busy === 'preview' ? 'Previewing…' : `Preview version ${v.ruleVersion}`}
+          </button>
+        ) : null}
+        {canPublish ? (
+          <button
+            type="button"
+            className={button.primary}
+            disabled={busy !== null}
+            onClick={() =>
+              void run('publish', async () => {
+                const a = await publishRule(v.ruleId, v.ruleVersion);
+                return a.outcome === 'ALREADY_PUBLISHED' ? `Version ${v.ruleVersion} was already published.` : `Version ${v.ruleVersion} is published and in force.`;
+              })
+            }
+          >
+            {busy === 'publish' ? 'Publishing…' : `Publish version ${v.ruleVersion}`}
+          </button>
+        ) : null}
+        {canRetire && !retiring ? (
+          <button type="button" className={button.secondary} disabled={busy !== null} onClick={() => setRetiring(true)}>
+            Retire…
+          </button>
+        ) : null}
+        {r.mayPublish && v.status === 'TESTED' && !v.testIsCurrent ? (
+          <span className={badge.warning}>The query changed since the test: test it again before publishing.</span>
+        ) : null}
+        {r.mayPublish && v.status === 'DRAFT' ? <span className="text-200 text-muted-foreground">Publishing needs a passing test first.</span> : null}
+      </div>
+
+      {retiring ? (
+        <form
+          className="flex flex-wrap items-end gap-200"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (reason.trim() === '') return;
+            void run('retire', async () => {
+              const a = await retireRule(v.ruleId, reason.trim());
+              setRetiring(false);
+              setReason('');
+              return `Version ${a.ruleVersion ?? v.ruleVersion} is retired: the rule no longer runs.`;
+            });
+          }}
+        >
+          <div className="min-w-64 flex-1">
+            <label htmlFor={`${ids}-why`} className="text-200 font-medium">
+              Why retire the rule
+            </label>
+            <input id={`${ids}-why`} className={`${input} mt-100`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} />
+          </div>
+          <button type="submit" className={button.primary} disabled={reason.trim() === '' || busy !== null}>
+            {busy === 'retire' ? 'Retiring…' : 'Retire the rule'}
+          </button>
+          <button type="button" className={button.secondary} disabled={busy !== null} onClick={() => setRetiring(false)}>
+            Cancel
+          </button>
+        </form>
+      ) : null}
+
+      {error !== null ? (
+        <p role="alert" className="rounded-md border border-destructive bg-card px-300 py-200 text-300">
+          {error}
+        </p>
+      ) : null}
+      {preview !== null ? <PreviewPanel answer={preview} /> : null}
+    </section>
+  );
+}
+
+/** V-23: the query of the shown version against another version, line by line. */
+function VersionDiff({ ruleId, shown, versions }: { ruleId: string; shown: RuleVersion; versions: readonly number[] }) {
+  const ids = useId();
+  const others = versions.filter((n) => n !== shown.ruleVersion);
+  const [other, setOther] = useState<number>(() => others.find((n) => n < shown.ruleVersion) ?? others[0] ?? 0);
+  const state = useLoad(`rule-diff:${ruleId}:${other}`, () => fetchRuleDefinition(ruleId, other));
+  if (others.length === 0) return null;
+  const otherText = state.status === 'ready' ? (state.data?.version?.queryText ?? '') : '';
+  const older = other < shown.ruleVersion;
+  const lines = state.status === 'ready' ? (older ? lineDiff(otherText, shown.queryText ?? '') : lineDiff(shown.queryText ?? '', otherText)) : [];
+  return (
+    <section aria-labelledby={`${ids}-diff`} className={card}>
+      <div className="flex flex-wrap items-end justify-between gap-300 border-b border-border px-400 py-300">
+        <div>
+          <h2 id={`${ids}-diff`} className="text-400 font-semibold">
+            Changes between versions
+          </h2>
+          <p className="mt-100 text-200 text-muted-foreground">Lines marked + are only in the newer version, lines marked - only in the older one.</p>
+        </div>
+        <div>
+          <label htmlFor={`${ids}-other`} className="text-200 font-medium">
+            Compare version {shown.ruleVersion} with
+          </label>
+          <select id={`${ids}-other`} className={`${input} mt-100 w-auto`} value={other} onChange={(e) => setOther(Number(e.target.value))}>
+            {others.map((n) => (
+              <option key={n} value={n}>
+                version {n}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {state.status === 'loading' ? <LoadingState rows={3} label="Loading the other version" /> : null}
+      {state.status === 'error' ? <ErrorState title="The other version could not be loaded" message={state.message} onRetry={state.retry} /> : null}
+      {state.status === 'ready' ? (
+        lines.every((l) => l.kind === 'same') ? (
+          <p className="px-400 py-300 text-300 text-muted-foreground">The two queries are the same.</p>
+        ) : (
+          <pre className="overflow-x-auto px-400 py-300 font-mono text-200" aria-label="Line differences">
+            {lines.map((l, i) => (
+              <div key={i} className={clsx(l.kind === 'added' && 'bg-success text-success-foreground', l.kind === 'removed' && 'bg-warning text-warning-foreground')}>
+                {l.kind === 'added' ? '+ ' : l.kind === 'removed' ? '- ' : '  '}
+                {l.text}
+              </div>
+            ))}
+          </pre>
+        )
+      ) : null}
+    </section>
+  );
+}

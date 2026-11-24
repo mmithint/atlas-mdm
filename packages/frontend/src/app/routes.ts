@@ -19,6 +19,8 @@ export type ScreenId =
   | 'new-heater'
   | 'new-field'
   | 'rule'
+  | 'rule-new'
+  | 'rule-edit'
   | 'rules'
   | 'measures'
   | 'export'
@@ -44,7 +46,7 @@ export interface RouteDef {
 }
 
 /** Phases whose screens exist; every other route shows a placeholder (and a "soon" mark in the menu). */
-export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5'];
+export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6'];
 
 export const isBuilt = (route: RouteDef): boolean => BUILT_PHASES.includes(route.builtIn);
 
@@ -128,6 +130,26 @@ export const ROUTES: readonly RouteDef[] = [
     inMenu: true,
     needsAdmin: false,
     builtIn: 'APP-9',
+  },
+  {
+    id: 'rule-new',
+    screen: 'S-9',
+    title: 'New rule',
+    summary: 'Write a new business rule: its query, what it applies to, how it routes, its test objects.',
+    pattern: '/rules/new',
+    inMenu: false,
+    needsAdmin: false,
+    builtIn: 'APP-6',
+  },
+  {
+    id: 'rule-edit',
+    screen: 'S-9',
+    title: 'Edit rule',
+    summary: 'Change a rule as a new draft version, test it and preview the requests it would create.',
+    pattern: '/rules/:id/edit',
+    inMenu: false,
+    needsAdmin: false,
+    builtIn: 'APP-6',
   },
   {
     id: 'rule',

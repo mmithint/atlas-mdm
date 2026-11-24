@@ -1182,6 +1182,401 @@
       "functionCode": "udf.func(\r\n  'getRuleResults',\r\n  async (\r\n    ruleId: string,\r\n    runId: string,\r\n    population: string,\r\n    offset: number,\r\n    pageSize: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RuleResultsResult> =>\r\n    runRuleResults({ ruleId, runId, population, offset, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
     },
     {
+      "name": "saveRuleDraft",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "saveRuleDraft"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<SaveRuleDraftResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "isNew",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ruleName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "description",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "entityType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "severity",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "requestMode",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "queryText",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ownerGroup",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "resolutionGroup",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "classesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "changeReason",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "fixturesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'saveRuleDraft',\r\n  async (\r\n    isNew: number,\r\n    ruleId: string,\r\n    ruleName: string,\r\n    description: string,\r\n    entityType: string,\r\n    severity: string,\r\n    requestMode: string,\r\n    queryText: string,\r\n    ownerGroup: string,\r\n    resolutionGroup: string,\r\n    classesJson: string,\r\n    changeReason: string,\r\n    fixturesJson: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<SaveRuleDraftResult> =>\r\n    runSaveRuleDraft(\r\n      { isNew, ruleId, ruleName, description, entityType, severity, requestMode, queryText, ownerGroup, resolutionGroup, classesJson, changeReason, fixturesJson },\r\n      await trustedAccessToken(ctx),\r\n      () => ctx.Tokens.Sql\r\n    ),\r\n  []\r\n)"
+    },
+    {
+      "name": "testRule",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "testRule"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<TestRuleResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ruleVersion",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'testRule',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<TestRuleResult> => runTestRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "previewRule",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "previewRule"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<PreviewRuleResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ruleVersion",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'previewRule',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<PreviewRuleResult> => runPreviewRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "publishRule",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "publishRule"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<PublishRuleResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ruleVersion",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'publishRule',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<PublishRuleResult> => runPublishRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "retireRule",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "retireRule"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RetireRuleResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "changeReason",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'retireRule',\r\n  async (\r\n    ruleId: string,\r\n    changeReason: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RetireRuleResult> => runRetireRule(ruleId, changeReason, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "runRulesNow",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "runRulesNow"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RunRulesNowResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ruleId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'runRulesNow',\r\n  async (\r\n    ruleId: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RunRulesNowResult> => runRulesNow(ruleId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
+      "name": "validateChanges",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "validateChanges"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<ValidateChangesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "changesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\r\n  'validateChanges',\r\n  async (\r\n    changesJson: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<ValidateChangesResult> => runValidateChanges(changesJson, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+    },
+    {
       "name": "simulateGoldEvent",
       "scriptFile": "src\\function_app.ts",
       "bindings": [

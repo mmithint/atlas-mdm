@@ -6,7 +6,7 @@ import { badge, button, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 import { BLANK } from '@/lib/format';
 
-import { submitChangeRequest, type CreateAnswer, type EntityRef, type TargetValue } from './change-request-api';
+import { checkAgainstRules, submitChangeRequest, type CreateAnswer, type EntityRef, type RuleFinding, type TargetValue } from './change-request-api';
 import {
   REASON_MAX,
   buildCreateArguments,
@@ -14,6 +14,7 @@ import {
   sameValue,
   valueHint,
   valueProblem,
+  validationChanges,
   valuesFor,
   type TargetChoice,
   type TargetGroup,
@@ -43,7 +44,8 @@ export interface RequestDialogProps {
  * current value read-only, give the new value and a reason, and Submit stays disabled until the value differs.
  *
  * The browser only collects and hints; `app.usp_request_create` decides. Its refusal text appears inside the dialog
- * and the dialog stays open. A request that already exists (same change, or a different value for the same field) is
+ * and the dialog stays open. MIG-7 (D-38): before the first submit of a value, the published rules check it; what they
+ * find is shown as advice, and "Submit anyway" sends the request (a failing check never stops a submission). A request that already exists (same change, or a different value for the same field) is
  * not an error: the server answers with the OTHER request, shown with a link.
  */
 export function RequestDialog({ entity, title, choices, values, initialTargetCode, initialValue = '', initialReason = '', onClose, onCreated }: RequestDialogProps) {
@@ -56,6 +58,8 @@ export function RequestDialog({ entity, title, choices, values, initialTargetCod
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<CreateAnswer | null>(null);
+  // The advisory rule check: the change it was run for, and what it found.
+  const [advice, setAdvice] = useState<{ key: string; findings: RuleFinding[] } | null>(null);
 
   const field = available.find((c) => c.targetCode === targetCode) ?? null;
   const listed = field === null ? [] : valuesFor(values, field.targetCode);
@@ -64,11 +68,24 @@ export function RequestDialog({ entity, title, choices, values, initialTargetCod
   const unchanged = field !== null && newValue.trim() !== '' && sameValue(field, newValue);
   const ready = canSubmit(field, newValue, reason, allowed);
 
+  const adviceKey = field === null ? '' : `${field.targetCode}|${newValue.trim()}`;
+  const advised = advice !== null && advice.key === adviceKey && advice.findings.length > 0;
+
   async function submit() {
     if (field === null || !ready || busy) return;
     setBusy(true);
     setError(null);
     try {
+      if (advice === null || advice.key !== adviceKey) {
+        let findings: RuleFinding[] = [];
+        try {
+          findings = (await checkAgainstRules(validationChanges(entity, field, newValue))) ?? [];
+        } catch {
+          findings = []; // advisory only: a check that cannot run never stops the request
+        }
+        setAdvice({ key: adviceKey, findings });
+        if (findings.length > 0) return; // show the advice; the next click is "Submit anyway"
+      }
       const result = await submitChangeRequest(buildCreateArguments(entity, field, newValue, reason));
       setAnswer(result);
       if (result.outcome === 'CREATED') onCreated();
@@ -112,7 +129,7 @@ export function RequestDialog({ entity, title, choices, values, initialTargetCod
             Cancel
           </button>
           <button type="button" className={button.primary} onClick={() => void submit()} disabled={!ready || busy}>
-            {busy ? 'Submitting…' : 'Submit request'}
+            {busy ? 'Submitting…' : advised ? 'Submit anyway' : 'Submit request'}
           </button>
         </>
       }
@@ -245,6 +262,8 @@ export function RequestDialog({ entity, title, choices, values, initialTargetCod
           </>
         ) : null}
 
+        {advised ? <RuleAdvice findings={advice.findings} /> : null}
+
         {error !== null ? (
           <p role="alert" className="rounded-md border border-destructive bg-card px-300 py-200 text-300">
             {error}
@@ -294,5 +313,24 @@ function Outcome({ answer }: { answer: CreateAnswer }) {
     <p role="status" className="text-300">
       The server answered &ldquo;{answer.outcome ?? 'nothing'}&rdquo;. Nothing new was created.
     </p>
+  );
+}
+
+/** What the published rules say about the change (advisory, D-38): the person may still submit. */
+function RuleAdvice({ findings }: { findings: readonly RuleFinding[] }) {
+  return (
+    <section aria-label="What the rules say" className="space-y-200 rounded-md border border-border bg-warning px-300 py-200 text-warning-foreground">
+      <p className="text-300 font-medium">
+        {findings.length === 1 ? 'A business rule flags this change.' : `${findings.length} business rule findings on this change.`} You can still submit it.
+      </p>
+      <ul className="list-disc space-y-100 pl-400 text-200">
+        {findings.map((f, i) => (
+          <li key={`${f.ruleId}|${i}`}>
+            <span className="font-medium">{f.severity ?? 'WARN'}</span> {f.ruleName ?? f.ruleId}: {f.violationDescription ?? 'flagged'}
+            {f.proposedValue ? ` (the rule proposes ${f.proposedValue})` : ''}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

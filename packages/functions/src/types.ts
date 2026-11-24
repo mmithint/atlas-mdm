@@ -1076,6 +1076,18 @@ export type AppFunctionsSchema = {
         notProcessed: number;
         sampleAtlasIds: null | string;
     }[];
+    rights: {
+        mayEdit: boolean;
+        mayPreview: boolean;
+        mayPublish: boolean;
+        isAdmin: boolean;
+        openDraftVersion: null | number;
+    };
+    fixtures: {
+        atlasEntityId: number;
+        expect: string;
+        note: null | string;
+    }[];
 };
   };
   getRuleResults: {
@@ -1127,6 +1139,216 @@ export type AppFunctionsSchema = {
         requestId: null | number;
         requestRef: null | string;
         requestStatus: null | string;
+    }[];
+};
+  };
+  saveRuleDraft: {
+    input: {
+    isNew: number;
+    ruleId: string;
+    ruleName: string;
+    description: string;
+    entityType: string;
+    severity: string;
+    requestMode: string;
+    queryText: string;
+    ownerGroup: string;
+    resolutionGroup: string;
+    classesJson: string;
+    changeReason: string;
+    fixturesJson: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    ruleId: null | string;
+    ruleVersion: null | number;
+    ruleStatus: null | string;
+};
+  };
+  testRule: {
+    input: {
+    ruleId: string;
+    ruleVersion: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    runId: null | string;
+    testStatus: null | string;
+    rowCount: null | number;
+    durationMs: null | number;
+    testMessage: null | string;
+    rows: {
+        entityType: string;
+        atlasEntityId: number;
+        targetTable: null | string;
+        columnName: null | string;
+        characteristicName: null | string;
+        currentValue: null | string;
+        proposedValue: null | string;
+        violationDescription: null | string;
+        note: null | string;
+        className: null | string;
+        classCode: null | string;
+        profitCenterName: null | string;
+    }[];
+};
+  };
+  previewRule: {
+    input: {
+    ruleId: string;
+    ruleVersion: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    ruleId: null | string;
+    ruleVersion: null | number;
+    requestMode: null | string;
+    rowCount: number;
+    checked: number;
+    wouldCreate: number;
+    wouldNeedValue: number;
+    duplicates: number;
+    rejectedBefore: number;
+    blocked: number;
+    cannotRequest: number;
+    errors: number;
+    previewError: null | string;
+    rows: {
+        entityType: string;
+        atlasEntityId: number;
+        targetTable: null | string;
+        columnName: null | string;
+        characteristicName: null | string;
+        currentValue: null | string;
+        proposedValue: null | string;
+        violationDescription: null | string;
+        note: null | string;
+        className: null | string;
+        classCode: null | string;
+        profitCenterName: null | string;
+        targetCode: null | string;
+        wouldBe: null | string;
+        requestRef: null | string;
+        message: null | string;
+    }[];
+};
+  };
+  publishRule: {
+    input: {
+    ruleId: string;
+    ruleVersion: number;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    outcome: null | string;
+};
+  };
+  retireRule: {
+    input: {
+    ruleId: string;
+    changeReason: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    ruleVersion: null | number;
+};
+  };
+  runRulesNow: {
+    input: {
+    ruleId: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    runId: null | string;
+    rulesRun: number;
+    rulesFailed: number;
+    results: number;
+    requestsCreated: number;
+    requestsSuppressed: number;
+};
+  };
+  validateChanges: {
+    input: {
+    changesJson: string;
+};
+    output: {
+    ok: boolean;
+    status: string;
+    error: null | string;
+    errorCode: null | number;
+    userId: null | string;
+    timing: {
+        connectMs: number;
+        queryMs: number;
+        totalMs: number;
+    };
+    findings: {
+        ruleId: string;
+        ruleVersion: null | number;
+        ruleName: null | string;
+        severity: null | string;
+        entityType: null | string;
+        atlasEntityId: null | number;
+        targetTable: null | string;
+        columnName: null | string;
+        characteristicName: null | string;
+        currentValue: null | string;
+        proposedValue: null | string;
+        violationDescription: null | string;
     }[];
 };
   };

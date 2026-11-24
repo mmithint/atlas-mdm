@@ -348,6 +348,48 @@ STAGES: dict[str, tuple[str, list[str]]] = {
             "db/tests/t_equipment_read.sql",
         ],
     ),
+    # MIG-7 (D-54, D-55): the rules stand-in in schema dev, the app's rule wrappers, then the tests. Run mig7_1 -> mig7_2 ->
+    # mig7_3, then deploy. mig7_1 adds tables to the mirror without touching its rows (de_mirror_ddl_standin).
+    "mig7_1_standin": (
+        "MIG-7 stage 1: the rules stand-in's mirror tables and mock rows (create if missing), and the stand-in procedures dev.usp_rules_*",
+        [
+            "db/dev/mirror/de_mirror_ddl_standin.sql",
+            "db/dev/mirror/de_mirror_seed_standin.sql",
+            "db/dev/mirror/usp_rules_exec.sql",
+            "db/dev/mirror/usp_rules_save_draft.sql",
+            "db/dev/mirror/usp_rules_test.sql",
+            "db/dev/mirror/usp_rules_publish.sql",
+            "db/dev/mirror/usp_rules_retire.sql",
+            "db/dev/mirror/usp_rules_run.sql",
+            "db/dev/mirror/usp_rules_validate_change.sql",
+        ],
+    ),
+    "mig7_2_wrappers": (
+        "MIG-7 stage 2: seed 0114 (RULES_SOURCE), fn_rules_source, fn_rule_rights, the rule wrappers, run now, validate; catalogue and rule reads",
+        [
+            "db/seed/0114_rules_settings.sql",
+            "db/procs/fn_rules_source.sql",
+            "db/procs/fn_rule_rights.sql",
+            "db/procs/usp_rule_save_draft.sql",
+            "db/procs/usp_rule_test.sql",
+            "db/procs/usp_rule_preview.sql",
+            "db/procs/usp_rule_publish.sql",
+            "db/procs/usp_rule_retire.sql",
+            "db/procs/usp_rules_run_now.sql",
+            "db/procs/usp_request_validate.sql",
+            "db/procs/usp_rule_catalog.sql",
+            "db/procs/usp_rule_get.sql",
+        ],
+    ),
+    # Two test stages to keep each paste near the size that has run before (mig1_1, 117 KB).
+    "mig7_3_tests": (
+        "MIG-7 stage 3: tests t_dev_mirror (25 tables), t_rules_standin (fixture mode, rolled back)",
+        ["db/tests/t_dev_mirror.sql", "db/tests/t_rules_standin.sql"],
+    ),
+    "mig7_4_tests": (
+        "MIG-7 stage 4: tests t_rule_wrappers, and again t_rule_reads (catalogue and rule reads changed) (fixture mode, rolled back)",
+        ["db/tests/t_rule_wrappers.sql", "db/tests/t_rule_reads.sql"],
+    ),
 }
 
 # Stages written before the gold v2 migration (APP-1 to APP-4). They ran in Fabric between 14 and 19 Nov and are FROZEN
@@ -465,20 +507,38 @@ def l1_views() -> list[tuple[str, str, str]]:
     return out
 
 
-def build_switch(direction: str, views: list[tuple[str, str, str]]) -> str:
-    """mig6_switch_to_gold.sql / mig6_switch_to_dev.sql (FINAL_PLAN_2.0/03 section 3.2). @dry_run = 1 by default:
+# The four rules first-level views move with the rules engine (gate G3), not with gold (G2): FINAL_PLAN_2.0/03 section
+# 4.5 "If G2 lands before G3". mig6_* switches the others and GOLD_SOURCE; mig7_switch_rules_* these and RULES_SOURCE.
+RULES_VIEW = re.compile(r"^rules_")
+
+
+def build_switch(direction: str, views: list[tuple[str, str, str]], rules: bool = False) -> str:
+    """mig6_switch_to_gold.sql / mig6_switch_to_dev.sql (FINAL_PLAN_2.0/03 section 3.2), or with rules=True
+    mig7_switch_rules_to_real.sql / mig7_switch_rules_to_dev.sql (03 section 4.5). @dry_run = 1 by default:
     every view is re-created inside a transaction that is then rolled back, so it only proves they compile."""
-    to_gold = direction == "gold"
-    target = "GOLD" if to_gold else "DEV"
-    title = (f"MIG-6: point the {len(views)} first-level views at the data engineer's tables (gate G2)" if to_gold else
-             f"MIG-6 fallback: point the {len(views)} first-level views back at the dev mirror")
+    to_gold = direction in ("gold", "real")
+    views = [v for v in views if bool(RULES_VIEW.match(v[0])) == rules]
+    setting = "RULES_SOURCE" if rules else "GOLD_SOURCE"
+    target = ("RULES" if to_gold else "DEV") if rules else ("GOLD" if to_gold else "DEV")
+    reads = ("the rules tables" if to_gold else "the mirror") if rules else target
+    seed = "0114" if rules else "0111"
+    name = f"mig7_switch_rules_to_{direction}" if rules else f"mig6_switch_to_{direction}"
+    steps = "MIG-7" if rules else "MIG-6"
+    if rules:
+        title = (f"MIG-7 at gate G3: point the {len(views)} rules first-level views at the data engineer's tables, RULES_SOURCE = RULES"
+                 if to_gold else f"MIG-7 fallback: point the {len(views)} rules first-level views back at the mirror, RULES_SOURCE = DEV")
+    else:
+        title = (f"MIG-6: point the {len(views)} first-level views at the data engineer's tables (gate G2)" if to_gold else
+                 f"MIG-6 fallback: point the {len(views)} first-level views back at the dev mirror")
     out = [
         "/* =====================================================================",
-        f"   mig6_switch_to_{direction}.sql   {title}",
+        f"   {name}.sql   {title}",
         "   GENERATED by tools/bundle_sql.py from db/views/l1/*.sql. Do not edit.",
         "   @dry_run = 1 (as delivered): re-creates every view inside a transaction and rolls",
         "   it back: proves they compile, changes nothing. Set @dry_run = 0 only on the run",
-        "   step that says so (FINAL_PLAN_2.0/your_steps/MIG-6.md).",
+        f"   step that says so (FINAL_PLAN_2.0/your_steps/{steps}.md).",
+        "   The four rules_* views are not in the MIG-6 files: they move with the rules engine",
+        "   (mig7_switch_rules_to_real.sql at gate G3; FINAL_PLAN_2.0/03 section 4.5).",
         "   ===================================================================== */",
         "SET NOCOUNT ON;",
         "IF CAST(SERVERPROPERTY('EngineEdition') AS int) = 11",
@@ -507,21 +567,21 @@ def build_switch(direction: str, views: list[tuple[str, str, str]]) -> str:
             f"    EXEC ({sql_literal(body)});",
         ]
     out += [
-        "    SET @step = N'GOLD_SOURCE setting';",
-        "    IF EXISTS (SELECT 1 FROM app.app_setting WHERE setting_key = N'GOLD_SOURCE')",
+        f"    SET @step = N'{setting} setting';",
+        f"    IF EXISTS (SELECT 1 FROM app.app_setting WHERE setting_key = N'{setting}')",
         f"        UPDATE app.app_setting SET setting_value = N'{target}', updated_by = N'system:switch', updated_at_utc = SYSUTCDATETIME()",
-        "        WHERE setting_key = N'GOLD_SOURCE';",
+        f"        WHERE setting_key = N'{setting}';",
         "    ELSE",
-        "        PRINT 'INFO GOLD_SOURCE setting not found (seed 0111 not run yet): views switched, setting not written';",
+        f"        PRINT 'INFO {setting} setting not found (seed {seed} not run yet): views switched, setting not written';",
         "    IF @dry_run = 1",
         "    BEGIN",
         "        ROLLBACK TRANSACTION;",
-        f"        PRINT 'DRY RUN OK: all {len(views)} views compile against {target}; nothing was changed';",
+        f"        PRINT 'DRY RUN OK: all {len(views)} views compile against {reads}; nothing was changed';",
         "    END",
         "    ELSE",
         "    BEGIN",
         "        COMMIT TRANSACTION;",
-        f"        PRINT 'OK  switched: {len(views)} first-level views now read {target}';",
+        f"        PRINT 'OK  switched: {len(views)} first-level views now read {reads}; {setting} = {target}';",
         "    END",
         "END TRY",
         "BEGIN CATCH",
@@ -599,6 +659,9 @@ def main() -> int:
         views = l1_views()
         if views:  # from MIG-1 on: the switch files are generated from the first-level views
             outputs += [(f"mig6_switch_to_{d}.sql", build_switch(d, views), len(views)) for d in ("gold", "dev")]
+            n_rules = len([v for v in views if RULES_VIEW.match(v[0])])
+            outputs = [(n, t, len(views) - n_rules) if n.startswith("mig6_switch") else (n, t, c) for n, t, c in outputs]
+            outputs += [(f"mig7_switch_rules_to_{d}.sql", build_switch(d, views, rules=True), n_rules) for d in ("real", "dev")]
         for name, text, n_sources in outputs:
             target = DIST / name
             if args.check:

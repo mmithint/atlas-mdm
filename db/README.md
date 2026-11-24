@@ -37,6 +37,19 @@ Run order and how to run a file: `FINAL PLAN/04_Your_Runbook.md` RB-02. No clien
 | `gen_ref46_seed.py` | reads the REF-46 extract and writes `seed/0101`–`0105` (never reads or writes e-mails) |
 | `bundle_sql.py` | builds `dist/*.sql` and checks the engine and boundary rules; from MIG-1 also generates the two switch files from `views/l1/`; `--check` fails when they are out of date |
 
+## MIG-7 files (24 Nov): the rules stand-in and the rule wrappers
+
+| Kind | Files |
+|---|---|
+| Mirror tables (generated) | `dev/mirror/de_mirror_ddl.sql` now also creates the five tables only the rules stand-in reads (`dev.sap_equipment`, `dev.sap_floc`, `dev.rules_class_combination_map`, `dev.rules_value_alias`, `dev.rules_data_correction`; D-55) and `dev.rules_rule_fixture` (DA-15). On a mirror in use: `dev/mirror/de_mirror_ddl_standin.sql` creates only what is missing |
+| Mock rows | `dev/mirror/de_mirror_seed_standin.sql` (loads each empty table; data plan in its header) |
+| Stand-in procedures | `dev/mirror/usp_rules_exec.sql` (the engine core: checks, rolled-back run), `usp_rules_save_draft`, `_test` (also preview), `_publish`, `_retire`, `_run`, `_validate_change` |
+| App side | `procs/fn_rules_source.sql`, `fn_rule_rights.sql`, the wrappers `usp_rule_save_draft`, `_test`, `_preview`, `_publish`, `_retire`, `usp_rules_run_now`, `usp_request_validate`; seed `seed/0114_rules_settings.sql` |
+| Tests | `t_rules_standin`, `t_rule_wrappers` |
+| Bundles | `dist/mig7_1_standin.sql` to `mig7_4_tests.sql`; the generated G3 switch `mig7_switch_rules_to_real.sql` / `_to_dev.sql` (the four `rules_*` first-level views and `RULES_SOURCE`; the MIG-6 switch leaves them alone) |
+
+Never run `mig1_1_mirror.sql` again on a mirror in use: its `de_mirror_ddl` drops every mirror table (the app's requests point at those rows).
+
 ## MIG-1 files (22 Nov)
 
 | Kind | Files |

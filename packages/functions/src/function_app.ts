@@ -37,6 +37,22 @@ import {
   type RequestQueueResult,
 } from './request-reads.js';
 import {
+  runPreviewRule,
+  runPublishRule,
+  runRetireRule,
+  runRulesNow,
+  runSaveRuleDraft,
+  runTestRule,
+  runValidateChanges,
+  type PreviewRuleResult,
+  type PublishRuleResult,
+  type RetireRuleResult,
+  type RunRulesNowResult,
+  type SaveRuleDraftResult,
+  type TestRuleResult,
+  type ValidateChangesResult,
+} from './rule-editor.js';
+import {
   runListRules,
   runRuleDefinition,
   runRuleResults,
@@ -360,6 +376,95 @@ udf.func(
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<RuleResultsResult> =>
     runRuleResults({ ruleId, runId, population, offset, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// MIG-7 / APP-6, the rule editor and the rule runs (rule-editor.ts). Who may do what is decided by the procedures
+// (app.fn_rule_rights; FINAL_PLAN_2.0/03 section 4.5). Until gate G3 they call the rules stand-in on the dev mirror.
+udf.func(
+  'saveRuleDraft',
+  async (
+    isNew: number,
+    ruleId: string,
+    ruleName: string,
+    description: string,
+    entityType: string,
+    severity: string,
+    requestMode: string,
+    queryText: string,
+    ownerGroup: string,
+    resolutionGroup: string,
+    classesJson: string,
+    changeReason: string,
+    fixturesJson: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<SaveRuleDraftResult> =>
+    runSaveRuleDraft(
+      { isNew, ruleId, ruleName, description, entityType, severity, requestMode, queryText, ownerGroup, resolutionGroup, classesJson, changeReason, fixturesJson },
+      await trustedAccessToken(ctx),
+      () => ctx.Tokens.Sql
+    ),
+  []
+);
+
+udf.func(
+  'testRule',
+  async (
+    ruleId: string,
+    ruleVersion: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<TestRuleResult> => runTestRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// What the version would find and which requests it would create; nothing is stored (POC-APP-16).
+udf.func(
+  'previewRule',
+  async (
+    ruleId: string,
+    ruleVersion: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<PreviewRuleResult> => runPreviewRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func(
+  'publishRule',
+  async (
+    ruleId: string,
+    ruleVersion: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<PublishRuleResult> => runPublishRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func(
+  'retireRule',
+  async (
+    ruleId: string,
+    changeReason: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<RetireRuleResult> => runRetireRule(ruleId, changeReason, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// Admin: a DETECT run now (ruleId '' = every rule in force), then its findings become requests.
+udf.func(
+  'runRulesNow',
+  async (
+    ruleId: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<RunRulesNowResult> => runRulesNow(ruleId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// The advisory rule check of the submit dialog (D-38): never blocks a request.
+udf.func(
+  'validateChanges',
+  async (
+    changesJson: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<ValidateChangesResult> => runValidateChanges(changesJson, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 
