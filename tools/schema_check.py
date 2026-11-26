@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check db/migrations against the data dictionary, and write db/tests/t_app_schema.sql.
 
-The data dictionary (version 2 since 20 Nov 2026: FINAL_PLAN_2.0/09_App_Data_Dictionary.md
-in the project folder "OxyProject -Info") is the single reference for every column of
+The data dictionary (PLAN_3.0/09_App_Data_Dictionary.md in the project folder "OxyProject -Info"
+since 26 Nov 2026; before that FINAL_PLAN_2.0/09, same content) is the single reference for every column of
 the `app` schema. This tool reads its tables, replays the migrations in file order, and
 reports every difference in column name, type, nullability, identity or order.
 
@@ -41,7 +41,7 @@ from typing import NamedTuple
 
 
 # The project folder sits in Documents on the build laptop; pass --dictionary anywhere else.
-DEFAULT_DICTIONARY = Path.home() / "Documents" / "Oxy" / "OxyProject -Info" / "FINAL_PLAN_2.0" / "09_App_Data_Dictionary.md"
+DEFAULT_DICTIONARY = Path.home() / "Documents" / "Oxy" / "OxyProject -Info" / "PLAN_3.0" / "09_App_Data_Dictionary.md"
 
 
 class Col(NamedTuple):

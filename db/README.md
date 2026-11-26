@@ -1,6 +1,6 @@
 # db/
 
-All SQL for the ATLAS database (`ATLAS_SQL_DB` in Fabric). Conventions (names, keys, types, migrations) are in `FINAL PLAN/01_Architecture_and_Contracts.md` §5 plus, since the gold migration (20 Nov), `FINAL_PLAN_2.0/03_Architecture_and_Contracts.md` §7, in the project folder `OxyProject -Info`; columns of every `app` table and view are in `FINAL_PLAN_2.0/09_App_Data_Dictionary.md` (version 2; version 1 stays in `FINAL PLAN/09_Data_Dictionary.md`). This file only says what each folder is for.
+All SQL for the ATLAS database (`ATLAS_SQL_DB` in Fabric). Since 26 Nov 2026 the plan is `PLAN_3.0/` in the project folder `OxyProject -Info`. Conventions (names, keys, types, migrations) are in `PLAN_3.0/03_Architecture_and_Contracts.md` §7 and its Appendix B (the old `FINAL PLAN/01` §5); columns of every `app` table and view are in `PLAN_3.0/09_App_Data_Dictionary.md`. Older citations in code comments (`FINAL PLAN/…`, `FINAL_PLAN_2.0/…`) are mapped to their new home in `PLAN_3.0/00_README.md` §6. This file only says what each folder is for.
 
 | Folder | Holds | Written by |
 |---|---|---|
@@ -17,15 +17,15 @@ All SQL for the ATLAS database (`ATLAS_SQL_DB` in Fabric). Conventions (names, k
 | `tests/` | `t_*.sql` scripts that print `OK` / `FAIL` lines and a final `RESULT:` line; from MIG-1 they run in fixture mode (synthetic rows only, rolled back) | app track (data engineer: `de/` has its own `t_de_contract.sql`) |
 | `dist/` | **generated** bundles of the files above, one paste per stage (`app1_1_migrations.sql` …, `mig0_probe.sql` …), and from MIG-1 the two switch files `mig6_switch_to_gold.sql` / `mig6_switch_to_dev.sql`. Never edit; rebuild with `python tools/bundle_sql.py` | `tools/bundle_sql.py` |
 
-Run order and how to run a file: `FINAL PLAN/04_Your_Runbook.md` RB-02. No client row data is ever stored in this repository.
+Run order and how to run a file: `PLAN_3.0/13_Runbook.md` RB-02. No client row data is ever stored in this repository.
 
 ## Conventions every script follows
 
 - One batch per file, **no `GO`** (the Fabric SQL editor's support for it is not confirmed). `CREATE OR ALTER` procedure, function and view files hold that one statement only; anything conditional uses `EXEC (N'…')`.
-- Fabric SQL engine rules found in APP-1 (filtered-index predicates, `PRINT` takes plain values only): `FINAL PLAN/01` §5.
+- Fabric SQL engine rules found in APP-1 (filtered-index predicates, `PRINT` takes plain values only): `PLAN_3.0/03` Appendix B (was `FINAL PLAN/01` §5).
 - Starts with the engine guard (stops in the SQL analytics endpoint or a warehouse) and prints `OK` / `FAIL` / `INFO` lines; tests end with `<name> RESULT: …`.
 - Tables: one column per line inside `CREATE TABLE app.<name> ( … );`, so `tools/schema_check.py` can compare them with the data dictionary. A later migration changes a table only with `DROP TABLE` + `CREATE TABLE` or `ALTER TABLE … ADD / DROP COLUMN / ALTER COLUMN` (never `sp_rename`); the tool replays them in order.
-- **Gold v2 boundary rules** (`FINAL_PLAN_2.0/03` §7), enforced by `bundle_sql.py` for every stage from `mig0` on: only `views/l1/` files may name `sap.`, `ref.`, `gold.`, `rules.`, `evolve.`, `cfg.` (so never use those six words as table aliases); a first-level view file is exactly `CREATE OR ALTER VIEW app.vw_<x> AS SELECT <columns> FROM dev.<x> AS t`; nothing updates, deletes, merges or truncates `app.approved_change` / `app.approved_change_value` except `dev/mig6_purge_synthetic.sql` and tests. Synthetic ATLAS ids are negative.
+- **Gold v2 boundary rules** (`PLAN_3.0/03` §7), enforced by `bundle_sql.py` for every stage from `mig0` on: only `views/l1/` files may name `sap.`, `ref.`, `gold.`, `rules.`, `evolve.`, `cfg.` (so never use those six words as table aliases); a first-level view file is exactly `CREATE OR ALTER VIEW app.vw_<x> AS SELECT <columns> FROM dev.<x> AS t`; nothing updates, deletes, merges or truncates `app.approved_change` / `app.approved_change_value` except `dev/mig6_purge_synthetic.sql` and tests. Synthetic ATLAS ids are negative.
 - Seeds are re-runnable (`INSERT … WHERE NOT EXISTS`, never an overwrite of something an admin changed). People, e-mails and user ids live **only** in `seed/local/`.
 - Test data is obviously fake (`SYN-…` heaters, `@example.test` people) and tests that insert roll back.
 
@@ -33,7 +33,7 @@ Run order and how to run a file: `FINAL PLAN/04_Your_Runbook.md` RB-02. No clien
 
 | Tool | What it does |
 |---|---|
-| `schema_check.py` | replays `db/migrations` and compares the result with the data dictionary (name, type, null, identity, order); default dictionary: `FINAL_PLAN_2.0/09_App_Data_Dictionary.md`. `--emit-test` writes a test (`tests/t_app_schema.sql` is the version-1 one; MIG-2 writes the version-2 one) |
+| `schema_check.py` | replays `db/migrations` and compares the result with the data dictionary (name, type, null, identity, order); default dictionary: `PLAN_3.0/09_App_Data_Dictionary.md` (since 26 Nov 2026). `--emit-test` writes a test (`tests/t_app_schema.sql` is the version-1 one; MIG-2 writes the version-2 one) |
 | `gen_ref46_seed.py` | reads the REF-46 extract and writes `seed/0101`–`0105` (never reads or writes e-mails) |
 | `bundle_sql.py` | builds `dist/*.sql` and checks the engine and boundary rules; from MIG-1 also generates the two switch files from `views/l1/`; `--check` fails when they are out of date |
 
