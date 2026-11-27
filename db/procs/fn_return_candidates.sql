@@ -45,14 +45,14 @@ RETURN
         FROM app.change_request AS r
         WHERE r.request_id = @request_id
           AND LEFT(r.requested_by, 7) <> N'system:'
-          AND EXISTS (SELECT 1 FROM app.principal_identity AS i WHERE i.user_email = LOWER(r.requested_by) AND i.is_active = 1)
+          AND EXISTS (SELECT 1 FROM app.principal_identity AS i WHERE i.user_email = LOWER(r.requested_by) AND i.is_active = 1 AND i.external_id IS NOT NULL)
         UNION ALL
         SELECT LOWER(m.user_email), CASE WHEN m.group_key = r.responsible_group THEN 2 ELSE 3 END
         FROM app.change_request AS r
         JOIN app.group_membership AS m ON m.is_active = 1 AND (m.group_key = r.responsible_group OR m.group_key = r.accountable_group)
         JOIN app.security_group AS sg ON sg.group_key = m.group_key AND sg.is_active = 1
         WHERE r.request_id = @request_id
-          AND EXISTS (SELECT 1 FROM app.principal_identity AS i WHERE i.user_email = LOWER(m.user_email) AND i.is_active = 1)
+          AND EXISTS (SELECT 1 FROM app.principal_identity AS i WHERE i.user_email = LOWER(m.user_email) AND i.is_active = 1 AND i.external_id IS NOT NULL)
         UNION ALL
         SELECT LOWER(LTRIM(RTRIM(@actor_email))), 9
         FROM app.change_request AS r

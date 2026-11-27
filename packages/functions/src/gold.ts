@@ -102,6 +102,10 @@ export interface GoldStatusResult {
   pendingEvents: number;
   approvedNotApplied: number;
   lastIngestAtUtc: string | null;
+  /** BUILD_SOURCE as the app reads it: NONE (approvals wait for gold) or DE (his build is called). Admin tools (ADM-11). */
+  buildSource: string | null;
+  /** RULES_SOURCE: which rules engine the rule functions call. */
+  rulesSource: string | null;
   watermarks: WatermarkRow[];
   buildRuns: BuildRunRow[];
 }
@@ -212,6 +216,8 @@ const EMPTY_STATUS = {
   pendingEvents: 0,
   approvedNotApplied: 0,
   lastIngestAtUtc: null,
+  buildSource: null,
+  rulesSource: null,
   watermarks: [] as WatermarkRow[],
   buildRuns: [] as BuildRunRow[],
 };
@@ -234,6 +240,8 @@ export async function runGoldStatus(accessToken: string | null | undefined, getS
       pendingEvents: num(head?.['pending_events']) ?? 0,
       approvedNotApplied: num(head?.['approved_not_applied']) ?? 0,
       lastIngestAtUtc: str(head?.['last_ingest_at_utc']),
+      buildSource: str(head?.['build_source']),
+      rulesSource: str(head?.['rules_source']),
       watermarks: (sets[1] ?? []).map((w) => ({
         sourceKey: str(w['source_key']) ?? '',
         lastEventId: num(w['last_event_id']),

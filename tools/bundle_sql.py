@@ -545,6 +545,43 @@ MIG9_STAGES.update(split_stage(
      "db/tests/t_rule_wrappers.sql", "db/tests/t_rule_reads.sql", "db/tests/t_rule_results_to_requests.sql"],
 ))
 
+# MIG-9 ran in Fabric on 27 Nov (PLAN_3.0/08): its bundles are frozen from APP-9a on, because APP-9a edits files they list
+# (stage 2 re-creates every app procedure, so a new procedure would make them stale).
+MIG9_FROZEN = True
+
+# APP-9a Admin (27-28 Nov). Run app9a_1 -> app9a_2 -> app9a_3 (PLAN_3.0/your_steps/APP-9a.md).
+APP9A_DIST = DIST / "app9a"
+APP9A_STAGES: dict[str, tuple[str, list[str]]] = {
+    "app9a_1_schema": (
+        "APP-9a stage 1: migration 0015 (principal_identity: invited people without a user id, e-mail unique; access_request, "
+        "role_search_column, admin_audit_log)",
+        ["db/migrations/0015_admin.sql"],
+    ),
+}
+APP9A_STAGES.update(split_stage(
+    "app9a_2_objects",
+    "APP-9a stage 2: the registration rule (a person needs a linked user id), the route check, the Admin functions and "
+    "procedures, Request access, the search columns by role; a refresh of every app view and function at the end",
+    ["db/procs/fn_requester_rights.sql", "db/procs/fn_return_candidates.sql", "db/procs/fn_active_admins.sql",
+     "db/procs/fn_profit_center_choices.sql", "db/views/vw_route_check.sql", "db/procs/usp_principal_profile.sql",
+     "db/procs/usp_admin_audit_write.sql", "db/procs/usp_admin_people.sql", "db/procs/usp_admin_person_save.sql",
+     "db/procs/usp_access_request_create.sql", "db/procs/usp_access_request_mine.sql", "db/procs/usp_access_request_decide.sql",
+     "db/procs/usp_admin_membership_set.sql", "db/procs/usp_admin_groups.sql", "db/procs/usp_admin_assignments.sql",
+     "db/procs/usp_admin_assignment_save.sql", "db/procs/usp_admin_roles.sql", "db/procs/usp_admin_role_save.sql",
+     "db/procs/usp_admin_routes.sql", "db/procs/usp_admin_route_save.sql", "db/procs/usp_admin_reference.sql",
+     "db/procs/usp_admin_search_columns.sql", "db/procs/usp_admin_search_columns_save.sql",
+     "db/procs/usp_search_default_columns.sql", "db/procs/usp_admin_audit.sql"],
+    tail=["db/maintenance/refresh_app_modules.sql"],
+))
+APP9A_STAGES.update(split_stage(
+    "app9a_3_tests",
+    "APP-9a stage 3: tests on the seed (rolled back; PASS / FAIL / SKIP and counts only): the schema, the three Admin tests, "
+    "and the earlier tests whose objects changed (identity, approval rules, route resolution)",
+    ["db/tests/t_app_schema.sql", "db/tests/t_admin_people.sql", "db/tests/t_admin_access.sql",
+     "db/tests/t_admin_search_columns.sql", "db/tests/t_identity_resolve.sql", "db/tests/t_route_resolve.sql",
+     "db/tests/t_request_approval_rules.sql"],
+))
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -736,8 +773,15 @@ def main() -> int:
         else:
             outputs += [(CUTOVER_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                         for stage, (title, sources) in CUTOVER_STAGES.items()]
-        outputs += [(MIG9_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
-                    for stage, (title, sources) in MIG9_STAGES.items()]
+        if MIG9_FROZEN:
+            # the split into parts depends on today's files, so the frozen bundles are checked as a folder, not by name
+            if not any(MIG9_DIST.glob("mig9_*.sql")):
+                raise ValueError("MIG-9 is frozen but db/dist/mig9/ holds no bundle; restore it from git")
+        else:
+            outputs += [(MIG9_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                        for stage, (title, sources) in MIG9_STAGES.items()]
+        outputs += [(APP9A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in APP9A_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

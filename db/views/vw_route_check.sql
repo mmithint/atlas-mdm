@@ -12,6 +12,8 @@
    Profit centres are the ones named in the scope lists of the assignments (the ten
    ORCM values of 01 section 3). Group choice is app.fn_group_for_role, the same code
    app.usp_route_resolve uses.
+   APP-9a (D-105): a member counts only when the person is registered (active, with a linked user id), because
+   only such a person can sign in and approve. An invited or deactivated person shows up as a gap.
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_route_check
 AS
@@ -35,6 +37,12 @@ FROM app.approval_route AS r
 CROSS JOIN (SELECT DISTINCT s.profit_center_name FROM app.principal_role_assignment_scope AS s) AS pc
 CROSS APPLY app.fn_group_for_role(r.responsible_role, pc.profit_center_name) AS rg
 CROSS APPLY app.fn_group_for_role(r.accountable_role, pc.profit_center_name) AS ag
-CROSS APPLY (SELECT COUNT(*) AS n FROM app.group_membership AS m WHERE m.group_key = rg.group_key AND m.is_active = 1) AS rc
-CROSS APPLY (SELECT COUNT(*) AS n FROM app.group_membership AS m WHERE m.group_key = ag.group_key AND m.is_active = 1) AS ac
+CROSS APPLY (SELECT COUNT(*) AS n FROM app.group_membership AS m
+             WHERE m.group_key = rg.group_key AND m.is_active = 1
+               AND EXISTS (SELECT 1 FROM app.principal_identity AS i
+                           WHERE i.user_email = m.user_email AND i.is_active = 1 AND i.external_id IS NOT NULL)) AS rc
+CROSS APPLY (SELECT COUNT(*) AS n FROM app.group_membership AS m
+             WHERE m.group_key = ag.group_key AND m.is_active = 1
+               AND EXISTS (SELECT 1 FROM app.principal_identity AS i
+                           WHERE i.user_email = m.user_email AND i.is_active = 1 AND i.external_id IS NOT NULL)) AS ac
 WHERE r.is_active = 1;

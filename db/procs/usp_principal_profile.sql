@@ -31,9 +31,9 @@ BEGIN
     DECLARE @e nvarchar(256) = LOWER(LTRIM(RTRIM(@email)));
     DECLARE @name nvarchar(100) =
         (SELECT TOP (1) i.display_name FROM app.principal_identity AS i
-         WHERE i.user_email = @e AND i.is_active = 1 ORDER BY i.identity_id);
+         WHERE i.user_email = @e AND i.is_active = 1 AND i.external_id IS NOT NULL ORDER BY i.identity_id);
     DECLARE @registered bit =
-        CASE WHEN EXISTS (SELECT 1 FROM app.principal_identity AS i WHERE i.user_email = @e AND i.is_active = 1) THEN 1 ELSE 0 END;
+        CASE WHEN EXISTS (SELECT 1 FROM app.principal_identity AS i WHERE i.user_email = @e AND i.is_active = 1 AND i.external_id IS NOT NULL) THEN 1 ELSE 0 END;
 
     DECLARE @mine TABLE
     (

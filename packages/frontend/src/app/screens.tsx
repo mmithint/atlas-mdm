@@ -1,3 +1,4 @@
+import { Admin } from '@/features/admin/admin.component';
 import { Approvals } from '@/features/approvals/approvals.component';
 import { RequestDetail } from '@/features/approvals/request-detail.component';
 import { EquipmentDetail } from '@/features/equipment/equipment-detail.component';
@@ -38,6 +39,8 @@ export function Screen({ route, canManageAdmin }: { route: CurrentRoute; canMana
       return <RuleEditorScreen key="new" idText={null} />;
     case 'rule-edit':
       return <RuleEditorScreen key={params['id']} idText={params['id'] ?? ''} />;
+    case 'admin':
+      return <Admin />;
     case 'spikes':
       return <Spikes />;
     default:

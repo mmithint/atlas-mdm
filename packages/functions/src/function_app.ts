@@ -5,6 +5,38 @@ import {
 } from '@microsoft/fabric-user-data-functions';
 
 import {
+  runAdminAssignments,
+  runAdminAudit,
+  runAdminGroups,
+  runAdminPeople,
+  runAdminReference,
+  runAdminRoles,
+  runAdminRoutes,
+  runDecideAccessRequest,
+  runMyAccessRequest,
+  runMySearchColumns,
+  runRequestAccess,
+  runRoleSearchColumns,
+  runSaveAdminPerson,
+  runSaveRole,
+  runSaveRoleAssignment,
+  runSaveRoleSearchColumns,
+  runSaveRoute,
+  runSetGroupMembership,
+  type AdminAssignmentsResult,
+  type AdminAuditResult,
+  type AdminGroupsResult,
+  type AdminPeopleResult,
+  type AdminReferenceResult,
+  type AdminRolesResult,
+  type AdminRoutesResult,
+  type AdminSaveResult,
+  type MyAccessRequestResult,
+  type MySearchColumnsResult,
+  type RequestAccessResult,
+  type RoleSearchColumnsResult,
+} from './admin.js';
+import {
   runEquipmentDetail,
   runEquipmentSearch,
   runFlocDetail,
@@ -466,6 +498,128 @@ udf.func(
   ): Promise<ValidateChangesResult> => runValidateChanges(changesJson, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
+
+// APP-9a Admin (admin.ts; PLAN_3.0/11 section 5). "Admin only", the lock-out guard and the audit log are in the
+// procedures (usp_admin_*); every write is one procedure call. Reads only, except the save / set / decide functions.
+udf.func('getAdminPeople', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminPeopleResult> => runAdminPeople(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+udf.func(
+  'saveAdminPerson',
+  async (mode: string, email: string, displayName: string, groupKeys: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>
+    runSaveAdminPerson({ mode, email, displayName, groupKeys }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// identityId 0 = the invited person whose e-mail matches the request.
+udf.func(
+  'decideAccessRequest',
+  async (accessRequestId: number, decision: string, identityId: number, note: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>
+    runDecideAccessRequest({ accessRequestId, decision, identityId, note }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func('getAdminGroups', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminGroupsResult> => runAdminGroups(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+udf.func(
+  'setGroupMembership',
+  async (groupKey: string, email: string, isMember: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>
+    runSetGroupMembership({ groupKey, email, isMember }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func('getAdminAssignments', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminAssignmentsResult> => runAdminAssignments(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+// assignmentId 0 = a new assignment; profitCenters is a comma list.
+udf.func(
+  'saveRoleAssignment',
+  async (
+    mode: string,
+    assignmentId: number,
+    principalType: string,
+    principalKey: string,
+    roleName: string,
+    scopeType: string,
+    profitCenters: string,
+    plannerGroup: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<AdminSaveResult> =>
+    runSaveRoleAssignment({ mode, assignmentId, principalType, principalKey, roleName, scopeType, profitCenters, plannerGroup }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func('getAdminRoles', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminRolesResult> => runAdminRoles(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+// flags: a comma list of the permission columns that are on (admin.ts ROLE_FLAGS).
+udf.func(
+  'saveRole',
+  async (mode: string, roleName: string, description: string, flags: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>
+    runSaveRole({ mode, roleName, description, flags }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func('getAdminRoutes', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminRoutesResult> => runAdminRoutes(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+// routeId 0 = a new route; classCodes is a comma list.
+udf.func(
+  'saveRoute',
+  async (
+    mode: string,
+    routeId: number,
+    entityType: string,
+    requestAction: string,
+    fieldOrCharacteristic: string,
+    classScope: string,
+    classCodes: string,
+    responsibleRole: string,
+    accountableRole: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<AdminSaveResult> =>
+    runSaveRoute(
+      { mode, routeId, entityType, requestAction, fieldOrCharacteristic, classScope, classCodes, responsibleRole, accountableRole },
+      await trustedAccessToken(ctx), () => ctx.Tokens.Sql
+    ),
+  []
+);
+
+// The data engineer's lists, read-only (ADM-08, ADM-09): area DOMAINS, CLASSES, CLASS_VALUES or FIELD_MAP.
+udf.func(
+  'getAdminReference',
+  async (area: string, domain: string, className: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminReferenceResult> =>
+    runAdminReference({ area, domain, className }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func('getRoleSearchColumns', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<RoleSearchColumnsResult> => runRoleSearchColumns(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+// columnKeysJson: a JSON array of app.vw_equipment_search column names, in order; [] removes the role's mapping.
+udf.func(
+  'saveRoleSearchColumns',
+  async (roleName: string, columnKeysJson: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>
+    runSaveRoleSearchColumns({ roleName, columnKeysJson }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// SRCH-10: the columns Equipment search opens with for the caller (any registered person).
+udf.func('getMySearchColumns', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<MySearchColumnsResult> => runMySearchColumns(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+// ADM-12: the Admin change log, newest first. area '' = every area; fromUtc / toUtc ISO text or ''.
+udf.func(
+  'getAdminAudit',
+  async (area: string, changedBy: string, fromUtc: string, toUtc: string, page: number, pageSize: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminAuditResult> =>
+    runAdminAudit({ area, changedBy, fromUtc, toUtc, page, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// ADM-01 registration: the two functions a signed-in person who is NOT registered may call. The user id comes from the
+// verified token; the e-mail and name are what the browser session reports (hints for the admin, never trusted).
+udf.func(
+  'requestAccess',
+  async (reportedEmail: string, reportedName: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<RequestAccessResult> =>
+    runRequestAccess({ reportedEmail, reportedName }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func('getMyAccessRequest', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<MyAccessRequestResult> => runMyAccessRequest(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
 
 // APP-0 spikes. Removed in APP-10 together with the `#/spikes` page.
 

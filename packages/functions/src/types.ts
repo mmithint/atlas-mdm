@@ -91,7 +91,79 @@ export type AppFunctionsSchema = {
   };
   getGoldStatus: {
     input: Record<string, never>;
-    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; goldSource: null | string; goldSourceSetting: null | string; l1Views: number; l1OnMirror: number; l1OnGold: number; pendingEvents: number; approvedNotApplied: number; lastIngestAtUtc: null | string; watermarks: { sourceKey: string; lastEventId: null | number; eventsIngested: null | number; updatedBy: null | string; updatedAtUtc: null | string }[]; buildRuns: { buildRunId: null | number; mode: null | string; changeRequestId: null | number; runStatus: null | string; startedAtUtc: null | string; completedAtUtc: null | string; changesApplied: null | number; changesStale: null | number; errorMessage: null | string }[] };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number }; goldSource: null | string; goldSourceSetting: null | string; l1Views: number; l1OnMirror: number; l1OnGold: number; pendingEvents: number; approvedNotApplied: number; lastIngestAtUtc: null | string; buildSource: null | string; rulesSource: null | string; watermarks: { sourceKey: string; lastEventId: null | number; eventsIngested: null | number; updatedBy: null | string; updatedAtUtc: null | string }[]; buildRuns: { buildRunId: null | number; mode: null | string; changeRequestId: null | number; runStatus: null | string; startedAtUtc: null | string; completedAtUtc: null | string; changesApplied: null | number; changesStale: null | number; errorMessage: null | string }[] };
+  };
+  getAdminPeople: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { people: { identityId: number; email: string; displayName: null | string; status: string; isLinked: boolean; isAdmin: boolean; invitedBy: null | string; invitedAtUtc: null | string; boundBy: null | string; boundAtUtc: null | string; groupKeys: string[]; directRoles: string[]; }[]; accessRequests: { accessRequestId: number; userId: string; reportedEmail: string; reportedName: null | string; requestedAtUtc: null | string; status: string; matchedIdentityId: null | number; matchedEmail: null | string; decidedBy: null | string; decidedAtUtc: null | string; decisionNote: null | string; }[]; };
+  };
+  saveAdminPerson: {
+    input: { mode: string; email: string; displayName: string; groupKeys: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { key: null | string; isActive: null | false | true; };
+  };
+  decideAccessRequest: {
+    input: { accessRequestId: number; decision: string; identityId: number; note: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { key: null | string; isActive: null | false | true; };
+  };
+  getAdminGroups: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { groups: { groupKey: string; displayName: string; groupSource: null | string; isActive: boolean; roles: string; activeMemberCount: number; registeredMemberCount: number; }[]; memberships: { groupKey: string; email: string; displayName: null | string; isActive: boolean; personStatus: string; addedBy: null | string; addedAtUtc: null | string; }[]; };
+  };
+  setGroupMembership: {
+    input: { groupKey: string; email: string; isMember: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { key: null | string; isActive: null | false | true; };
+  };
+  getAdminAssignments: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { assignments: { assignmentId: number; principalType: string; principalKey: string; principalDisplayName: null | string; roleName: string; scopeType: string; profitCenters: string[]; plannerGroupDescription: null | string; isActive: boolean; }[]; profitCenters: string[]; };
+  };
+  saveRoleAssignment: {
+    input: { mode: string; assignmentId: number; principalType: string; principalKey: string; roleName: string; scopeType: string; profitCenters: string; plannerGroup: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { key: null | string; isActive: null | false | true; };
+  };
+  getAdminRoles: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { roles: { roleName: string; description: null | string; flags: string[]; isActive: boolean; assignmentCount: number; }[]; aliases: { aliasName: string; roleName: string; isAssumption: boolean; relatedQuestion: null | string; note: null | string; }[]; };
+  };
+  saveRole: {
+    input: { mode: string; roleName: string; description: string; flags: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { key: null | string; isActive: null | false | true; };
+  };
+  getAdminRoutes: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { routes: { routeId: number; routeKey: null | string; entityType: string; requestAction: string; fieldOrCharacteristic: string; classScope: string; classCodes: string[]; responsibleRole: string; accountableRole: string; isActive: boolean; }[]; ownership: { fieldOwnershipKey: string; entityType: null | string; fieldCode: null | string; label: null | string; responsibleRole: null | string; accountableRole: null | string; routeId: null | number; }[]; routeCheck: { routeCheckKey: string; routeId: number; entityType: string; requestAction: string; fieldOrCharacteristic: string; classScope: string; profitCenterName: string; responsibleRole: null | string; responsibleGroup: string; responsibleMemberCount: number; accountableRole: null | string; accountableGroup: string; accountableMemberCount: number; isResolved: boolean; hasTwoMembers: boolean; }[]; stageRoles: { name: string; kind: string; roleName: string; isActive: boolean; }[]; };
+  };
+  saveRoute: {
+    input: { mode: string; routeId: number; entityType: string; requestAction: string; fieldOrCharacteristic: string; classScope: string; classCodes: string; responsibleRole: string; accountableRole: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { key: null | string; isActive: null | false | true; };
+  };
+  getAdminReference: {
+    input: { area: string; domain: string; className: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { area: null | string; rows: { [k: string]: null | string | number | false | true; }[]; values: { [k: string]: null | string | number | false | true; }[]; rowCount: number; truncated: boolean; isConfigured: null | false | true; };
+  };
+  getRoleSearchColumns: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { mappings: { roleName: string; columnKey: string; position: number; updatedBy: null | string; updatedAtUtc: null | string; }[]; allowedColumns: string[]; };
+  };
+  saveRoleSearchColumns: {
+    input: { roleName: string; columnKeysJson: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { key: null | string; isActive: null | false | true; };
+  };
+  getMySearchColumns: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { columns: { columnKey: string; position: number; }[]; };
+  };
+  getAdminAudit: {
+    input: { area: string; changedBy: string; fromUtc: string; toUtc: string; page: number; pageSize: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { rows: { auditId: number; changedAtUtc: null | string; changedBy: string; area: string; objectKey: string; action: string; oldValueJson: null | string; newValueJson: null | string; }[]; totalCount: number; };
+  };
+  requestAccess: {
+    input: { reportedEmail: string; reportedName: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { accessRequestId: null | number; requestStatus: null | string; requestedAtUtc: null | string; isNew: boolean; };
+  };
+  getMyAccessRequest: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { accessRequestId: null | number; requestStatus: null | string; requestedAtUtc: null | string; decidedAtUtc: null | string; decisionNote: null | string; };
   };
   listRules: {
     input: Record<string, never>;

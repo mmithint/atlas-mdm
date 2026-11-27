@@ -4,7 +4,8 @@
 
    Input : a person's e-mail.
    Output: exactly one row
-     is_registered        1 = an active row in app.principal_identity (an admin linked the
+     is_registered        1 = an active row in app.principal_identity WITH a user id (APP-9a: an
+                          invited person has none until an admin confirms their access request) (an admin linked the
                           person's sign-in id to this e-mail, FINAL PLAN/01 section 6.8)
      can_submit_requests  1 = registered and some role the person holds has can_submit_requests
      can_manage_admin     1 = registered and some role the person holds has can_manage_admin
@@ -36,7 +37,7 @@ RETURN
     CROSS APPLY
     (
         SELECT CASE WHEN EXISTS (SELECT 1 FROM app.principal_identity AS i
-                                 WHERE i.user_email = x.e AND i.is_active = 1) THEN 1 ELSE 0 END AS reg
+                                 WHERE i.user_email = x.e AND i.is_active = 1 AND i.external_id IS NOT NULL) THEN 1 ELSE 0 END AS reg
     ) AS g
     CROSS APPLY
     (

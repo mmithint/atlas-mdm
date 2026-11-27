@@ -46,7 +46,7 @@ export interface RouteDef {
 }
 
 /** Phases whose screens exist; every other route shows a placeholder (and a "soon" mark in the menu). */
-export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6'];
+export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6', 'APP-9a'];
 
 export const isBuilt = (route: RouteDef): boolean => BUILT_PHASES.includes(route.builtIn);
 
@@ -115,11 +115,11 @@ export const ROUTES: readonly RouteDef[] = [
     id: 'new-heater',
     screen: 'S-7',
     title: 'New heater',
-    summary: 'Ask for a heater that is missing from the master data. Built only if the client confirms it (Q-452).',
+    summary: 'Ask for a heater that is missing from the master data.',
     pattern: '/new-heater',
     inMenu: false,
     needsAdmin: false,
-    builtIn: 'APP-X',
+    builtIn: 'APP-7b',
   },
   {
     id: 'new-field',
@@ -127,9 +127,9 @@ export const ROUTES: readonly RouteDef[] = [
     title: 'New field request',
     summary: 'Ask for a field (characteristic) that SAP does not have yet.',
     pattern: '/new-field',
-    inMenu: true,
+    inMenu: false,
     needsAdmin: false,
-    builtIn: 'APP-9',
+    builtIn: 'APP-12',
   },
   {
     id: 'rule-new',
@@ -209,13 +209,13 @@ export const ROUTES: readonly RouteDef[] = [
     pattern: '/admin',
     inMenu: true,
     needsAdmin: true,
-    builtIn: 'APP-9',
+    builtIn: 'APP-9a',
   },
   {
     id: 'spikes',
     screen: null,
     title: 'Spikes',
-    summary: 'Temporary technical checks from the build phase. Removed in APP-10.',
+    summary: 'Technical checks from the build phase, kept for admins outside the menu. The daily tools are in Admin, Tools.',
     pattern: '/spikes',
     inMenu: false,
     needsAdmin: false,

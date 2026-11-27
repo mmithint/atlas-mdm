@@ -1582,6 +1582,951 @@
       "functionCode": "udf.func(\n  'validateChanges',\n  async (\n    changesJson: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<ValidateChangesResult> => runValidateChanges(changesJson, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
+      "name": "getAdminPeople",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getAdminPeople"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminPeopleResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getAdminPeople', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminPeopleResult> => runAdminPeople(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "saveAdminPerson",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "saveAdminPerson"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminSaveResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "mode",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "email",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "displayName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "groupKeys",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'saveAdminPerson',\n  async (mode: string, email: string, displayName: string, groupKeys: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>\n    runSaveAdminPerson({ mode, email, displayName, groupKeys }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "decideAccessRequest",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "decideAccessRequest"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminSaveResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "accessRequestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "decision",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "identityId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "note",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'decideAccessRequest',\n  async (accessRequestId: number, decision: string, identityId: number, note: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>\n    runDecideAccessRequest({ accessRequestId, decision, identityId, note }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getAdminGroups",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getAdminGroups"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminGroupsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getAdminGroups', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminGroupsResult> => runAdminGroups(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "setGroupMembership",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "setGroupMembership"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminSaveResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "groupKey",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "email",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "isMember",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'setGroupMembership',\n  async (groupKey: string, email: string, isMember: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>\n    runSetGroupMembership({ groupKey, email, isMember }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getAdminAssignments",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getAdminAssignments"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminAssignmentsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getAdminAssignments', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminAssignmentsResult> => runAdminAssignments(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "saveRoleAssignment",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "saveRoleAssignment"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminSaveResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "mode",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "assignmentId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "principalType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "principalKey",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "roleName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "scopeType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "profitCenters",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "plannerGroup",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'saveRoleAssignment',\n  async (\n    mode: string,\n    assignmentId: number,\n    principalType: string,\n    principalKey: string,\n    roleName: string,\n    scopeType: string,\n    profitCenters: string,\n    plannerGroup: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<AdminSaveResult> =>\n    runSaveRoleAssignment({ mode, assignmentId, principalType, principalKey, roleName, scopeType, profitCenters, plannerGroup }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getAdminRoles",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getAdminRoles"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminRolesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getAdminRoles', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminRolesResult> => runAdminRoles(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "saveRole",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "saveRole"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminSaveResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "mode",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "roleName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "description",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "flags",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'saveRole',\n  async (mode: string, roleName: string, description: string, flags: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>\n    runSaveRole({ mode, roleName, description, flags }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getAdminRoutes",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getAdminRoutes"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminRoutesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getAdminRoutes', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminRoutesResult> => runAdminRoutes(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "saveRoute",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "saveRoute"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminSaveResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "mode",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "routeId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "entityType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "requestAction",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "fieldOrCharacteristic",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "classScope",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "classCodes",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "responsibleRole",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "accountableRole",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'saveRoute',\n  async (\n    mode: string,\n    routeId: number,\n    entityType: string,\n    requestAction: string,\n    fieldOrCharacteristic: string,\n    classScope: string,\n    classCodes: string,\n    responsibleRole: string,\n    accountableRole: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<AdminSaveResult> =>\n    runSaveRoute(\n      { mode, routeId, entityType, requestAction, fieldOrCharacteristic, classScope, classCodes, responsibleRole, accountableRole },\n      await trustedAccessToken(ctx), () => ctx.Tokens.Sql\n    ),\n  []\n)"
+    },
+    {
+      "name": "getAdminReference",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getAdminReference"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminReferenceResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "area",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "domain",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "className",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getAdminReference',\n  async (area: string, domain: string, className: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminReferenceResult> =>\n    runAdminReference({ area, domain, className }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getRoleSearchColumns",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getRoleSearchColumns"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RoleSearchColumnsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getRoleSearchColumns', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<RoleSearchColumnsResult> => runRoleSearchColumns(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "saveRoleSearchColumns",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "saveRoleSearchColumns"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminSaveResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "roleName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "columnKeysJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'saveRoleSearchColumns',\n  async (roleName: string, columnKeysJson: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminSaveResult> =>\n    runSaveRoleSearchColumns({ roleName, columnKeysJson }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getMySearchColumns",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getMySearchColumns"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<MySearchColumnsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getMySearchColumns', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<MySearchColumnsResult> => runMySearchColumns(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "getAdminAudit",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getAdminAudit"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<AdminAuditResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "area",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "changedBy",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "fromUtc",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "toUtc",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "page",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "pageSize",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getAdminAudit',\n  async (area: string, changedBy: string, fromUtc: string, toUtc: string, page: number, pageSize: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<AdminAuditResult> =>\n    runAdminAudit({ area, changedBy, fromUtc, toUtc, page, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "requestAccess",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "requestAccess"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<RequestAccessResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "reportedEmail",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "reportedName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'requestAccess',\n  async (reportedEmail: string, reportedName: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<RequestAccessResult> =>\n    runRequestAccess({ reportedEmail, reportedName }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getMyAccessRequest",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getMyAccessRequest"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<MyAccessRequestResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getMyAccessRequest', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<MyAccessRequestResult> => runMyAccessRequest(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
       "name": "whoAmI",
       "scriptFile": "src\\function_app.ts",
       "bindings": [

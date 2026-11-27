@@ -58,7 +58,8 @@ describe('matchRoute', () => {
 
   it('knows every screen S-1 to S-13 exactly once', () => {
     const screens = menuRoutes(true).map((r) => r.screen);
-    const all = ['S-1', 'S-2', 'S-4', 'S-6', 'S-8', 'S-9', 'S-10', 'S-11', 'S-12', 'S-13'];
+    // S-7 and S-8 are reached from Equipment search (SRCH-11), not the menu.
+    const all = ['S-1', 'S-2', 'S-4', 'S-6', 'S-9', 'S-10', 'S-11', 'S-12', 'S-13'];
     expect(screens).toEqual(expect.arrayContaining(all));
   });
 });

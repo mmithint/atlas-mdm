@@ -61,7 +61,7 @@ describe('App shell', () => {
     expect(screen.getByLabelText('Your roles')).toHaveTextContent('GeneralViewer, Operations-IOC');
 
     const names = within(menu()).getAllByRole('link').map((a) => a.textContent?.replace(/soon$/, '').trim());
-    expect(names).toEqual(['Home', 'Approvals', 'Equipment', 'Field view', 'New field request', 'Rules', 'Verification', 'EVOLVE export', 'Notifications']);
+    expect(names).toEqual(['Home', 'Approvals', 'Equipment', 'Field view', 'Rules', 'Verification', 'EVOLVE export', 'Notifications']);
     expect(within(menu()).queryByRole('link', { name: /Admin/ })).toBeNull();
   });
 
@@ -96,7 +96,7 @@ describe('App shell', () => {
   it('opens the admin screen for an admin', async () => {
     window.location.hash = '#/admin';
     renderShell(async () => ({ ...PROFILE, roles: ['Admin'], canManageAdmin: true }));
-    expect(await screen.findByText(/This screen is not built yet/)).toBeInTheDocument();
+    expect(await screen.findByRole('tablist', { name: 'Admin sections' })).toBeInTheDocument();
     expect(screen.queryByText('You do not have access to this screen.')).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe('App shell', () => {
   it('tells a signed-in but unregistered person what to do, with their id to copy', async () => {
     renderShell(async () => ({ ...PROFILE, status: 'NOT_REGISTERED', email: null, displayName: null, roles: [], canView: false, canSubmitRequests: false, canResponsibleApprove: false }));
     const notice = await screen.findByRole('status');
-    expect(notice).toHaveTextContent('has not linked your account to ATLAS yet');
+    expect(notice).toHaveTextContent("You're not registered yet.");
     expect(notice).toHaveTextContent('11111111-2222-3333-4444-555555555555');
     expect(screen.getByLabelText('Signed in as')).toHaveTextContent('session.person@example.test');
     expect(screen.getByLabelText('Your roles')).toHaveTextContent('Not registered yet');

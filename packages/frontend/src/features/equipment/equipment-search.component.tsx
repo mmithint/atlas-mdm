@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, FilePlus2, Flame, Search, X } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { hrefFor, navigate } from '@/app/router';
@@ -9,6 +9,7 @@ import { BLANK, formatDecimal, formatPercent, formatUtc, isBlank, orBlank } from
 
 import { COLUMNS, DEFAULT_COLUMNS, MAX_FILTER_TEXT, PAGE_SIZES, isFilterColumn, labelOf, type ColumnDef, type Population, type SearchColumn } from './columns';
 import type { SearchRow } from './equipment-api';
+import { useRoleColumns, useSubmitBlock } from './role-columns';
 import {
   criteriaFromQuery,
   filtersFromValues,
@@ -31,10 +32,15 @@ export function EquipmentSearch() {
   const route = useHashRoute();
   const criteria = useMemo(() => criteriaFromQuery(route.query), [route.query]);
   const view = useEquipmentSearch(criteria);
-  const [visible, setVisible] = useState<readonly SearchColumn[]>(DEFAULT_COLUMNS);
+  // SRCH-10: the page opens with the columns of the person's roles (the standard ones when none are mapped); the
+  // chooser still changes them for this visit, and that choice wins once made.
+  const roleDefault = useRoleColumns();
+  const [chosen, setVisible] = useState<readonly SearchColumn[] | null>(null);
+  const visible = chosen ?? roleDefault ?? DEFAULT_COLUMNS;
   // Any text column can be filtered from the column chooser, shown or not; a hidden column's filter still cuts the list.
   const filtered = useMemo(() => new Set<SearchColumn>(criteria.filters.map((f) => f.column)), [criteria.filters]);
-  const columns = COLUMNS.filter((c) => visible.includes(c.column));
+  // In the order of `visible`: role columns keep their mapped order (SRCH-10).
+  const columns = visible.map((v) => COLUMNS.find((c) => c.column === v)).filter((c): c is ColumnDef => c !== undefined);
 
   // What is typed in the boxes counts only when the search icon is pressed. When the applied filters
   // change (a search, Clear, the Back button) the boxes show what is applied again.
@@ -84,6 +90,8 @@ export function EquipmentSearch() {
           <ColumnChooser visible={visible} onChange={setVisible} values={values} onValue={setValue} applied={filtered} onApply={search} />
         </div>
       </header>
+
+      <RequestButtons />
 
       {criteria.facility ? (
         <div className="flex flex-wrap items-center gap-300 rounded-md border border-border bg-info px-400 py-200 text-300 text-info-foreground">
@@ -444,5 +452,35 @@ function Pager({
         <ChevronRight aria-hidden="true" className="icon-size-200" />
       </button>
     </nav>
+  );
+}
+
+/**
+ * SRCH-11 (D-65, D-73): the ways into the two request pages. Shown to everyone; greyed out with the reason for a person
+ * who may not submit (the server refuses such a person anyway).
+ */
+export function RequestButtons() {
+  const blocked = useSubmitBlock();
+  const items = [
+    { href: hrefFor('/new-heater'), label: 'New heater request', Icon: Flame },
+    { href: hrefFor('/new-field'), label: 'New field request', Icon: FilePlus2 },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-200">
+      {items.map(({ href, label, Icon }) =>
+        blocked ? (
+          <button key={label} type="button" className={button.small} disabled title={blocked}>
+            <Icon aria-hidden="true" className="icon-size-200" />
+            {label}
+          </button>
+        ) : (
+          <a key={label} href={href} className={button.small}>
+            <Icon aria-hidden="true" className="icon-size-200" />
+            {label}
+          </a>
+        )
+      )}
+      {blocked ? <span className="text-200 text-muted-foreground">{blocked}</span> : null}
+    </div>
   );
 }

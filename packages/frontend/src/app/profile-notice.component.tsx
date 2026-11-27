@@ -2,8 +2,10 @@ import { Copy } from 'lucide-react';
 import { useState } from 'react';
 
 import { button } from '@/components/ui';
+import { useAuth } from '@/hooks/auth.context';
 
 import { useProfile } from './profile.context';
+import { RequestAccess } from './request-access.component';
 
 /**
  * Tells the person when their profile is not what they expect, in plain words:
@@ -12,6 +14,7 @@ import { useProfile } from './profile.context';
  */
 export function ProfileNotice() {
   const { state, reload } = useProfile();
+  const { session } = useAuth();
   const [copied, setCopied] = useState(false);
 
   if (state.status === 'error') {
@@ -38,12 +41,14 @@ export function ProfileNotice() {
     };
     return (
       <div role="status" className="border-b border-info-border bg-info px-400 py-200 text-300 text-info-foreground">
+        <p className="font-medium">You&apos;re not registered yet.</p>
         <p>
-          You are signed in, but an administrator has not linked your account to ATLAS yet. You can search and view heaters; you cannot raise or approve requests until then.
+          You are signed in, but an administrator has not linked your sign-in to ATLAS. You can search and view heaters; you cannot raise or approve requests until then. Press Request access and an administrator will confirm it.
         </p>
+        <RequestAccess defaultEmail={session?.user?.email ?? ''} />
         {id ? (
-          <p className="mt-100 flex flex-wrap items-center gap-200">
-            Send this id to an administrator: <span className="id-plate">{id}</span>
+          <p className="mt-100 flex flex-wrap items-center gap-200 text-200">
+            Your sign-in id, if an administrator asks for it: <span className="id-plate">{id}</span>
             <button type="button" className={button.small} onClick={() => void copy()}>
               <Copy aria-hidden="true" className="icon-size-100" />
               {copied ? 'Copied' : 'Copy'}
