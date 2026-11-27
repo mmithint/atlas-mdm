@@ -2,7 +2,7 @@
    app.usp_request_from_rule_results   MIG-4; FINAL_PLAN_2.0/03 sections 5 and 6.2 (handoff 5.4, G-08); table 09 section 6.1
                                        Tests: db/tests/t_rule_results_to_requests.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Needs: app.fn_gold_source, app.fn_requester_rights, app.fn_rule_target_code (APP-5), app.vw_rules_rule_run,
+   Needs: app.fn_rules_source (result label, D-90), app.fn_requester_rights, app.fn_rule_target_code (APP-5), app.vw_rules_rule_run,
    app.vw_rules_rule_result, app.rule_result_request, app.usp_request_create, app.usp_notification_enqueue.
 
    Turns the results of one rule run into requests. Called by the data engineer's nightly pipeline (step 6, after
@@ -60,7 +60,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM app.vw_rules_rule_run AS r WHERE r.run_id = @run_id)
         THROW 50247, N'That rule run does not exist.', 1;
 
-    DECLARE @src nvarchar(10) = (SELECT g.gold_source FROM app.fn_gold_source() AS g);
+    DECLARE @src nvarchar(10) = (SELECT g.result_source_key FROM app.fn_rules_source() AS g);   -- label of the results (D-90)
     DECLARE @digest bit = CASE WHEN EXISTS (SELECT 1 FROM app.app_setting AS s WHERE s.setting_key = N'RULE_REQUEST_NOTIFY' AND s.setting_value = N'DIGEST')
                                THEN 1 ELSE 0 END;
     DECLARE @notify bit = CASE WHEN @digest = 1 THEN 0 ELSE 1 END;

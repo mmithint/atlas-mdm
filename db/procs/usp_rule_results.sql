@@ -3,7 +3,7 @@
                                 function getRuleResults. Test: db/tests/t_rule_reads.sql
    Single statement per file; CREATE OR ALTER, safe to run again. Reads only.
    Needs: app.vw_rules_business_rule, app.vw_rules_rule_run, app.vw_rules_rule_result, app.vw_gold_equipment,
-   app.vw_gold_floc, app.vw_gold_population_member, app.app_setting, app.fn_gold_source, app.rule_result_request,
+   app.vw_gold_floc, app.vw_gold_population_member, app.app_setting, app.fn_rules_source (result label, D-90), app.rule_result_request,
    app.change_request.
 
    The results of one run of one rule, a page at a time. @run_id NULL = the rule's latest SUCCESSFUL DETECT run (any
@@ -51,7 +51,7 @@ BEGIN
     ELSE IF NOT EXISTS (SELECT 1 FROM app.vw_rules_rule_run AS r WHERE r.run_id = @run AND r.rule_id = @id)
         THROW 50262, N'That run is not a run of this rule.', 1;
 
-    DECLARE @src nvarchar(4) = (SELECT g.gold_source FROM app.fn_gold_source() AS g);
+    DECLARE @src nvarchar(10) = (SELECT g.result_source_key FROM app.fn_rules_source() AS g);   -- label of the results (D-90)
     DECLARE @pop_code nvarchar(30) = ISNULL((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'HEATER_POPULATION_CODE'), N'POV_HEATER');
 
     DECLARE @rows TABLE

@@ -5,12 +5,16 @@
    Needs: app.fn_gold_source, app.approved_change, app.usp_notification_enqueue, and the build procedure it names
    (dev.usp_build_golden, the stand-in, until gate G2; the data engineer's build after the switch).
 
+   Read cutover (PLAN_3.0 step 2.2, 26 Nov; D-60, D-90, D-92): no build stand-in any more. When app.fn_gold_source() names
+   no build (BUILD_SOURCE = NONE, or his procedure does not exist yet) the request is WAITING for gold: nothing is called
+   or written, it stays APPROVED, outcome WAITING. The status mapping of step 4 is app.fn_apply_outcome_status.
+
    Applies ONE final-approved request in gold, after the approval has committed (the approval is never undone by this,
    03 section 5). Called by the decide and bulk-approve functions (needs_apply = 1) and by an admin's "Retry apply".
      1  checks: the request exists (50181), is APPROVED (50182: anything else has already been applied or closed; the
         answer tells the screen to reload) and has its app.approved_change row (50183)
-     2  picks the build: app.fn_gold_source() -> the stand-in (GOLD_SOURCE = DEV, and ALWAYS in a test session) or the
-        data engineer's build (GOLD_SOURCE = GOLD). The real build is never called inside an open transaction (50185,
+     2  picks the build: app.fn_gold_source() -> the data engineer's build when BUILD_SOURCE = DE and it exists; otherwise
+        none: WAITING, nothing written (read cutover, D-90, D-92). The build is never called inside an open transaction (50185,
         03 section 7 rule 5: a rollback on the data engineer's side must never undo an app decision, and an app rollback
         must never undo his)
      3  calls it: @mode = REQUEST, @change_request_id, @actor, @emit_result = 0, OUTPUT @o_build_run_id, @o_outcome,
@@ -31,7 +35,7 @@
    recognised as a DUPLICATE (H-17, app.usp_ingest_gold_events, MIG-4).
 
    Result: ONE row (request_id, outcome, sync_status, new_status, build_run_id, message) when @emit_result = 1, and
-   always the OUTPUT parameters. Outcome: the build's (APPLIED, ALREADY_APPLIED, STALE, NOT_ELIGIBLE, ERROR).
+   always the OUTPUT parameters. Outcome: the build's (APPLIED, ALREADY_APPLIED, STALE, NOT_ELIGIBLE, ERROR), or WAITING when no build is connected.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_request_apply_approved
     @request_id    bigint,
@@ -72,7 +76,18 @@ BEGIN
     /* ---- 2 which build --------------------------------------------------------------------- */
     DECLARE @proc nvarchar(128), @src nvarchar(4);
     SELECT @proc = g.build_procedure, @src = g.gold_source FROM app.fn_gold_source() AS g;
-    IF @src = N'GOLD' AND @@TRANCOUNT > 0
+
+    /* waiting for gold (D-60, D-90): no build to call. Nothing is written; the request stays APPROVED. */
+    IF @proc IS NULL
+    BEGIN
+        SELECT @o_outcome = N'WAITING', @o_sync_status = NULL, @o_new_status = N'APPROVED', @o_build_run_id = NULL,
+               @o_message = N'Waiting for gold: the data engineer''s build is not connected yet (BUILD_SOURCE). The approval is recorded; the change is applied when it is.';
+        IF @emit_result = 1
+            SELECT @request_id AS request_id, @o_outcome AS outcome, @o_sync_status AS sync_status, @o_new_status AS new_status,
+                   @o_build_run_id AS build_run_id, @o_message AS message;
+        RETURN;
+    END
+    IF @@TRANCOUNT > 0
         THROW 50185, N'The gold build is never called inside an open transaction (03 section 7 rule 5). Call app.usp_request_apply_approved on its own.', 1;
 
     /* ---- 3 the call ------------------------------------------------------------------------- */
@@ -92,19 +107,9 @@ BEGIN
     SET @outcome = ISNULL(@outcome, N'ERROR');
 
     /* ---- 4 the status ------------------------------------------------------------------------ */
-    DECLARE @new_status nvarchar(24) = CASE
-        WHEN @outcome IN (N'APPLIED', N'ALREADY_APPLIED') THEN
-            CASE @sync WHEN N'PendingSAP' THEN N'APPLIED'      WHEN N'AtlasOnly'  THEN N'ATLAS_ONLY'
-                       WHEN N'Submitted'  THEN N'SUBMITTED'    WHEN N'InSync'     THEN N'SAP_VERIFIED'
-                       WHEN N'Mismatch'   THEN N'SAP_MISMATCH' WHEN N'Rejected'   THEN N'SAP_REJECTED'
-                       WHEN N'Superseded' THEN N'SUPERSEDED'   WHEN N'Stale'      THEN N'STALE'
-                       ELSE N'APPLIED' END
-        WHEN @outcome = N'STALE' THEN N'STALE'
-        ELSE N'APPROVED' END;
-    DECLARE @event_type nvarchar(24) = CASE WHEN @outcome IN (N'APPLIED', N'ALREADY_APPLIED') THEN N'APPLIED'
-                                            WHEN @outcome = N'STALE' THEN N'STALE'
-                                            ELSE N'APPLY_FAILED' END;
-    DECLARE @closed bit = CASE WHEN @new_status IN (N'ATLAS_ONLY', N'SAP_VERIFIED', N'SUPERSEDED', N'STALE') THEN 1 ELSE 0 END;
+    DECLARE @new_status nvarchar(24), @event_type nvarchar(24), @closed bit;
+    SELECT @new_status = m.new_status, @event_type = m.event_type, @closed = m.is_closed
+    FROM app.fn_apply_outcome_status(@outcome, @sync) AS m;   -- the mapping, tested on its own (D-93)
     DECLARE @details nvarchar(max) =
         (SELECT @outcome AS outcome, @sync AS sync_status, @run AS build_run_id, @bmsg AS message, @proc AS build_procedure,
                 @src AS gold_source, CASE WHEN @action = N'CREATE_EQUIPMENT' THEN @new_id END AS atlas_entity_id_returned

@@ -7,6 +7,10 @@
    target code. The browser only ever sends a code from this list; app.usp_request_create accepts a code only if it is
    here for that object at that moment, then stores the explicit target columns the gold build expects (handoff 5.2).
 
+   Read cutover (PLAN_3.0 step 2.2, 26 Nov): his column names (D-89): technical columns start with '_' and are never a
+   target, nor his primary-class columns; a NULL is_currently_valid counts as valid (DL-12); the field map narrows the
+   catalogue's header fields once it has rows (D-88, PLAN_3.0/03 section 3.3).
+
    Target codes (03 section 4.2):
      F:<field_code>          a catalogued field (app.field_catalog: active, editable, with a target)
      H:<table>.<column>      a header column of the data engineer's field map (cfg.evolve_field_map, sheets of this
@@ -78,7 +82,7 @@ defs AS
     FROM app.vw_ref_class_characteristic_def AS d
     JOIN assigned AS a ON a.class_name = d.class
     CROSS JOIN obj
-    WHERE d.class_type = obj.ctype AND d.is_currently_valid = 1
+    WHERE d.class_type = obj.ctype AND ISNULL(d.is_currently_valid, 1) = 1
 ),
 vals AS
 (
@@ -96,7 +100,8 @@ hcols AS
     JOIN sys.columns AS c ON c.object_id = OBJECT_ID(N'app.vw_gold_' + obj.tbl)
     JOIN sys.types AS ty ON ty.user_type_id = c.user_type_id
     WHERE c.name NOT IN (N'atlas_equipment_id', N'equipment_number', N'atlas_floc_id', N'functional_location', N'functional_location_id',
-                         N'parent_atlas_floc_id', N'record_origin', N'sap_sync_status', N'sap_batch_id', N'rebuilt_at_utc')
+                         N'parent_atlas_floc_id', N'record_origin', N'sap_sync_status', N'primary_equip_class', N'primary_floc_class')
+      AND LEFT(c.name, 1) <> N'_'   -- his technical columns (_sap_batch_id, _rebuilt_at_utc; D-89) are never a target
 ),
 fmap AS
 (
@@ -134,6 +139,10 @@ allt AS
     CROSS JOIN obj
     JOIN hcols AS h ON h.column_name = c.column_name
     WHERE c.target_table = obj.tbl AND c.change_action = N'SET'
+      /* D-88: once his field map has active rows for this entity, it decides: a catalogued header field is offered
+         only if the map lists its column as active and not a key. While the map is empty (until his GS9) the catalogue
+         decides alone. */
+      AND (NOT EXISTS (SELECT 1 FROM fmap) OR EXISTS (SELECT 1 FROM fmap AS m WHERE m.column_name = c.column_name))
     UNION ALL
     /* F, characteristic (class rule ANY_ASSIGNED, NAMED, ATLAS_ONLY) */
     SELECT N'F', N'F:' + c.field_code, c.field_code, c.label, c.target_table, CAST(NULL AS nvarchar(128)),
@@ -218,7 +227,7 @@ allt AS
            CAST(NULL AS nvarchar(20)), N'CLASS', CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), k.class, CAST(0 AS bit),
            CAST(0 AS bit), CAST(0 AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 900
     FROM (SELECT DISTINCT d.class FROM app.vw_ref_class_characteristic_def AS d CROSS JOIN obj
-          WHERE d.class_type = obj.ctype AND d.is_currently_valid = 1) AS k
+          WHERE d.class_type = obj.ctype AND ISNULL(d.is_currently_valid, 1) = 1) AS k
     CROSS JOIN obj
     WHERE NOT EXISTS (SELECT 1 FROM assigned AS a WHERE a.class_name = k.class)
 )

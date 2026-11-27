@@ -9,10 +9,11 @@
      equipment_tag_number       the Tech ID (V-09, D-51)
      atlas_floc_id, functional_location, floc_description   the FLOC the equipment is installed at
      parent_functional_location the FLOC above it (gold.floc.parent_atlas_floc_id, V-25): the facility drill-down
-     primary_equip_class, class_count   app.vw_primary_class (H-20); primary_floc_class: the FLOC's primary class
+     primary_equip_class, class_count   app.vw_primary_class (his primary class since the read cutover, DL-03);
+                                primary_floc_class: the FLOC's primary class
      in_heater_population, population_subgroup   membership of the population in setting HEATER_POPULATION_CODE
-     fired_unfired, heat_duty   the current values of the catalogue's FIRED_UNFIRED and HEAT_DUTY characteristics
-                                (any class; [INFERRED] names, V-10, WA-14 / WA-15)
+     fired_unfired, heat_duty   his ATLAS attributes FIRED_UNFIRED and HEAT_DUTY (D-80): app.vw_equipment_attribute
+                                (his map, else handoff section 8's list, else AtlasOnly; read cutover, DL-24)
      open_request_count         decision-open requests on the equipment or on its FLOC
      pending_sap_count          its approved requests not yet verified in SAP (APPROVED, APPLIED, SUBMITTED, SAP_MISMATCH,
                                 SAP_REJECTED)
@@ -20,6 +21,7 @@
                                 for the equipment; NULL while no rule in force has run (not computed, shown as a dash,
                                 never as zero). The same count as the INVALID rows of app.vw_equipment_rule_status
      verification_pct           NULL until APP-9a (app.vw_verification_score)
+     rebuilt_at_utc             his technical column _rebuilt_at_utc, renamed here (first-level views keep his names, D-89)
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_equipment_search
 AS
@@ -53,13 +55,13 @@ SELECT
     e.is_inactive,
     CAST(CASE WHEN pm.atlas_entity_id IS NULL THEN 0 ELSE 1 END AS bit) AS in_heater_population,
     pm.subgroup                                                       AS population_subgroup,
-    CAST(fu.v AS nvarchar(70))                                        AS fired_unfired,
-    CAST(hd.v AS nvarchar(70))                                        AS heat_duty,
+    CAST(fu.attribute_value AS nvarchar(70))                          AS fired_unfired,
+    CAST(hd.attribute_value AS nvarchar(70))                          AS heat_duty,
     CAST(ISNULL(oc.n, 0) AS int)                                      AS open_request_count,
     CAST(ISNULL(ps.n, 0) AS int)                                      AS pending_sap_count,
     CAST(CASE WHEN rr.any_run = 1 THEN ISNULL(ir.n, 0) END AS int)   AS invalid_rule_count,
     CAST(NULL AS decimal(5,2))                                        AS verification_pct,
-    e.rebuilt_at_utc
+    e._rebuilt_at_utc                                                 AS rebuilt_at_utc
 FROM app.vw_gold_equipment AS e
 LEFT JOIN app.vw_gold_floc AS f ON f.atlas_floc_id = e.atlas_floc_id
 LEFT JOIN app.vw_gold_floc AS pf ON pf.atlas_floc_id = f.parent_atlas_floc_id
@@ -68,16 +70,8 @@ LEFT JOIN app.vw_primary_class AS pfl ON pfl.entity_type = N'FLOC' AND pfl.atlas
 LEFT JOIN app.vw_gold_population_member AS pm
        ON pm.entity_type = N'EQUIPMENT' AND pm.atlas_entity_id = e.atlas_equipment_id
       AND pm.population_code = ISNULL((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'HEATER_POPULATION_CODE'), N'POV_HEATER')
-OUTER APPLY (SELECT TOP (1) c.characteristic_value AS v
-             FROM app.vw_gold_equipment_characteristic AS c
-             JOIN app.field_catalog AS fc ON fc.field_code = N'FIRED_UNFIRED' AND fc.characteristic_name = c.characteristic
-             WHERE c.atlas_equipment_id = e.atlas_equipment_id AND c.value_seq = 1
-             ORDER BY c.equip_class) AS fu
-OUTER APPLY (SELECT TOP (1) c.characteristic_value AS v
-             FROM app.vw_gold_equipment_characteristic AS c
-             JOIN app.field_catalog AS fc ON fc.field_code = N'HEAT_DUTY' AND fc.characteristic_name = c.characteristic
-             WHERE c.atlas_equipment_id = e.atlas_equipment_id AND c.value_seq = 1
-             ORDER BY c.equip_class) AS hd
+LEFT JOIN app.vw_equipment_attribute AS fu ON fu.atlas_equipment_id = e.atlas_equipment_id AND fu.attribute_code = N'FIRED_UNFIRED'
+LEFT JOIN app.vw_equipment_attribute AS hd ON hd.atlas_equipment_id = e.atlas_equipment_id AND hd.attribute_code = N'HEAT_DUTY'
 OUTER APPLY (SELECT COUNT(*) AS n
              FROM app.change_request AS r
              WHERE r.request_status IN (N'NEEDS_VALUE', N'PENDING_RESPONSIBLE', N'PENDING_ACCOUNTABLE', N'RETURNED')

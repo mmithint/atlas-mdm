@@ -2,7 +2,7 @@
    app.vw_dq_exception_summary  APP-5 (FINAL_PLAN_2.0/09 section 9.2; R-11; decision D-37: an app view); screens S-9, S-1
                                 Test: db/tests/t_rule_reads.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Second-level view: reads first-level views, app.fn_gold_source, app.app_setting and app.rule_result_request.
+   Second-level view: reads first-level views, app.fn_rules_source (result label, D-90), app.app_setting and app.rule_result_request.
 
    One row per rule run x rule (rules.rule_run). Key: run_rule_key ("<run_id>|<rule_id>|<rule_version>"), reported
    not nullable.
@@ -18,7 +18,7 @@
      not_processed       CREATE_REQUEST results with no app.rule_result_request row yet (app.usp_request_from_rule_results
                          has not run for this run)
      sample_atlas_ids    up to five ATLAS ids of flagged objects, lowest absolute id first, comma separated
-   The outcomes are those of this copy of gold (DEV or GOLD, app.fn_gold_source).
+   The outcomes are those of the rules engine in use (label DEV or GOLD, app.fn_rules_source; D-90).
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_dq_exception_summary
 AS
@@ -47,7 +47,7 @@ SELECT
     CAST(ISNULL(q.not_processed, 0) AS int)                            AS not_processed,
     CAST(sm.ids AS nvarchar(200))                                      AS sample_atlas_ids
 FROM app.vw_rules_rule_run AS r
-CROSS JOIN app.fn_gold_source() AS g
+CROSS JOIN app.fn_rules_source() AS g
 LEFT JOIN app.vw_rules_business_rule AS b ON b.rule_id = r.rule_id AND b.rule_version = r.rule_version
 OUTER APPLY
 (
@@ -72,7 +72,7 @@ OUTER APPLY
            SUM(CASE WHEN p.outcome IN (N'INVALID_TARGET', N'ERROR') THEN 1 ELSE 0 END)                                              AS not_turned,
            SUM(CASE WHEN p.result_id IS NULL AND x.request_mode = N'CREATE_REQUEST' THEN 1 ELSE 0 END)                               AS not_processed
     FROM app.vw_rules_rule_result AS x
-    LEFT JOIN app.rule_result_request AS p ON p.source_key = g.gold_source AND p.result_id = x.result_id
+    LEFT JOIN app.rule_result_request AS p ON p.source_key = g.result_source_key AND p.result_id = x.result_id
     WHERE x.run_id = r.run_id AND x.rule_id = r.rule_id AND x.rule_version = r.rule_version
 ) AS q
 OUTER APPLY

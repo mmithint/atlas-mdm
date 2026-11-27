@@ -5,12 +5,16 @@
    Needs: app.fn_requester_rights, app.fn_gold_source, app.gold_event_watermark, app.vw_gold_sync_event,
    app.vw_gold_build_run, app.change_request.
 
-   What an admin needs to see whether the app and gold are in step (later the S-13 gold panel, APP-9a):
-     result 1, one row: gold_source (the copy this session uses), gold_source_setting (GOLD_SOURCE as stored),
-              l1_views (the first-level views app.vw_<schema>_<table>), l1_on_mirror (those reading dev.*),
-              l1_on_gold (the others: the switch file has re-pointed them), pending_events (gold events after the
-              watermark of this source), approved_not_applied (requests APPROVED, waiting for the build: a failed or
-              deferred apply), last_ingest_at_utc
+   Read cutover (PLAN_3.0 step 2.2, 26 Nov; D-90, D-92): the views read his tables directly and GOLD_SOURCE is gone.
+   The result keeps its shape (the function getGoldStatus reads it); gold_source and gold_source_setting are now always
+   GOLD, and two columns are added at the end: build_source (BUILD_SOURCE) and rules_source (RULES_SOURCE).
+
+   What an admin needs to see whether the app and gold are in step (the Admin page's Gold status card, ADM-11):
+     result 1, one row: gold_source (always GOLD), gold_source_setting (always GOLD),
+              l1_views (the first-level views app.vw_<schema>_<table>), l1_on_mirror (those reading dev.*: only the
+              rules-engine views of the rules stand-in, D-77), l1_on_gold (the others), pending_events (gold events after
+              the GOLD watermark), approved_not_applied (requests APPROVED, waiting for gold or for a retry),
+              last_ingest_at_utc, build_source, rules_source
      result 2, the watermarks: source_key, last_event_id, events_ingested, updated_by, updated_at_utc
      result 3, the last 10 build runs: build_run_id, mode, change_request_id, status, started_at_utc, completed_at_utc,
               changes_applied, changes_stale, error_message
@@ -34,7 +38,9 @@ BEGIN
         THROW 50250, N'Only an admin may see the gold status.', 1;
 
     DECLARE @src nvarchar(4) = (SELECT g.gold_source FROM app.fn_gold_source() AS g);
-    DECLARE @setting nvarchar(400) = (SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'GOLD_SOURCE');
+    DECLARE @setting nvarchar(400) = @src;   -- GOLD_SOURCE no longer exists (D-92)
+    DECLARE @build nvarchar(10) = (SELECT g.build_source FROM app.fn_gold_source() AS g);
+    DECLARE @rules nvarchar(10) = (SELECT CAST(r.rules_source AS nvarchar(10)) FROM app.fn_rules_source() AS r);
     DECLARE @mark bigint = ISNULL((SELECT w.last_event_id FROM app.gold_event_watermark AS w WHERE w.source_key = @src), 0);
     DECLARE @last_ingest datetime2(3) = (SELECT w.updated_at_utc FROM app.gold_event_watermark AS w WHERE w.source_key = @src);
 
@@ -58,7 +64,8 @@ BEGIN
     IF @emit_result = 1
     BEGIN
         SELECT @src AS gold_source, CAST(@setting AS nvarchar(10)) AS gold_source_setting, @views AS l1_views, @mirror AS l1_on_mirror,
-               @views - @mirror AS l1_on_gold, @pending AS pending_events, @waiting AS approved_not_applied, @last_ingest AS last_ingest_at_utc;
+               @views - @mirror AS l1_on_gold, @pending AS pending_events, @waiting AS approved_not_applied, @last_ingest AS last_ingest_at_utc,
+               @build AS build_source, @rules AS rules_source;
 
         SELECT w.source_key, w.last_event_id, w.events_ingested, w.updated_by, w.updated_at_utc
         FROM app.gold_event_watermark AS w

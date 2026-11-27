@@ -7,6 +7,9 @@
      save_procedure ... validate_procedure
                          the procedure each wrapper EXECs. The stand-in takes the same parameters as the data engineer's
                          (03 section 4.5 "As built"); the preview is the test procedure with @preview = 1 (DA-13).
+     result_source_key   the label of rule results in app.rule_result_request.source_key: DEV = results in the stand-in's
+                         dev tables, GOLD = results in the data engineer's rules tables (D-90; read cutover, PLAN_3.0 step 2.2;
+                         before it the label came from app.fn_gold_source)
      is_fixture_session  1 when the test flag is set: a test always gets the stand-in (F-15). */
 CREATE OR ALTER FUNCTION app.fn_rules_source()
 RETURNS TABLE
@@ -19,6 +22,7 @@ SELECT CAST(x.src AS nvarchar(5)) AS rules_source,
        CAST(CASE x.src WHEN N'RULES' THEN N'rules.usp_retire_rule' ELSE N'dev.usp_rules_retire' END AS nvarchar(128)) AS retire_procedure,
        CAST(CASE x.src WHEN N'RULES' THEN N'rules.usp_run_rules' ELSE N'dev.usp_rules_run' END AS nvarchar(128)) AS run_procedure,
        CAST(CASE x.src WHEN N'RULES' THEN N'rules.usp_validate_change' ELSE N'dev.usp_rules_validate_change' END AS nvarchar(128)) AS validate_procedure,
+       CAST(CASE x.src WHEN N'RULES' THEN N'GOLD' ELSE N'DEV' END AS nvarchar(10)) AS result_source_key,
        CAST(x.fixture AS bit) AS is_fixture_session
 FROM (SELECT CASE WHEN f.fixture = 1 THEN N'DEV'
                   WHEN EXISTS (SELECT 1 FROM app.app_setting AS s WHERE s.setting_key = N'RULES_SOURCE' AND s.setting_value = N'RULES') THEN N'RULES'

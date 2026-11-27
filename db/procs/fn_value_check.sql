@@ -55,7 +55,7 @@ RETURN
                     THEN N'the value must be the class to add (' + t.class_name + N')'
                 WHEN t.change_action = N'ADD_CLASS'
                      AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class_characteristic_def AS d
-                                     WHERE d.class_type = t.class_type_code AND d.is_currently_valid = 1
+                                     WHERE d.class_type = t.class_type_code AND ISNULL(d.is_currently_valid, 1) = 1
                                        AND d.class COLLATE Latin1_General_BIN2 = v.val COLLATE Latin1_General_BIN2)
                     THEN N'"' + LEFT(v.val, 40) + N'" is not a class of class type ' + ISNULL(t.class_type_code, N'?')
                 WHEN t.change_action = N'ADD_CLASS'

@@ -75,10 +75,10 @@ BEGIN
         SELECT CAST(d.class AS nvarchar(20)) AS class_name, CAST(d.characteristic AS nvarchar(30)) AS characteristic,
                CAST(d.characteristic_description AS nvarchar(40)) AS description, CAST(d.char_data_type AS nvarchar(5)) AS data_type,
                CAST(d.char_data_length AS int) AS length, CAST(d.char_decimal_places AS int) AS decimals, CAST(d.char_uom AS nvarchar(20)) AS unit,
-               d.has_value_list, CAST(v.characteristic_value AS nvarchar(70)) AS current_value, v.sap_sync_status,
+               CAST(ISNULL(d.has_value_list, 0) AS bit) AS has_value_list, CAST(v.characteristic_value AS nvarchar(70)) AS current_value, v.sap_sync_status,
                CAST(1 AS bit) AS has_definition
         FROM app.vw_gold_equipment_class AS c
-        JOIN app.vw_ref_class_characteristic_def AS d ON d.class_type = N'002' AND d.class = c.equip_class AND d.is_currently_valid = 1
+        JOIN app.vw_ref_class_characteristic_def AS d ON d.class_type = N'002' AND d.class = c.equip_class AND ISNULL(d.is_currently_valid, 1) = 1
         LEFT JOIN app.vw_gold_equipment_characteristic AS v
                ON v.atlas_equipment_id = c.atlas_equipment_id AND v.equip_class = d.class AND v.characteristic = d.characteristic AND v.value_seq = 1
         WHERE c.atlas_equipment_id = @atlas_equipment_id

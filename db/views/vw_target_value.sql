@@ -11,6 +11,7 @@
    Text form: as stored for text; numbers as SQL Server converts them; dates yyyy-mm-dd (style 23); bits 0 / 1.
    Header columns listed: every business column of the handoff 8.3 tables. Not listed: the ATLAS ids, record_origin,
    sap_sync_status and the two load columns (a request never targets them).
+   Read cutover (PLAN_3.0 step 2.2): equip_size_dimen added (v0.3; Field view's size check, DL-04).
    Used by app.fn_request_targets (current value, old value proposed to the requester, approval check 2),
    the detail screens and the measures. Key: target_value_key, not nullable.
    ===================================================================== */
@@ -42,6 +43,7 @@ CROSS APPLY (VALUES
     (N'model_number',               CONVERT(nvarchar(400), e.model_number)),
     (N'manufacturer_serial_number', CONVERT(nvarchar(400), e.manufacturer_serial_number)),
     (N'manufacturer_part_number',   CONVERT(nvarchar(400), e.manufacturer_part_number)),
+    (N'equip_size_dimen',           CONVERT(nvarchar(400), e.equip_size_dimen)),
     (N'construct_year',             CONVERT(nvarchar(400), e.construct_year)),
     (N'construct_month',            CONVERT(nvarchar(400), e.construct_month)),
     (N'criticality',                CONVERT(nvarchar(400), e.criticality)),

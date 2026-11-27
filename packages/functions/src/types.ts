@@ -1,63 +1,63 @@
 /**
- * Function schema types for RayfinClient.
- *
- * AUTO-GENERATED — do not edit manually.
- * Re-generated automatically when function source files change.
- *
- * If this file is not updating automatically, run:
- *   rayfin dev functions apply
- *
- * The schema is a closed object type: only the function names listed
- * below are accepted by RayfinClient.functions.<name>.invoke(...).
- * Adding, renaming, or changing the signature of a udf.func() call
- * regenerates this file and surfaces type errors at every consumer.
- *
- * IMPORTANT: This file must NOT import any Node.js packages — it is
- * resolved by the frontend app's TypeScript compiler.
- */
+* Function schema types for RayfinClient.
+*
+* AUTO-GENERATED — do not edit manually.
+* Re-generated automatically when function source files change.
+*
+* If this file is not updating automatically, run:
+*   rayfin dev functions apply
+*
+* The schema is a closed object type: only the function names listed
+* below are accepted by RayfinClient.functions.<name>.invoke(...).
+* Adding, renaming, or changing the signature of a udf.func() call
+* regenerates this file and surfaces type errors at every consumer.
+*
+* IMPORTANT: This file must NOT import any Node.js packages — it is
+* resolved by the frontend app's TypeScript compiler.
+*/
 
 export type AppFunctionsSchema = {
   getMyProfile: {
     input: Record<string, never>;
     output: {
-    status: 'OK' | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED';
-    userId: null | string;
-    email: null | string;
-    displayName: null | string;
-    roles: string[];
-    groups: string[];
-    canView: boolean;
-    canSubmitRequests: boolean;
-    canEditRules: boolean;
-    canPublishRules: boolean;
-    canResponsibleApprove: boolean;
-    canAccountableApprove: boolean;
-    canManageAdmin: boolean;
-    responsibleScope: {
+      status: 'OK' | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED';
+      userId: null | string;
+      email: null | string;
+      displayName: null | string;
+      roles: string[];
+      groups: string[];
+      canView: boolean;
+      canSubmitRequests: boolean;
+      canEditRules: boolean;
+      canPublishRules: boolean;
+      canResponsibleApprove: boolean;
+      canAccountableApprove: boolean;
+      canManageAdmin: boolean;
+      responsibleScope: {
         allOrcm: boolean;
         profitCenters: string[];
-    };
-    accountableScope: {
+      };
+      accountableScope: {
         allOrcm: boolean;
         profitCenters: string[];
+      };
     };
-};
   };
   searchEquipment: {
     input: {
-    mode: string;
-    searchColumn: string;
-    searchText: string;
-    facility: string;
-    sortColumn: string;
-    sortDirection: string;
-    offset: number;
-    pageSize: number;
-    population: string;
-    filtersJson: string;
-};
+      mode: string;
+      searchColumn: string;
+      searchText: string;
+      facility: string;
+      sortColumn: string;
+      sortDirection: string;
+      offset: number;
+      pageSize: number;
+      population: string;
+      filtersJson: string;
+    };
     output: {
-    rows: {
+      rows: {
         atlasEquipmentId: number;
         equipmentNumber: null | string;
         equipmentNumberText: null | string;
@@ -94,25 +94,25 @@ export type AppFunctionsSchema = {
         invalidRuleCount: null | number;
         verificationPct: null | number;
         rebuiltAtUtc: null | string;
-    }[];
-    totalMatches: number;
-    hasMore: boolean;
-    truncated: boolean;
-    timing: {
+      }[];
+      totalMatches: number;
+      hasMore: boolean;
+      truncated: boolean;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      error: null | string;
     };
-    error: null | string;
-};
   };
   getEquipmentDetail: {
     input: {
-    atlasEquipmentId: number;
-};
+      atlasEquipmentId: number;
+    };
     output: {
-    found: boolean;
-    equipment: null | {
+      found: boolean;
+      equipment: null | {
         atlasEquipmentId: number;
         equipmentNumber: null | string;
         equipmentNumberText: null | string;
@@ -149,8 +149,8 @@ export type AppFunctionsSchema = {
         invalidRuleCount: null | number;
         verificationPct: null | number;
         rebuiltAtUtc: null | string;
-    };
-    floc: null | {
+      };
+      floc: null | {
         atlasFlocId: number;
         functionalLocation: string;
         flocDescription: null | string;
@@ -159,15 +159,15 @@ export type AppFunctionsSchema = {
         userStatusPrimary: null | string;
         primaryFlocClass: null | string;
         sapSyncStatus: null | string;
-    };
-    classes: {
+      };
+      classes: {
         classSeq: number;
         className: string;
         classDescription: null | string;
         isPrimary: boolean;
         sapSyncStatus: null | string;
-    }[];
-    characteristics: {
+      }[];
+      characteristics: {
         className: string;
         characteristic: string;
         description: null | string;
@@ -179,8 +179,8 @@ export type AppFunctionsSchema = {
         currentValue: null | string;
         sapSyncStatus: null | string;
         hasDefinition: boolean;
-    }[];
-    openChanges: {
+      }[];
+      openChanges: {
         requestId: number;
         requestRef: string;
         requestStatus: string;
@@ -191,8 +191,8 @@ export type AppFunctionsSchema = {
         newValue: null | string;
         sapStatus: null | string;
         requestedAtUtc: null | string;
-    }[];
-    ownership: {
+      }[];
+      ownership: {
         fieldOwnershipKey: string;
         entityType: null | string;
         fieldCode: null | string;
@@ -200,8 +200,8 @@ export type AppFunctionsSchema = {
         responsibleRole: null | string;
         accountableRole: null | string;
         routeId: null | number;
-    }[];
-    ruleStatus: {
+      }[];
+      ruleStatus: {
         ruleId: string;
         ruleVersion: null | number;
         ruleName: null | string;
@@ -223,22 +223,22 @@ export type AppFunctionsSchema = {
         requestRef: null | string;
         requestStatus: null | string;
         requestOutcome: null | string;
-    }[];
-    timing: {
+      }[];
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      error: null | string;
     };
-    error: null | string;
-};
   };
   getFlocDetail: {
     input: {
-    atlasFlocId: number;
-};
+      atlasFlocId: number;
+    };
     output: {
-    found: boolean;
-    floc: null | {
+      found: boolean;
+      floc: null | {
         atlasFlocId: number;
         functionalLocation: string;
         flocDescription: null | string;
@@ -253,15 +253,15 @@ export type AppFunctionsSchema = {
         longitude: null | string;
         primaryFlocClass: null | string;
         sapSyncStatus: null | string;
-    };
-    classes: {
+      };
+      classes: {
         classSeq: number;
         className: string;
         classDescription: null | string;
         isPrimary: boolean;
         sapSyncStatus: null | string;
-    }[];
-    characteristics: {
+      }[];
+      characteristics: {
         className: string;
         characteristic: string;
         description: null | string;
@@ -273,8 +273,8 @@ export type AppFunctionsSchema = {
         currentValue: null | string;
         sapSyncStatus: null | string;
         hasDefinition: boolean;
-    }[];
-    equipment: {
+      }[];
+      equipment: {
         atlasEquipmentId: number;
         equipmentNumber: null | string;
         equipmentDescription: null | string;
@@ -282,13 +282,13 @@ export type AppFunctionsSchema = {
         primaryEquipClass: null | string;
         inHeaterPopulation: boolean;
         openRequestCount: number;
-    }[];
-    children: {
+      }[];
+      children: {
         atlasFlocId: number;
         functionalLocation: string;
         flocDescription: null | string;
-    }[];
-    openChanges: {
+      }[];
+      openChanges: {
         requestId: number;
         requestRef: string;
         requestStatus: string;
@@ -299,230 +299,230 @@ export type AppFunctionsSchema = {
         newValue: null | string;
         sapStatus: null | string;
         requestedAtUtc: null | string;
-    }[];
-    timing: {
+      }[];
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      error: null | string;
     };
-    error: null | string;
-};
   };
   createChangeRequest: {
     input: {
-    source: string;
-    entityType: string;
-    atlasEntityId: number;
-    targetCode: string;
-    oldValue: string;
-    newValue: string;
-    reason: string;
-    comment: string;
-    evidenceJson: string;
-};
+      source: string;
+      entityType: string;
+      atlasEntityId: number;
+      targetCode: string;
+      oldValue: string;
+      newValue: string;
+      reason: string;
+      comment: string;
+      evidenceJson: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      requestId: null | number;
+      requestRef: null | string;
+      outcome: null | string;
+      responsibleGroup: null | string;
+      accountableGroup: null | string;
     };
-    requestId: null | number;
-    requestRef: null | string;
-    outcome: null | string;
-    responsibleGroup: null | string;
-    accountableGroup: null | string;
-};
   };
   decideRequest: {
     input: {
-    requestId: number;
-    decision: string;
-    comment: string;
-    expectedStatus: string;
-    returnTo: string;
-};
+      requestId: number;
+      decision: string;
+      comment: string;
+      expectedStatus: string;
+      returnTo: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    requestId: null | number;
-    requestRef: null | string;
-    decision: null | string;
-    previousStatus: null | string;
-    newStatus: null | string;
-    stage: null | string;
-    needsApply: boolean;
-    apply: null | {
+      };
+      requestId: null | number;
+      requestRef: null | string;
+      decision: null | string;
+      previousStatus: null | string;
+      newStatus: null | string;
+      stage: null | string;
+      needsApply: boolean;
+      apply: null | {
         outcome: string;
         syncStatus: null | string;
         newStatus: null | string;
         buildRunId: null | number;
         message: null | string;
+      };
     };
-};
   };
   bulkApprove: {
     input: {
-    requestIds: string;
-    comment: string;
-};
+      requestIds: string;
+      comment: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    decided: number;
-    skipped: number;
-    results: {
+      };
+      decided: number;
+      skipped: number;
+      results: {
         requestId: null | number;
         requestRef: null | string;
         outcome: string;
         newStatus: null | string;
         reason: null | string;
         apply: null | {
-            outcome: string;
-            syncStatus: null | string;
-            newStatus: null | string;
-            buildRunId: null | number;
-            message: null | string;
+          outcome: string;
+          syncStatus: null | string;
+          newStatus: null | string;
+          buildRunId: null | number;
+          message: null | string;
         };
-    }[];
-};
+      }[];
+    };
   };
   resubmitRequest: {
     input: {
-    requestId: number;
-    newValue: string;
-    comment: string;
-};
+      requestId: number;
+      newValue: string;
+      comment: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      requestId: null | number;
+      requestRef: null | string;
+      newStatus: null | string;
+      newValue: null | string;
     };
-    requestId: null | number;
-    requestRef: null | string;
-    newStatus: null | string;
-    newValue: null | string;
-};
   };
   cancelRequest: {
     input: {
-    requestId: number;
-    comment: string;
-};
+      requestId: number;
+      comment: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      requestId: null | number;
+      requestRef: null | string;
+      previousStatus: null | string;
+      newStatus: null | string;
     };
-    requestId: null | number;
-    requestRef: null | string;
-    previousStatus: null | string;
-    newStatus: null | string;
-};
   };
   getRequestChecks: {
     input: {
-    requestId: number;
-};
+      requestId: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    requestStatus: null | string;
-    checks: {
+      };
+      requestStatus: null | string;
+      checks: {
         order: number;
         code: string;
         checkStatus: string;
         message: string;
         checkedAtUtc: null | string;
-    }[];
-};
+      }[];
+    };
   };
   getRequestEvidence: {
     input: {
-    requestId: number;
-};
+      requestId: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      requestRef: null | string;
+      createdAtUtc: null | string;
+      createdBy: null | string;
+      detailsJson: null | string;
     };
-    requestRef: null | string;
-    createdAtUtc: null | string;
-    createdBy: null | string;
-    detailsJson: null | string;
-};
   };
   getRequestQueue: {
     input: {
-    tab: string;
-    profitCenter: string;
-    target: string;
-    ruleId: string;
-    sapStatus: string;
-    population: string;
-    minAgeHours: number;
-    noteOnly: number;
-    offset: number;
-    pageSize: number;
-};
+      tab: string;
+      profitCenter: string;
+      target: string;
+      ruleId: string;
+      sapStatus: string;
+      population: string;
+      minAgeHours: number;
+      noteOnly: number;
+      offset: number;
+      pageSize: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    counts: {
+      };
+      counts: {
         responsible: number;
         accountable: number;
         returned: number;
@@ -530,10 +530,10 @@ export type AppFunctionsSchema = {
         closed: number;
         rejected: number;
         mine: number;
-    };
-    totalMatches: number;
-    hasMore: boolean;
-    rows: {
+      };
+      totalMatches: number;
+      hasMore: boolean;
+      rows: {
         requestId: number;
         requestRef: string;
         requestStatus: string;
@@ -577,31 +577,31 @@ export type AppFunctionsSchema = {
         lastBuildRunId: null | number;
         updatedAtUtc: null | string;
         canApprove: boolean;
-    }[];
-    facets: {
+      }[];
+      facets: {
         kind: string;
         value: string;
         label: string;
         n: number;
-    }[];
-};
+      }[];
+    };
   };
   getRequestDetail: {
     input: {
-    requestId: number;
-};
+      requestId: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    request: null | {
+      };
+      request: null | {
         classCode: null | string;
         routeId: null | number;
         creationComment: null | string;
@@ -659,8 +659,8 @@ export type AppFunctionsSchema = {
         closedAtUtc: null | string;
         lastBuildRunId: null | number;
         updatedAtUtc: null | string;
-    };
-    events: {
+      };
+      events: {
         eventId: number;
         eventType: string;
         approvalStage: null | string;
@@ -675,8 +675,8 @@ export type AppFunctionsSchema = {
         decidedAs: null | string;
         samePersonBothStages: boolean;
         returnedTo: null | string;
-    }[];
-    related: {
+      }[];
+      related: {
         requestId: number;
         requestRef: string;
         requestStatus: string;
@@ -690,8 +690,8 @@ export type AppFunctionsSchema = {
         sourceLabel: string;
         requestedAtUtc: null | string;
         otherOpenRequestsSameTarget: number;
-    }[];
-    route: null | {
+      }[];
+      route: null | {
         routeId: number;
         entityType: string;
         requestAction: string;
@@ -699,8 +699,8 @@ export type AppFunctionsSchema = {
         classScope: string;
         responsibleRole: string;
         accountableRole: string;
-    };
-    gold: null | {
+      };
+      gold: null | {
         entityType: string;
         atlasEntityId: null | number;
         equipmentNumber: null | string;
@@ -713,15 +713,15 @@ export type AppFunctionsSchema = {
         targetCurrentValue: null | string;
         targetUnit: null | string;
         sapValueCurrent: null | string;
-    };
-    checks: {
+      };
+      checks: {
         order: number;
         code: string;
         checkStatus: string;
         message: string;
         checkedAtUtc: null | string;
-    }[];
-    viewer: null | {
+      }[];
+      viewer: null | {
         canDecide: boolean;
         decideBlockedReason: null | string;
         canApprove: boolean;
@@ -735,32 +735,32 @@ export type AppFunctionsSchema = {
         returnToLabel: null | string;
         stage: null | string;
         decidedAs: null | string;
-    };
-    returnCandidates: {
+      };
+      returnCandidates: {
         email: string;
         displayName: string;
         relation: string;
         isYou: boolean;
-    }[];
-};
+      }[];
+    };
   };
   getMyNotifications: {
     input: {
-    limit: number;
-};
+      limit: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    unreadCount: number;
-    items: {
+      };
+      unreadCount: number;
+      items: {
         notificationId: number;
         topic: string;
         requestId: null | number;
@@ -769,28 +769,28 @@ export type AppFunctionsSchema = {
         body: string;
         createdAtUtc: null | string;
         isRead: boolean;
-    }[];
-};
+      }[];
+    };
   };
   getRequestFormOptions: {
     input: {
-    entityType: string;
-    atlasEntityId: number;
-};
+      entityType: string;
+      atlasEntityId: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    canSubmit: boolean;
-    isAdmin: boolean;
-    targets: {
+      };
+      canSubmit: boolean;
+      isAdmin: boolean;
+      targets: {
         targetCode: string;
         targetKind: string;
         fieldCode: null | string;
@@ -812,33 +812,33 @@ export type AppFunctionsSchema = {
         blockedReason: null | string;
         displayGroup: string;
         displayOrder: number;
-    }[];
-    values: {
+      }[];
+      values: {
         targetCode: string;
         value: string;
         description: null | string;
         order: number;
-    }[];
-};
+      }[];
+    };
   };
   getEquipmentRequests: {
     input: {
-    entityType: string;
-    atlasEntityId: number;
-};
+      entityType: string;
+      atlasEntityId: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    totalCount: number;
-    rows: {
+      };
+      totalCount: number;
+      rows: {
         statusGroup: string;
         sapStatus: null | string;
         requestId: number;
@@ -854,84 +854,84 @@ export type AppFunctionsSchema = {
         sourceLabel: string;
         requestedAtUtc: null | string;
         otherOpenRequestsSameTarget: number;
-    }[];
-};
+      }[];
+    };
   };
   refreshGoldStatus: {
     input: {
-    maxEvents: number;
-};
+      maxEvents: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      sourceKey: null | string;
+      eventsRead: number;
+      lastEventId: null | number;
+      statusChanges: number;
+      duplicates: number;
+      unknownRequests: number;
     };
-    sourceKey: null | string;
-    eventsRead: number;
-    lastEventId: null | number;
-    statusChanges: number;
-    duplicates: number;
-    unknownRequests: number;
-};
   };
   retryApply: {
     input: {
-    requestId: number;
-};
+      requestId: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      requestId: null | number;
+      outcome: null | string;
+      syncStatus: null | string;
+      newStatus: null | string;
+      buildRunId: null | number;
+      message: null | string;
     };
-    requestId: null | number;
-    outcome: null | string;
-    syncStatus: null | string;
-    newStatus: null | string;
-    buildRunId: null | number;
-    message: null | string;
-};
   };
   getGoldStatus: {
     input: Record<string, never>;
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    goldSource: null | string;
-    goldSourceSetting: null | string;
-    l1Views: number;
-    l1OnMirror: number;
-    l1OnGold: number;
-    pendingEvents: number;
-    approvedNotApplied: number;
-    lastIngestAtUtc: null | string;
-    watermarks: {
+      };
+      goldSource: null | string;
+      goldSourceSetting: null | string;
+      l1Views: number;
+      l1OnMirror: number;
+      l1OnGold: number;
+      pendingEvents: number;
+      approvedNotApplied: number;
+      lastIngestAtUtc: null | string;
+      watermarks: {
         sourceKey: string;
         lastEventId: null | number;
         eventsIngested: null | number;
         updatedBy: null | string;
         updatedAtUtc: null | string;
-    }[];
-    buildRuns: {
+      }[];
+      buildRuns: {
         buildRunId: null | number;
         mode: null | string;
         changeRequestId: null | number;
@@ -941,27 +941,27 @@ export type AppFunctionsSchema = {
         changesApplied: null | number;
         changesStale: null | number;
         errorMessage: null | string;
-    }[];
-};
+      }[];
+    };
   };
   listRules: {
     input: Record<string, never>;
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    rulesSource: null | string;
-    canEditRules: boolean;
-    canPublishRules: boolean;
-    canRunRules: boolean;
-    rules: {
+      };
+      rulesSource: null | string;
+      canEditRules: boolean;
+      canPublishRules: boolean;
+      canRunRules: boolean;
+      rules: {
         ruleId: string;
         catalogStatus: string;
         shownVersion: null | number;
@@ -990,27 +990,27 @@ export type AppFunctionsSchema = {
         objectCount: null | number;
         requestsCreated: null | number;
         requestsSuppressed: null | number;
-    }[];
-};
+      }[];
+    };
   };
   getRuleDefinition: {
     input: {
-    ruleId: string;
-    ruleVersion: number;
-};
+      ruleId: string;
+      ruleVersion: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    found: boolean;
-    version: null | {
+      };
+      found: boolean;
+      version: null | {
         ruleId: string;
         ruleVersion: number;
         ruleName: null | string;
@@ -1039,12 +1039,12 @@ export type AppFunctionsSchema = {
         isInForce: boolean;
         testIsCurrent: boolean;
         rulesSource: null | string;
-    };
-    classes: {
+      };
+      classes: {
         entityType: string;
         classCode: string;
-    }[];
-    versions: {
+      }[];
+      versions: {
         ruleVersion: number;
         status: null | string;
         changeReason: null | string;
@@ -1056,8 +1056,8 @@ export type AppFunctionsSchema = {
         effectiveToUtc: null | string;
         queryHash: null | string;
         isInForce: boolean;
-    }[];
-    runs: {
+      }[];
+      runs: {
         runId: string;
         ruleVersion: null | number;
         triggerSource: null | string;
@@ -1075,48 +1075,48 @@ export type AppFunctionsSchema = {
         notTurned: number;
         notProcessed: number;
         sampleAtlasIds: null | string;
-    }[];
-    rights: {
+      }[];
+      rights: {
         mayEdit: boolean;
         mayPreview: boolean;
         mayPublish: boolean;
         isAdmin: boolean;
         openDraftVersion: null | number;
-    };
-    fixtures: {
+      };
+      fixtures: {
         atlasEntityId: number;
         expect: string;
         note: null | string;
-    }[];
-};
+      }[];
+    };
   };
   getRuleResults: {
     input: {
-    ruleId: string;
-    runId: string;
-    population: string;
-    offset: number;
-    pageSize: number;
-};
+      ruleId: string;
+      runId: string;
+      population: string;
+      offset: number;
+      pageSize: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    runId: null | string;
-    ruleVersion: null | number;
-    runStatus: null | string;
-    startedAtUtc: null | string;
-    completedAtUtc: null | string;
-    totalRows: number;
-    hasMore: boolean;
-    rows: {
+      };
+      runId: null | string;
+      ruleVersion: null | number;
+      runStatus: null | string;
+      startedAtUtc: null | string;
+      completedAtUtc: null | string;
+      totalRows: number;
+      hasMore: boolean;
+      rows: {
         resultId: string;
         entityType: string;
         atlasEntityId: number;
@@ -1139,63 +1139,63 @@ export type AppFunctionsSchema = {
         requestId: null | number;
         requestRef: null | string;
         requestStatus: null | string;
-    }[];
-};
+      }[];
+    };
   };
   saveRuleDraft: {
     input: {
-    isNew: number;
-    ruleId: string;
-    ruleName: string;
-    description: string;
-    entityType: string;
-    severity: string;
-    requestMode: string;
-    queryText: string;
-    ownerGroup: string;
-    resolutionGroup: string;
-    classesJson: string;
-    changeReason: string;
-    fixturesJson: string;
-};
+      isNew: number;
+      ruleId: string;
+      ruleName: string;
+      description: string;
+      entityType: string;
+      severity: string;
+      requestMode: string;
+      queryText: string;
+      ownerGroup: string;
+      resolutionGroup: string;
+      classesJson: string;
+      changeReason: string;
+      fixturesJson: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      ruleId: null | string;
+      ruleVersion: null | number;
+      ruleStatus: null | string;
     };
-    ruleId: null | string;
-    ruleVersion: null | number;
-    ruleStatus: null | string;
-};
   };
   testRule: {
     input: {
-    ruleId: string;
-    ruleVersion: number;
-};
+      ruleId: string;
+      ruleVersion: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    runId: null | string;
-    testStatus: null | string;
-    rowCount: null | number;
-    durationMs: null | number;
-    testMessage: null | string;
-    rows: {
+      };
+      runId: null | string;
+      testStatus: null | string;
+      rowCount: null | number;
+      durationMs: null | number;
+      testMessage: null | string;
+      rows: {
         entityType: string;
         atlasEntityId: number;
         targetTable: null | string;
@@ -1208,39 +1208,39 @@ export type AppFunctionsSchema = {
         className: null | string;
         classCode: null | string;
         profitCenterName: null | string;
-    }[];
-};
+      }[];
+    };
   };
   previewRule: {
     input: {
-    ruleId: string;
-    ruleVersion: number;
-};
+      ruleId: string;
+      ruleVersion: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    ruleId: null | string;
-    ruleVersion: null | number;
-    requestMode: null | string;
-    rowCount: number;
-    checked: number;
-    wouldCreate: number;
-    wouldNeedValue: number;
-    duplicates: number;
-    rejectedBefore: number;
-    blocked: number;
-    cannotRequest: number;
-    errors: number;
-    previewError: null | string;
-    rows: {
+      };
+      ruleId: null | string;
+      ruleVersion: null | number;
+      requestMode: null | string;
+      rowCount: number;
+      checked: number;
+      wouldCreate: number;
+      wouldNeedValue: number;
+      duplicates: number;
+      rejectedBefore: number;
+      blocked: number;
+      cannotRequest: number;
+      errors: number;
+      previewError: null | string;
+      rows: {
         entityType: string;
         atlasEntityId: number;
         targetTable: null | string;
@@ -1257,86 +1257,86 @@ export type AppFunctionsSchema = {
         wouldBe: null | string;
         requestRef: null | string;
         message: null | string;
-    }[];
-};
+      }[];
+    };
   };
   publishRule: {
     input: {
-    ruleId: string;
-    ruleVersion: number;
-};
+      ruleId: string;
+      ruleVersion: number;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      outcome: null | string;
     };
-    outcome: null | string;
-};
   };
   retireRule: {
     input: {
-    ruleId: string;
-    changeReason: string;
-};
+      ruleId: string;
+      changeReason: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      ruleVersion: null | number;
     };
-    ruleVersion: null | number;
-};
   };
   runRulesNow: {
     input: {
-    ruleId: string;
-};
+      ruleId: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      runId: null | string;
+      rulesRun: number;
+      rulesFailed: number;
+      results: number;
+      requestsCreated: number;
+      requestsSuppressed: number;
     };
-    runId: null | string;
-    rulesRun: number;
-    rulesFailed: number;
-    results: number;
-    requestsCreated: number;
-    requestsSuppressed: number;
-};
   };
   validateChanges: {
     input: {
-    changesJson: string;
-};
+      changesJson: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
-    };
-    findings: {
+      };
+      findings: {
         ruleId: string;
         ruleVersion: null | number;
         ruleName: null | string;
@@ -1349,43 +1349,43 @@ export type AppFunctionsSchema = {
         currentValue: null | string;
         proposedValue: null | string;
         violationDescription: null | string;
-    }[];
-};
+      }[];
+    };
   };
   simulateGoldEvent: {
     input: {
-    requestId: number;
-    eventType: string;
-    sapValue: string;
-};
+      requestId: number;
+      eventType: string;
+      sapValue: string;
+    };
     output: {
-    ok: boolean;
-    status: string;
-    error: null | string;
-    errorCode: null | number;
-    userId: null | string;
-    timing: {
+      ok: boolean;
+      status: string;
+      error: null | string;
+      errorCode: null | number;
+      userId: null | string;
+      timing: {
         connectMs: number;
         queryMs: number;
         totalMs: number;
+      };
+      eventId: null | number;
+      buildRunId: null | number;
+      eventType: null | string;
+      requestId: null | number;
     };
-    eventId: null | number;
-    buildRunId: null | number;
-    eventType: null | string;
-    requestId: null | number;
-};
   };
   whoAmI: {
     input: Record<string, never>;
     output: {
-    tokenKind: 'jwt' | 'opaque' | 'missing';
-    claimNames: string[];
-    emailClaim: null | string;
-    email: null | string;
-    claims: {
+      tokenKind: 'jwt' | 'opaque' | 'missing';
+      claimNames: string[];
+      emailClaim: null | string;
+      email: null | string;
+      claims: {
         [k: string]: string;
-    };
-    tokenCheck: {
+      };
+      tokenCheck: {
         mode: 'report' | 'enforce';
         anchor: 'pinned' | 'request' | 'none';
         endpoint: null | string;
@@ -1394,123 +1394,123 @@ export type AppFunctionsSchema = {
         configProblem: null | string;
         verdict: string;
         header: null | {
-            alg: null | string;
-            kid: null | string;
-            typ: null | string;
+          alg: null | string;
+          kid: null | string;
+          typ: null | string;
         };
         expiresInSec: null | number;
         lifetimeSec: null | number;
         jwks: null | {
-            status: null | number;
-            ms: null | number;
-            keyCount: number;
-            kids: string[];
-            algs: string[];
-            kinds: string[];
-            fromCache: boolean;
-            ageSec: number;
-            stale: boolean;
-            error: null | string;
+          status: null | number;
+          ms: null | number;
+          keyCount: number;
+          kids: string[];
+          algs: string[];
+          kinds: string[];
+          fromCache: boolean;
+          ageSec: number;
+          stale: boolean;
+          error: null | string;
         };
         tamper: null | {
-            verdict: string;
-            rejected: boolean;
+          verdict: string;
+          rejected: boolean;
         };
+      };
     };
-};
   };
   sqlPing: {
     input: Record<string, never>;
     output: {
-    ok: boolean;
-    step: 'token' | 'connect' | 'identity' | 'transaction' | 'done';
-    connectedAs: null | string;
-    database: null | string;
-    serverTimeUtc: null | string;
-    connectMs: null | number;
-    queryMs: null | number;
-    totalMs: number;
-    transaction: null | {
+      ok: boolean;
+      step: 'token' | 'connect' | 'identity' | 'transaction' | 'done';
+      connectedAs: null | string;
+      database: null | string;
+      serverTimeUtc: null | string;
+      connectMs: null | number;
+      queryMs: null | number;
+      totalMs: number;
+      transaction: null | {
         rowsBefore: null | number;
         rowsInsideTransaction: null | number;
         rowsAfterRollback: null | number;
         rolledBack: boolean;
-    };
-    error: null | {
+      };
+      error: null | {
         number: null | number;
         message: string;
         hint: null | string;
+      };
     };
-};
   };
   storageProbe: {
     input: Record<string, never>;
     output: {
-    ok: boolean;
-    step: 'token' | 'done' | 'create' | 'append' | 'flush' | 'read' | 'delete';
-    path: string;
-    httpStatus: null | number;
-    readBackMatches: null | false | true;
-    totalMs: number;
-    error: null | string;
-};
+      ok: boolean;
+      step: 'token' | 'done' | 'create' | 'append' | 'flush' | 'read' | 'delete';
+      path: string;
+      httpStatus: null | number;
+      readBackMatches: null | false | true;
+      totalMs: number;
+      error: null | string;
+    };
   };
   oxygptProbe: {
     input: {
-    mode: string;
-    prompt: string;
-};
+      mode: string;
+      prompt: string;
+    };
     output: {
-    ok: boolean;
-    mode: null | 'dns' | 'models' | 'text' | 'agent';
-    category: null | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED' | 'NOT_ADMIN' | 'BAD_INPUT' | 'NOT_CONFIGURED' | 'NO_SECRET' | 'IDENTITY_ERROR' | 'DNS' | 'NETWORK' | 'TIMEOUT' | 'TLS' | 'REDIRECT' | 'HTTP_401' | 'HTTP_403' | 'HTTP_429' | 'HTTP_OTHER' | 'BAD_RESPONSE' | 'AGENT_NOT_LISTED' | 'AGENT_NO_TASK' | 'AGENT_WAITING' | 'AGENT_FAILED';
-    host: string;
-    httpStatus: null | number;
-    route: null | string;
-    totalMs: number;
-    dns: null | {
+      ok: boolean;
+      mode: null | 'dns' | 'models' | 'text' | 'agent';
+      category: null | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED' | 'NOT_ADMIN' | 'BAD_INPUT' | 'NOT_CONFIGURED' | 'NO_SECRET' | 'IDENTITY_ERROR' | 'DNS' | 'NETWORK' | 'TIMEOUT' | 'TLS' | 'REDIRECT' | 'HTTP_401' | 'HTTP_403' | 'HTTP_429' | 'HTTP_OTHER' | 'BAD_RESPONSE' | 'AGENT_NOT_LISTED' | 'AGENT_NO_TASK' | 'AGENT_WAITING' | 'AGENT_FAILED';
+      host: string;
+      httpStatus: null | number;
+      route: null | string;
+      totalMs: number;
+      dns: null | {
         addressCount: number;
         scope: 'PRIVATE' | 'PUBLIC' | 'MIXED';
-    };
-    models: null | {
+      };
+      models: null | {
         count: number;
         ids: string[];
         configuredListed: null | false | true;
-    };
-    reply: null | {
+      };
+      reply: null | {
         text: string;
         truncated: boolean;
         model: null | string;
         promptTokens: null | number;
         completionTokens: null | number;
-    };
-    agent: null | {
+      };
+      agent: null | {
         steps: {
-            step: 'create' | 'delete' | 'models' | 'settings' | 'start' | 'poll' | 'collect';
-            ok: boolean;
-            httpStatus: null | number;
-            ms: number;
-            count: number;
+          step: 'create' | 'delete' | 'models' | 'settings' | 'start' | 'poll' | 'collect';
+          ok: boolean;
+          httpStatus: null | number;
+          ms: number;
+          count: number;
         }[];
         polls: number;
         config: null | {
-            tools: number;
-            skills: number;
-            filters: number;
-            features: string[];
-            terminal: boolean;
-            systemPrompt: boolean;
-            approvalMode: null | string;
+          tools: number;
+          skills: number;
+          filters: number;
+          features: string[];
+          terminal: boolean;
+          systemPrompt: boolean;
+          approvalMode: null | string;
         };
         toolCalls: null | {
-            count: number;
-            names: string[];
+          count: number;
+          names: string[];
         };
         chatDeleted: null | false | true;
         chatId: null | string;
+      };
+      errorCode: null | string;
+      error: null | string;
     };
-    errorCode: null | string;
-    error: null | string;
-};
   };
 };

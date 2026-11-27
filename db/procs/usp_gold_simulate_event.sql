@@ -10,7 +10,7 @@
    Writes ONE gold event into the dev mirror for an app request, as the data engineer's export and nightly SAP load
    would, so the SAP lifecycle can be shown before his notebooks exist. It changes only the mirror: the request moves
    when the app reads the event (app.usp_ingest_gold_events, "Refresh SAP status").
-     - admin only (50250); mirror only: refused once GOLD_SOURCE = GOLD (50251)
+     - admin only (50250); since the read cutover (D-92) always refused (50251); removed with the Goal 3 UI pass
      - @event_type SUBMITTED, SAP_VERIFIED, SAP_MISMATCH (needs @sap_value), SAP_REJECTED: the request must have been
        applied in the mirror (dev.usp_simulate_gold_event refuses otherwise, 50711 / 50712)
      - SAP_DATA_CHANGED: SAP changed the value of the request's target. For a request not yet applied, the target is
@@ -33,8 +33,9 @@ BEGIN
     DECLARE @by nvarchar(256) = LOWER(LTRIM(RTRIM(@actor_email)));
     IF ISNULL((SELECT u.can_manage_admin FROM app.fn_requester_rights(@by) AS u), 0) = 0
         THROW 50250, N'Only an admin may simulate a SAP event.', 1;
-    IF EXISTS (SELECT 1 FROM app.app_setting AS s WHERE s.setting_key = N'GOLD_SOURCE' AND s.setting_value = N'GOLD')
-        THROW 50251, N'The app reads real gold now: SAP events come from the data engineer''s pipeline, not from this card.', 1;
+    /* Read cutover (PLAN_3.0 step 2.2, D-92): the app reads real gold and the dev test copy is removed, so this card always
+       refuses. The card and this procedure are removed with the Goal 3 UI pass. */
+    THROW 50251, N'The app reads real gold now: SAP events come from the data engineer''s pipeline, not from this card.', 1;
 
     DECLARE @etype nvarchar(10), @aid int, @ttable nvarchar(64), @col nvarchar(128), @cls nvarchar(20), @chr nvarchar(30), @found bit = 0;
     SELECT @found = 1, @etype = r.entity_type, @aid = r.atlas_entity_id, @ttable = r.target_table, @col = r.column_name,

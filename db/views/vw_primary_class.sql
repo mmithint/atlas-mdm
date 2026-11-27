@@ -1,42 +1,37 @@
 /* =====================================================================
-   app.vw_primary_class         MIG-2; FINAL_PLAN_2.0/09 section 9.2 (second-level view: reads first-level views only)
+   app.vw_primary_class         MIG-2; read cutover (PLAN_3.0 step 2.2, 26 Nov): reads the data engineer's primary class
+                                (PLAN_3.0/09 section 9.2; second-level view: reads first-level views only)
    Single statement per file; CREATE OR ALTER, safe to run again.
 
-   One row per equipment and per FLOC that has at least one class: its primary class and how many classes it has.
-   Primary class (H-20 working assumption, handoff section 6): the class marked std_class_ind = 'X', else the one
-   with the lowest class_seq. Used for routing a request whose target has no class of its own (header columns,
-   ATLAS-only characteristics) and by the search and detail screens.
-   Key: entity_key ('EQUIPMENT|<id>' or 'FLOC|<id>'), reported not nullable (ISNULL outermost, FINAL PLAN/01 section 5
-   rule 4).
+   One row per equipment and per FLOC that has a primary class or at least one class: its primary class and how many
+   classes it has. The primary class is his column gold.equipment.primary_equip_class / gold.floc.primary_floc_class,
+   stored by his build (DA-19; PLAN_3.0/01 DL-03). The app's own H-20 rule (std_class_ind 'X', else the lowest class_seq)
+   is retired. class_count counts the assigned classes (a NULL class, an unclassified marker, is not counted).
+   Used for routing a request whose target has no class of its own and by the search and detail screens.
+   Key: entity_key ('EQUIPMENT|<id>' or 'FLOC|<id>'), reported not nullable (ISNULL outermost).
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_primary_class
 AS
-SELECT ISNULL(CAST(N'EQUIPMENT|' + CAST(x.atlas_equipment_id AS nvarchar(12)) AS nvarchar(30)), N'') AS entity_key,
-       CAST(N'EQUIPMENT' AS nvarchar(10)) AS entity_type,
-       x.atlas_equipment_id                 AS atlas_entity_id,
-       CAST(x.primary_class AS nvarchar(20)) AS primary_class,
-       CAST(x.class_count AS int)            AS class_count
-FROM (SELECT c.atlas_equipment_id,
-             MAX(CASE WHEN c.rn = 1 THEN c.equip_class END) AS primary_class,
-             COUNT(*) AS class_count
-      FROM (SELECT g.atlas_equipment_id, g.equip_class,
-                   ROW_NUMBER() OVER (PARTITION BY g.atlas_equipment_id
-                                      ORDER BY CASE WHEN g.std_class_ind = N'X' THEN 0 ELSE 1 END, g.class_seq) AS rn
-            FROM app.vw_gold_equipment_class AS g
-            WHERE g.equip_class IS NOT NULL) AS c
-      GROUP BY c.atlas_equipment_id) AS x
+SELECT ISNULL(CAST(N'EQUIPMENT|' + CAST(e.atlas_equipment_id AS nvarchar(12)) AS nvarchar(30)), N'') AS entity_key,
+       CAST(N'EQUIPMENT' AS nvarchar(10))         AS entity_type,
+       e.atlas_equipment_id                       AS atlas_entity_id,
+       CAST(e.primary_equip_class AS nvarchar(20)) AS primary_class,
+       CAST(ISNULL(c.n, 0) AS int)                AS class_count
+FROM app.vw_gold_equipment AS e
+LEFT JOIN (SELECT g.atlas_equipment_id, COUNT(*) AS n
+           FROM app.vw_gold_equipment_class AS g
+           WHERE g.equip_class IS NOT NULL
+           GROUP BY g.atlas_equipment_id) AS c ON c.atlas_equipment_id = e.atlas_equipment_id
+WHERE e.primary_equip_class IS NOT NULL OR c.n > 0
 UNION ALL
-SELECT ISNULL(CAST(N'FLOC|' + CAST(y.atlas_floc_id AS nvarchar(12)) AS nvarchar(30)), N''),
+SELECT ISNULL(CAST(N'FLOC|' + CAST(f.atlas_floc_id AS nvarchar(12)) AS nvarchar(30)), N''),
        CAST(N'FLOC' AS nvarchar(10)),
-       y.atlas_floc_id,
-       CAST(y.primary_class AS nvarchar(20)),
-       CAST(y.class_count AS int)
-FROM (SELECT c.atlas_floc_id,
-             MAX(CASE WHEN c.rn = 1 THEN c.floc_class END) AS primary_class,
-             COUNT(*) AS class_count
-      FROM (SELECT g.atlas_floc_id, g.floc_class,
-                   ROW_NUMBER() OVER (PARTITION BY g.atlas_floc_id
-                                      ORDER BY CASE WHEN g.std_class_ind = N'X' THEN 0 ELSE 1 END, g.class_seq) AS rn
-            FROM app.vw_gold_floc_class AS g
-            WHERE g.floc_class IS NOT NULL) AS c
-      GROUP BY c.atlas_floc_id) AS y;
+       f.atlas_floc_id,
+       CAST(f.primary_floc_class AS nvarchar(20)),
+       CAST(ISNULL(c.n, 0) AS int)
+FROM app.vw_gold_floc AS f
+LEFT JOIN (SELECT g.atlas_floc_id, COUNT(*) AS n
+           FROM app.vw_gold_floc_class AS g
+           WHERE g.floc_class IS NOT NULL
+           GROUP BY g.atlas_floc_id) AS c ON c.atlas_floc_id = f.atlas_floc_id
+WHERE f.primary_floc_class IS NOT NULL OR c.n > 0;

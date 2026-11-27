@@ -2,7 +2,7 @@
    app.vw_equipment_rule_status APP-5 (FINAL_PLAN_2.0/09 section 9.2; 04 section 4 APP-5); screen S-5 (Valid / Invalid
                                 badges, "Fix"). Test: db/tests/t_rule_reads.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Second-level view: reads first-level views, app.vw_rule_current, app.fn_rule_target_code, app.fn_gold_source and
+   Second-level view: reads first-level views, app.vw_rule_current, app.fn_rule_target_code, app.fn_rules_source (result label, D-90) and
    app.rule_result_request. Read through app.usp_equipment_detail (set 7).
 
    One row per equipment x rule in force that applies to it. A rule applies when its version in force names, for
@@ -53,7 +53,7 @@ SELECT
     p.outcome                                                         AS request_outcome
 FROM app.vw_gold_equipment AS e
 JOIN app.vw_rule_current AS rc ON rc.entity_type = N'EQUIPMENT'
-CROSS JOIN app.fn_gold_source() AS g
+CROSS JOIN app.fn_rules_source() AS g
 OUTER APPLY
 (
     SELECT COUNT(*) AS n, MIN(rr.result_id) AS first_id
@@ -64,7 +64,7 @@ OUTER APPLY
 LEFT JOIN app.vw_rules_rule_result AS fr ON fr.result_id = agg.first_id
 OUTER APPLY app.fn_rule_target_code(fr.entity_type, fr.target_table, fr.column_name, fr.characteristic_name, fr.class_name,
                                      fr.change_action, fr.proposed_value) AS tc
-LEFT JOIN app.rule_result_request AS p ON p.source_key = g.gold_source AND p.result_id = fr.result_id
+LEFT JOIN app.rule_result_request AS p ON p.source_key = g.result_source_key AND p.result_id = fr.result_id
 WHERE ISNULL(agg.n, 0) > 0
    OR EXISTS (SELECT 1
               FROM app.vw_rules_business_rule_class AS bc

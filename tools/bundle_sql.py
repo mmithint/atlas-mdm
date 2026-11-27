@@ -23,11 +23,16 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "db" / "dist"
+# Read cutover (PLAN_3.0 step 2.2, decision D-94): its bundles go to their own folder; the earlier bundles in db/dist are
+# frozen history, deleted by the user at the end of the cutover (they stay in git).
+CUTOVER_DIST = DIST / "cutover"
+CUTOVER_TAG = "pre-cutover"   # `git tag pre-cutover` (D-94): the rollback bundle is built from the files as they were there
 
 # stage file -> (title, source files relative to the repo root, in run order)
 def files(folder: str, pattern: str) -> list[str]:
@@ -392,10 +397,81 @@ STAGES: dict[str, tuple[str, list[str]]] = {
     ),
 }
 
-# Stages written before the gold v2 migration (APP-1 to APP-4). They ran in Fabric between 14 and 19 Nov and are FROZEN
-# from MIG-2 on: their db/dist files are history, never rebuilt and never checked, because MIG-2 rewrites many of the
-# source files they list (and app1_1's glob would pick up 0008 onward). The version-2 boundary rules never applied to them.
-LEGACY_STAGE = re.compile(r"^app[1-4]_")
+# ---- read cutover (PLAN_3.0 step 2.2; decisions D-86 to D-94) -------------------------------------------------------
+# Written to db/dist/cutover/ (D-94). Run cutover_1a -> 1b -> 1c -> cutover_2 -> cutover_3 (PLAN_3.0/your_steps/
+# 2.2_Read_Cutover.md). cutover_9a and 9b put the pre-cutover versions back while the dev test copy still exists.
+CUTOVER_STANDIN_VIEWS = {"vw_rules_business_rule", "vw_rules_business_rule_class", "vw_rules_rule_run", "vw_rules_rule_result",
+                         "vw_rules_rule_fixture"}
+SECOND_LEVEL_VIEWS = [  # dependency order (a view after the views it reads)
+    "vw_dq_exception_summary", "vw_equipment_attribute", "vw_equipment_request", "vw_rule_current", "vw_equipment_rule_status",
+    "vw_primary_class", "vw_equipment_search", "vw_field_ownership", "vw_group_member_count", "vw_request_queue",
+    "vw_request_detail", "vw_request_event", "vw_route_check", "vw_rule_catalog", "vw_target_value",
+]
+CUTOVER_PROCS = [
+    "db/procs/fn_request_targets.sql", "db/procs/fn_value_check.sql",
+    "db/procs/usp_equipment_detail.sql", "db/procs/usp_floc_detail.sql",
+    "db/procs/usp_request_apply_approved.sql", "db/procs/usp_gold_status.sql", "db/procs/usp_gold_simulate_event.sql",
+    "db/procs/usp_request_from_rule_results.sql", "db/procs/usp_rule_results.sql",
+]
+
+
+def direct_l1_views() -> list[str]:
+    return [f for f in files("db/views/l1", "vw_*.sql") if Path(f).stem not in CUTOVER_STANDIN_VIEWS]
+
+
+def tagged(paths: list[str]) -> list[str]:
+    """The pre-cutover version of each file that existed at the tag (the rollback bundle)."""
+    try:
+        out = subprocess.run(["git", "ls-tree", "-r", "--name-only", CUTOVER_TAG], cwd=ROOT, capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    at_tag = set(out.stdout.decode("utf-8").split())
+    return [f"{CUTOVER_TAG}:{p}" for p in paths if p in at_tag]
+
+
+CUTOVER_STAGES: dict[str, tuple[str, list[str]]] = {
+    "cutover_1a_settings_views": (
+        "Read cutover 1a: seed 0115 (BUILD_SOURCE, GOLD_SOURCE removed), fn_gold_source, fn_rules_source, fn_apply_outcome_status, "
+        "the 34 first-level views over the data engineer's tables",
+        ["db/seed/0115_build_source.sql", "db/procs/fn_gold_source.sql", "db/procs/fn_rules_source.sql",
+         "db/procs/fn_apply_outcome_status.sql"] + direct_l1_views(),
+    ),
+    "cutover_1b_views": (
+        "Read cutover 1b: the second-level views (vw_equipment_attribute new; vw_primary_class, vw_equipment_search, vw_target_value "
+        "changed; the rest re-created so that they bind to the new first-level views)",
+        [f"db/views/{v}.sql" for v in SECOND_LEVEL_VIEWS],
+    ),
+    "cutover_1c_procs": (
+        "Read cutover 1c: the changed functions and procedures, then a refresh of every app view and function",
+        CUTOVER_PROCS + ["db/maintenance/refresh_app_modules.sql"],
+    ),
+    "cutover_2_tests": (
+        "Read cutover 2: tests t_view_layer and t_cutover_reads (on the seed, rolled back; PASS / FAIL and counts only)",
+        ["db/tests/t_view_layer.sql", "db/tests/t_cutover_reads.sql"],
+    ),
+    "cutover_3_counts": (
+        "Read cutover 3: counts (aggregates only): dev contents, empty reference columns, heaters per characteristic, "
+        "FLOC coordinates and levels, no profit centre, search speed",
+        ["db/checks/cutover_counts.sql"],
+    ),
+    "cutover_9a_rollback_views": (
+        "Read cutover ROLLBACK part 1 of 2 (only if told to): the pre-cutover settings seed, source functions and all views, from "
+        "git tag pre-cutover; valid only while the dev test copy still exists",
+        tagged(["db/seed/0111_gold_settings.sql", "db/procs/fn_gold_source.sql", "db/procs/fn_rules_source.sql"]
+               + files("db/views/l1", "vw_*.sql") + [f"db/views/{v}.sql" for v in SECOND_LEVEL_VIEWS]),
+    ),
+    "cutover_9b_rollback_procs": (
+        "Read cutover ROLLBACK part 2 of 2 (only if told to): the pre-cutover functions and procedures, then the refresh",
+        tagged(CUTOVER_PROCS) + ["db/maintenance/refresh_app_modules.sql"],
+    ),
+}
+
+# FROZEN stages: their db/dist files are history, never rebuilt and never checked.
+#   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
+#   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
+#   first-level views and several procedures they list. The user deletes them at the end of the cutover (git keeps them),
+#   together with the mig6_switch_* and mig7_switch_rules_* files, which are no longer generated (D-92: no switch).
+LEGACY_STAGE = re.compile(r"^(?:app[1-5]|mig\d)_")
 
 # ---- version-2 boundary rules (FINAL_PLAN_2.0/03 section 7) -----------------------------------------------------------
 DE_SCHEMAS = ("sap", "ref", "gold", "rules", "evolve", "cfg")
@@ -407,12 +483,15 @@ ALLOW_DE_NAMES = {
     "db/dev/drop_stub.sql": "MIG-3: drops the old ATLAS-STUB objects that sit inside schema gold",
 }
 L1_DIR = "db/views/l1/"
-# A first-level view file: exactly one SELECT of plain columns from its own dev mirror table, aliased t.
+# A first-level view file (PLAN_3.0/03 section 3.1, D-92): exactly one SELECT of plain columns, aliased t, from
+#   - the data engineer's own table <schema>.<table> (generated by tools/gen_de_views.py), or
+#   - for the rules-engine views only, the rules stand-in's storage dev.rules_<table> (D-77, until his engine lands).
 L1_SHAPE = re.compile(
     r"^\s*CREATE\s+OR\s+ALTER\s+VIEW\s+app\.vw_(?P<view>[a-z0-9_]+)\s+AS\s+SELECT\s+(?P<cols>.+?)\s+"
-    r"FROM\s+dev\.(?P<src>[a-z0-9_]+)\s+AS\s+t\s*;?\s*$",
+    r"FROM\s+(?P<schema>[a-z]+)\.(?P<src>[a-z0-9_]+)\s+AS\s+t\s*;?\s*$",
     re.I | re.S,
 )
+L1_STANDIN = {"rules_business_rule", "rules_business_rule_class", "rules_rule_run", "rules_rule_result", "rules_rule_fixture"}
 L1_FORBIDDEN = re.compile(r"\b(JOIN|WHERE|UNION|GROUP|HAVING|ORDER|APPLY|TOP|DISTINCT|OVER)\b", re.I)
 # app.approved_change and app.approved_change_value are append-only (03 section 7 rule 6).
 APPROVED_WRITE = re.compile(
@@ -479,13 +558,17 @@ def l1_problems(rel: str, code: str) -> list[str]:
     m = L1_SHAPE.match(code)
     if not m:
         return ["is not a first-level view: expected exactly `CREATE OR ALTER VIEW app.vw_<schema>_<table> AS "
-                "SELECT <columns> FROM dev.<schema>_<table> AS t` (03 section 3.1)"]
+                "SELECT <columns> FROM <schema>.<table> AS t` (PLAN_3.0/03 section 3.1)"]
     problems = []
-    view, src = m.group("view").lower(), m.group("src").lower()
-    if view != src:
-        problems.append(f"view app.vw_{view} must read dev.{view}, not dev.{src}")
-    if src.split("_", 1)[0] not in DE_SCHEMAS or "_" not in src:
-        problems.append(f"dev.{src} does not start with a data-engineer schema name ({', '.join(DE_SCHEMAS)}) and '_'")
+    view, schema, src = m.group("view").lower(), m.group("schema").lower(), m.group("src").lower()
+    if schema == "dev":
+        if view not in L1_STANDIN or src != view:
+            problems.append(f"only the rules-engine views read the rules stand-in (dev.<rules_table>, D-77); app.vw_{view} "
+                            f"must read his table {view.replace('_', '.', 1)} directly (D-92)")
+    elif schema not in DE_SCHEMAS:
+        problems.append(f"{schema}.{src} is not a data-engineer schema ({', '.join(DE_SCHEMAS)})")
+    elif f"{schema}_{src}" != view:
+        problems.append(f"view app.vw_{view} must read {view.replace('_', '.', 1)}, not {schema}.{src}")
     if Path(rel).stem != f"vw_{view}":
         problems.append(f"file name must be vw_{view}.sql")
     bad = L1_FORBIDDEN.search(code)
@@ -494,109 +577,20 @@ def l1_problems(rel: str, code: str) -> list[str]:
     return problems
 
 
-def l1_views() -> list[tuple[str, str, str]]:
-    """(view suffix, column list, full source text) of every first-level view file, sorted."""
-    out = []
-    for p in sorted((ROOT / L1_DIR).glob("vw_*.sql")):
-        rel = p.relative_to(ROOT).as_posix()
-        text = read_source(rel, check_boundary=True)
-        m = L1_SHAPE.match(code_only(text))
-        if not m:
-            raise ValueError(f"{rel}: not a first-level view")
-        out.append((m.group("view").lower(), m.group("cols").strip(), text))
-    return out
-
-
-# The four rules first-level views move with the rules engine (gate G3), not with gold (G2): FINAL_PLAN_2.0/03 section
-# 4.5 "If G2 lands before G3". mig6_* switches the others and GOLD_SOURCE; mig7_switch_rules_* these and RULES_SOURCE.
-RULES_VIEW = re.compile(r"^rules_")
-
-
-def build_switch(direction: str, views: list[tuple[str, str, str]], rules: bool = False) -> str:
-    """mig6_switch_to_gold.sql / mig6_switch_to_dev.sql (FINAL_PLAN_2.0/03 section 3.2), or with rules=True
-    mig7_switch_rules_to_real.sql / mig7_switch_rules_to_dev.sql (03 section 4.5). @dry_run = 1 by default:
-    every view is re-created inside a transaction that is then rolled back, so it only proves they compile."""
-    to_gold = direction in ("gold", "real")
-    views = [v for v in views if bool(RULES_VIEW.match(v[0])) == rules]
-    setting = "RULES_SOURCE" if rules else "GOLD_SOURCE"
-    target = ("RULES" if to_gold else "DEV") if rules else ("GOLD" if to_gold else "DEV")
-    reads = ("the rules tables" if to_gold else "the mirror") if rules else target
-    seed = "0114" if rules else "0111"
-    name = f"mig7_switch_rules_to_{direction}" if rules else f"mig6_switch_to_{direction}"
-    steps = "MIG-7" if rules else "MIG-6"
-    if rules:
-        title = (f"MIG-7 at gate G3: point the {len(views)} rules first-level views at the data engineer's tables, RULES_SOURCE = RULES"
-                 if to_gold else f"MIG-7 fallback: point the {len(views)} rules first-level views back at the mirror, RULES_SOURCE = DEV")
-    else:
-        title = (f"MIG-6: point the {len(views)} first-level views at the data engineer's tables (gate G2)" if to_gold else
-                 f"MIG-6 fallback: point the {len(views)} first-level views back at the dev mirror")
-    out = [
-        "/* =====================================================================",
-        f"   {name}.sql   {title}",
-        "   GENERATED by tools/bundle_sql.py from db/views/l1/*.sql. Do not edit.",
-        "   @dry_run = 1 (as delivered): re-creates every view inside a transaction and rolls",
-        "   it back: proves they compile, changes nothing. Set @dry_run = 0 only on the run",
-        f"   step that says so (FINAL_PLAN_2.0/your_steps/{steps}.md).",
-        "   The four rules_* views are not in the MIG-6 files: they move with the rules engine",
-        "   (mig7_switch_rules_to_real.sql at gate G3; FINAL_PLAN_2.0/03 section 4.5).",
-        "   ===================================================================== */",
-        "SET NOCOUNT ON;",
-        "IF CAST(SERVERPROPERTY('EngineEdition') AS int) = 11",
-        "   OR @@VERSION LIKE N'%Data Warehouse%'",
-        "   OR DB_NAME() NOT LIKE N'ATLAS[_]SQL[_]DB%'",
-        "BEGIN",
-        "    PRINT 'FAIL switch wrong editor: connected to \"' + DB_NAME() + '\". Nothing was changed.';",
-        "    RETURN;",
-        "END",
-        "DECLARE @dry_run bit = 1;   -- 1 = compile check only; 0 = switch for real",
-        "DECLARE @step nvarchar(200) = N'start';",
-        "BEGIN TRY",
-        "    BEGIN TRANSACTION;",
-    ]
-    for view, cols, text in views:
-        schema, table = view.split("_", 1)
-        if to_gold:
-            body = (f"CREATE OR ALTER VIEW app.vw_{view} AS\n"
-                    f"SELECT {cols} FROM {schema}.{table} AS t WHERE CAST(SESSION_CONTEXT(N'atlas_fixture') AS int) IS NULL\n"
-                    f"UNION ALL\n"
-                    f"SELECT {cols} FROM dev.{view} AS t WHERE CAST(SESSION_CONTEXT(N'atlas_fixture') AS int) = 1")
-        else:
-            body = text.rstrip("\n")
-        out += [
-            f"    SET @step = N'app.vw_{view}';",
-            f"    EXEC ({sql_literal(body)});",
-        ]
-    out += [
-        f"    SET @step = N'{setting} setting';",
-        f"    IF EXISTS (SELECT 1 FROM app.app_setting WHERE setting_key = N'{setting}')",
-        f"        UPDATE app.app_setting SET setting_value = N'{target}', updated_by = N'system:switch', updated_at_utc = SYSUTCDATETIME()",
-        f"        WHERE setting_key = N'{setting}';",
-        "    ELSE",
-        f"        PRINT 'INFO {setting} setting not found (seed {seed} not run yet): views switched, setting not written';",
-        "    IF @dry_run = 1",
-        "    BEGIN",
-        "        ROLLBACK TRANSACTION;",
-        f"        PRINT 'DRY RUN OK: all {len(views)} views compile against {reads}; nothing was changed';",
-        "    END",
-        "    ELSE",
-        "    BEGIN",
-        "        COMMIT TRANSACTION;",
-        f"        PRINT 'OK  switched: {len(views)} first-level views now read {reads}; {setting} = {target}';",
-        "    END",
-        "END TRY",
-        "BEGIN CATCH",
-        "    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;",
-        "    PRINT 'FAIL switch at ' + @step + ', error ' + CAST(ERROR_NUMBER() AS varchar(12)) + ': ' + ERROR_MESSAGE() + ' Nothing was changed.';",
-        "END CATCH;",
-    ]
-    return "\n".join(out) + "\n"
-
-
 def read_source(rel: str, check_boundary: bool = False) -> str:
-    path = ROOT / rel
-    if not path.is_file():
-        raise ValueError(f"{rel}: file not found")
-    text = path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    if rel.startswith(CUTOVER_TAG + ":"):
+        # the file as it was at the tag: the rollback bundle (D-94). Read with git; never checked against the new rules.
+        try:
+            text = subprocess.run(["git", "show", rel], cwd=ROOT, capture_output=True, check=True).stdout.decode("utf-8")
+        except (OSError, subprocess.CalledProcessError) as err:
+            raise ValueError(f"{rel}: cannot read it from git (is the tag {CUTOVER_TAG} there? `git tag --list {CUTOVER_TAG}`): {err}")
+        check_boundary = False
+    else:
+        path = ROOT / rel
+        if not path.is_file():
+            raise ValueError(f"{rel}: file not found")
+        text = path.read_text(encoding="utf-8")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     if GO_LINE.search(text):
         raise ValueError(f"{rel}: contains a GO line; the bundler wraps files in EXEC, so GO must not be used")
     found = engine_rule_problems(text)
@@ -654,22 +648,17 @@ def main() -> int:
         for stage in frozen:
             if not (DIST / f"{stage}.sql").is_file():
                 raise ValueError(f"{stage}: frozen stage (APP-1 to APP-4) but db/dist/{stage}.sql is missing; restore it from git")
-        outputs = [(f"{stage}.sql", build(stage, title, sources), len(sources))
+        outputs = [(DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                    for stage, (title, sources) in STAGES.items() if stage not in frozen]
-        views = l1_views()
-        if views:  # from MIG-1 on: the switch files are generated from the first-level views
-            outputs += [(f"mig6_switch_to_{d}.sql", build_switch(d, views), len(views)) for d in ("gold", "dev")]
-            n_rules = len([v for v in views if RULES_VIEW.match(v[0])])
-            outputs = [(n, t, len(views) - n_rules) if n.startswith("mig6_switch") else (n, t, c) for n, t, c in outputs]
-            outputs += [(f"mig7_switch_rules_to_{d}.sql", build_switch(d, views, rules=True), n_rules) for d in ("real", "dev")]
-        for name, text, n_sources in outputs:
-            target = DIST / name
+        outputs += [(CUTOVER_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in CUTOVER_STAGES.items()]
+        for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None
                 if current != text:
                     stale.append(target.relative_to(ROOT).as_posix())
             else:
-                DIST.mkdir(parents=True, exist_ok=True)
+                target.parent.mkdir(parents=True, exist_ok=True)
                 with open(target, "w", encoding="utf-8", newline="\n") as fh:
                     fh.write(text)
                 print(f"wrote {target.relative_to(ROOT).as_posix()}: {n_sources} file(s), {len(text.encode('utf-8')) // 1024} KB")
