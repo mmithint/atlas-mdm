@@ -82,7 +82,7 @@ const DRAFT: DraftInput = {
   resolutionGroup: '',
   classesJson: '["heater_treater"]',
   changeReason: 'First version',
-  fixturesJson: '[{"atlas_entity_id": -45, "expect": "BAD"}]',
+  fixturesJson: '[{"entity_type": "EQUIPMENT", "atlas_entity_id": 45, "expected_outcome": "VIOLATES", "note": null}]',
 };
 
 beforeEach(() => {
@@ -101,7 +101,7 @@ describe('checkDraft', () => {
       resolutionGroup: null,
       classesJson: '["HEATER_TREATER"]',
     });
-    expect(d.fixturesJson).toContain('-45');
+    expect(d.fixturesJson).toContain('VIOLATES');
     expect(checkDraft({ ...DRAFT, fixturesJson: '' }).fixturesJson).toBeNull();
   });
 
@@ -110,7 +110,9 @@ describe('checkDraft', () => {
     expect(() => checkDraft({ ...DRAFT, severity: 'HIGH' })).toThrow(/severity/i);
     expect(() => checkDraft({ ...DRAFT, classesJson: '[]' })).toThrow(/classes/);
     expect(() => checkDraft({ ...DRAFT, classesJson: 'HEATER' })).toThrow(/JSON/);
-    expect(() => checkDraft({ ...DRAFT, fixturesJson: '[{"atlas_entity_id": -45, "expect": "MAYBE"}]' })).toThrow(/BAD or GOOD/);
+    expect(() => checkDraft({ ...DRAFT, fixturesJson: '[{"atlas_entity_id": 45, "expected_outcome": "MAYBE"}]' })).toThrow(/VIOLATES or PASSES/);
+    expect(() => checkDraft({ ...DRAFT, fixturesJson: '[{"atlas_entity_id": 45, "expect": "BAD"}]' })).toThrow(/VIOLATES or PASSES/);
+    expect(() => checkDraft({ ...DRAFT, fixturesJson: '[{"entity_type": "PUMP", "atlas_entity_id": 45, "expected_outcome": "PASSES"}]' })).toThrow(/VIOLATES or PASSES/);
     expect(() => checkDraft({ ...DRAFT, queryText: '' })).toThrow(/query/);
     expect(() => checkDraft({ ...DRAFT, queryText: 'x'.repeat(8001) })).toThrow(/8000/);
     expect(() => checkDraft({ ...DRAFT, isNew: 2 })).toThrow(/isNew/);

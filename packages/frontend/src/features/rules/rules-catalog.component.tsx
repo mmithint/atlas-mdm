@@ -125,7 +125,7 @@ function Toolbar({ canEdit, canRun, onRan }: { canEdit: boolean; canRun: boolean
   );
 }
 
-/** Says that the rules come from the stand-in (synthetic) until the data engineer's rules engine is connected. */
+/** Says that the rules run on the app's stand-in engine over the seed until the data engineer's rules engine is connected (RUL-09). */
 export function SourceNotice({ rulesSource }: { rulesSource: string | null }) {
   const source = sourceNotice(rulesSource);
   if (source === null) return null;

@@ -41,6 +41,27 @@ describe('the page', () => {
     expect(screen.getByRole('link', { name: 'Open the equipment' })).toHaveAttribute('href', '#/equipment/-7');
   });
 
+  it('shows the waiting note for an approved request that is not in gold yet (D-95)', async () => {
+    await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null }) }));
+    expect(screen.getByText('Approved, waiting for gold')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent("Approved by both stages. It is applied when the data engineer's build is connected.");
+    expect(screen.getByRole('note')).toHaveClass('bg-success');
+  });
+
+  it('does not show the waiting note once an apply was tried and failed', async () => {
+    await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, applyOutcome: 'ERROR' }) }));
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('titles a class replacement "Replace class: old → new" (D-75)', async () => {
+    await show(
+      requestView({
+        request: detailRow({ changeAction: 'REPLACE_CLASS', fieldCode: null, columnName: null, className: 'SYN_CLASS_NEW', oldValue: 'SYN_CLASS_OLD', newValue: 'SYN_CLASS_NEW', targetLabel: 'Replace class SYN_CLASS_OLD' }),
+      })
+    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Replace class: SYN_CLASS_OLD → SYN_CLASS_NEW on SYN-TAG-0007' })).toBeInTheDocument();
+  });
+
   it('does not offer a heater link for a location request, and does not say a closed request is open', async () => {
     await show(requestView({ request: detailRow({ entityType: 'FLOC', atlasEntityId: null, requestStatus: 'APPROVED', approvalStage: null }) }));
     expect(screen.queryByRole('link', { name: 'Open the equipment' })).toBeNull();
@@ -123,7 +144,13 @@ describe('tab "Request & related"', () => {
     expect(within(table).getByRole('link', { name: 'CR-000006' })).toHaveAttribute('href', '#/requests/6');
     expect(within(table).getByText('overlaps 2 open')).toBeInTheDocument();
     expect(within(table).getAllByText(/overlaps/)).toHaveLength(1);
-    expect(within(table).getByText('Approved')).toBeInTheDocument();
+    expect(within(table).getByText('Approved, waiting for gold')).toBeInTheDocument();
+  });
+
+  it('shows a related class replacement as "Replace class: old → new" (D-75)', async () => {
+    await show(requestView({ related: [relatedRow(8, { changeAction: 'REPLACE_CLASS', oldValue: 'SYN_CLASS_OLD', newValue: 'SYN_CLASS_NEW', targetLabel: 'Replace class SYN_CLASS_OLD' })] }));
+    const table = within(panel()).getByRole('table', { name: 'Related requests' });
+    expect(within(table).getByText('Replace class: SYN_CLASS_OLD → SYN_CLASS_NEW')).toBeInTheDocument();
   });
 
   it('says there is no other request when there is none', async () => {
@@ -208,12 +235,12 @@ describe('tab "Equipment & FLOC"', () => {
 });
 
 describe('tab "Evidence"', () => {
-  it('says evidence is missing when no photo is attached, and what is built later', async () => {
+  it('says evidence is missing when no photo is attached, and that the gallery is coming later, in plain words (D-76)', async () => {
     await show();
     openTab('Evidence');
     expect(within(panel()).getByText('Evidence missing')).toBeInTheDocument();
-    expect(within(panel()).getByText(/APP-7/)).toBeInTheDocument();
-    expect(within(panel()).getByText(/APP-9/)).toBeInTheDocument();
+    expect(within(panel()).getByText(/are coming later/)).toBeInTheDocument();
+    expect(within(panel()).queryByText(/APP-\d/)).toBeNull();
   });
 
   it('counts the photos linked to the request', async () => {
@@ -294,6 +321,30 @@ describe('tab "Audit & routing"', () => {
     expect(tab.getByText(/Batch 9, sheet SYN_SHEET, row 2/)).toBeInTheDocument();
   });
 
+  it('says an approved request waits for gold when nothing was applied yet (D-95)', async () => {
+    await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, applyOutcome: null }) }));
+    openTab('Audit & routing');
+    expect(within(panel()).getByText("Waiting for gold. It is applied when the data engineer's build is connected.")).toBeInTheDocument();
+  });
+
+  it("names gold's new events in the history: applied, held back from the SAP file, possible SAP match (D-98)", async () => {
+    const events = [
+      eventRow(1),
+      eventRow(2, { eventType: 'APPLIED', actor: 'system:gold', comments: null, statusFrom: 'APPROVED', statusTo: 'APPLIED' }),
+      eventRow(3, { eventType: 'EXPORT_HELD', actor: 'system:gold', comments: 'Held back from the SAP file. SYN reason', statusFrom: 'APPLIED', statusTo: 'APPLIED' }),
+      eventRow(4, { eventType: 'MATCH_CANDIDATE', actor: 'system:gold', comments: 'Possible SAP match: SAP equipment 900000001. SYN note', statusFrom: 'APPLIED', statusTo: 'APPLIED' }),
+    ];
+    await show(requestView({ events }));
+    openTab('Audit & routing');
+    const items = within(screen.getByRole('list', { name: 'Request history' })).getAllByRole('listitem');
+    expect(items[1]).toHaveTextContent('Applied in gold');
+    expect(items[2]).toHaveTextContent('Held back from the SAP file');
+    expect(items[2]).toHaveTextContent('SYN reason');
+    expect(items[2]).toHaveTextContent('Status unchanged');
+    expect(items[3]).toHaveTextContent('Possible SAP match');
+    expect(items[3]).toHaveTextContent('SAP equipment 900000001');
+  });
+
   it('says the update is pending when the apply failed, and that the approval stands', async () => {
     await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, applyOutcome: 'ERROR' }) }));
     openTab('Audit & routing');
@@ -352,6 +403,32 @@ describe('the decision panel on the page', () => {
     expect(banner).toHaveTextContent('Approved by both stages.');
     expect(banner).toHaveTextContent(/pending: merge not yet implemented/);
     expect(banner).toHaveTextContent(/approval stands/);
+  });
+
+  it('after the final approval with no build connected, says so in a green banner, not as a problem (D-95)', async () => {
+    fetchRequest
+      .mockResolvedValueOnce(requestView({ request: detailRow({ requestStatus: 'PENDING_ACCOUNTABLE', approvalStage: 'ACCOUNTABLE' }), viewer: viewer({ stage: 'ACCOUNTABLE' }) }))
+      .mockResolvedValueOnce(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null }), viewer: viewer({ canDecide: false, canApprove: false }) }));
+    decide.mockResolvedValue({
+      requestRef: 'CR-000012',
+      newStatus: 'APPROVED',
+      needsApply: true,
+      apply: { outcome: 'WAITING', message: 'Waiting for gold.', recorded: null, error: null },
+    });
+    render(<RequestDetail idText="12" />);
+    await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    const banner = await screen.findByRole('status');
+    expect(banner).toHaveTextContent('CR-000012: Approved by both stages.');
+    expect(banner).toHaveTextContent("It is applied when the data engineer's build is connected.");
+    expect(banner).toHaveClass('bg-success');
+    expect(banner).not.toHaveTextContent(/pending|stands/);
+    await waitFor(() => expect(fetchRequest).toHaveBeenCalledTimes(2));
+    // the banner says it; the note does not repeat it until the banner is dismissed
+    expect(screen.queryByRole('note')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss this message' }));
+    expect(await screen.findByRole('note')).toBeInTheDocument();
   });
 
   it('refuses to reject without a comment and shows the server\'s refusal inside the dialog', async () => {

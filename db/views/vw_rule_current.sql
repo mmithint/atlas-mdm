@@ -10,7 +10,8 @@
      last_run_id, last_run_version, last_run_at_utc
                                          its latest SUCCESSFUL DETECT run, of any version (a run of an earlier version
                                          still says what the rule found until the new version runs); NULL = never run.
-                                         Latest = the latest start, then the highest run id (mirror run ids are negative).
+                                         Latest = the latest start, then the highest run id (stand-in run ids are
+                                         positive since MIG-9).
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_rule_current
 AS

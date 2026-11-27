@@ -15,7 +15,8 @@
         CORRECTION_IMPORT); a person must be registered and may submit; a rule request names an existing rule
         version (app.vw_rules_business_rule)
      2  the object in gold (equipment or FLOC by ATLAS id): equipment number, FLOC, profit centre
-     3  the target: never the functional location (F-03); the code must be in the object's list now; a characteristic
+     3  the target (F:, H:, C:, K:, or R:<class> = replace that class, MIG-9 / D-75): never the functional location
+        (F-03); the code must be in the object's list now; a characteristic
         that two of the object's classes define needs the class in the code (50117); an admin-only target
         (ADMIN_ONLY_TARGETS) needs can_manage_admin from a person
      4  the value: app.fn_value_check accepts it and it differs from the old value (the value the requester saw; when
@@ -141,8 +142,8 @@ BEGIN
     SET @entity_label = ISNULL(CAST(@eqnum AS nvarchar(20)), @floc);
 
     /* ---- 3 the target ----------------------------------------------------------------- */
-    IF @code IS NULL OR @code NOT LIKE N'[FHCK]:_%'
-        THROW 50110, N'The target code is missing or malformed (expected F:, H:, C: or K:, from the target list).', 1;
+    IF @code IS NULL OR @code NOT LIKE N'[FHCKR]:_%'
+        THROW 50110, N'The target code is missing or malformed (expected F:, H:, C:, K: or R:, from the target list).', 1;
     IF @code = N'F:FUNCTIONAL_LOCATION' OR @code LIKE N'H:%.functional[_]location'
         THROW 50119, N'The functional location of equipment cannot be changed: there are no equipment moves in the POC (F-03, D-28).', 1;
     IF LEFT(@code, 2) = N'F:'
@@ -193,6 +194,8 @@ BEGIN
         SET @t_class = ISNULL(@t_class, @newv);                           -- F:..._CLASS: the value is the class (H-05)
         SET @t_route_class = ISNULL(@t_class, @t_route_class);            -- a class addition routes by the class added
     END
+    ELSE IF @t_action = N'REPLACE_CLASS'
+        SET @oldv = @t_class;                                             -- R:<class>: the old value is the class replaced
     ELSE
         SET @oldv = CASE WHEN @old_value IS NULL THEN @t_current ELSE NULLIF(LTRIM(RTRIM(@old_value)), N'') END;
 
@@ -218,8 +221,15 @@ BEGIN
             THROW 50120, N'The new value is the same as the old value.', 1;
     END
 
+    /* REPLACE_CLASS (handoff 5.2, G-21): stored as old_value = the class replaced, class_name = new_value = the new class;
+       it routes by the new class (PLAN_3.0/03 section 6.3) */
+    IF @t_action = N'REPLACE_CLASS'
+        SELECT @t_class = @newv, @t_route_class = ISNULL(@newv, @t_route_class);
+
     /* ---- 5 duplicates and conflicts ----------------------------------------------------- */
+    -- the same expression as the computed column app.change_request.target_key (migration 0014)
     DECLARE @tkey nvarchar(200) = CASE WHEN @t_action = N'ADD_CLASS' THEN @t_table + N'|+' + ISNULL(@t_class, N'')
+                                       WHEN @t_action = N'REPLACE_CLASS' THEN @t_table + N'|~' + ISNULL(@oldv, N'')
                                        ELSE @t_table + N'|' + ISNULL(@t_col, N'') + N'|' + ISNULL(@t_char, N'') END;
     DECLARE @key char(64) = CONVERT(char(64), HASHBYTES('SHA2_256',
         CONCAT(ISNULL(@source_rule_id, N''), NCHAR(31), @entity_type, NCHAR(31), CAST(@atlas_entity_id AS nvarchar(12)), NCHAR(31),

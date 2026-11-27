@@ -497,6 +497,8 @@ export interface ResubmitInput {
   /** A corrected proposed value; empty keeps the current one. */
   newValue: string;
   comment: string;
+  /** A corrected reason (REQ-07, MIG-9); empty keeps the request's reason. */
+  reason?: string;
 }
 
 export async function runResubmitRequest(
@@ -505,11 +507,12 @@ export async function runResubmitRequest(
   getSqlToken: () => string
 ): Promise<ResubmitRequestResult> {
   const started = performance.now();
-  let id: number, newValue: string | null, comment: string | null;
+  let id: number, newValue: string | null, comment: string | null, reason: string | null;
   try {
     id = requestIdOf(input.requestId);
     newValue = orNull(text('The corrected value', input.newValue, 400));
     comment = orNull(text('The comment', input.comment, 1000));
+    reason = orNull(text('The reason', input.reason ?? '', 400));
   } catch (err) {
     return invalid(err, started, { ...EMPTY_RESUBMIT });
   }
@@ -520,6 +523,7 @@ export async function runResubmitRequest(
       .input('actor_email', sql.NVarChar(256), email)
       .input('new_value', sql.NVarChar(400), newValue)
       .input('comment', sql.NVarChar(1000), comment)
+      .input('reason', sql.NVarChar(400), reason)
       .input('emit_result', sql.Bit, 1)
       .execute<Row>('app.usp_request_resubmit');
     const row = r.recordset?.[0];

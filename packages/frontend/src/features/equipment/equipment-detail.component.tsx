@@ -200,8 +200,8 @@ function Equipment({ detail }: { detail: Detail }) {
           Still to come on this page
         </h2>
         <div className="grid gap-300 md:grid-cols-2">
-          <Later title="Verification" phase="APP-9a" text="How many of the key fields were verified, and when." />
-          <Later title="Evidence" phase="APP-7a" text="Photos from the field and the P&ID drawings for this site." />
+          <Later title="Verification" text="How many of the key fields were verified, and when." />
+          <Later title="Evidence" text="Photos from the field and the P&ID drawings for this site." />
         </div>
       </section>
 
@@ -408,12 +408,13 @@ function CharacteristicsTable({
   );
 }
 
-function Later({ title, phase, text }: { title: string; phase: string; text: string }) {
+/** A placeholder card. Plain words, never our internal phase codes (D-76). */
+function Later({ title, text }: { title: string; text: string }) {
   return (
     <section className="rounded-lg border border-dashed border-border bg-card p-400" aria-label={`${title}, not built yet`}>
       <div className="flex items-center justify-between gap-200">
         <h3 className="text-300 font-semibold">{title}</h3>
-        <span className={badge.neutral}>{phase}</span>
+        <span className={badge.neutral}>Coming later</span>
       </div>
       <p className="mt-200 text-200 text-muted-foreground">{text}</p>
     </section>

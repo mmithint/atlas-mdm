@@ -146,6 +146,7 @@ describe('S-4 Equipment search', () => {
     fetchSortedPage.mockResolvedValue(page([searchRow(1), searchRow(2), searchRow(3)], true, 120));
     render(<EquipmentSearch />);
     expect(await screen.findByText('Page 1 of 3')).toBeInTheDocument();
+    expect(screen.queryByText(/Loaded in/)).toBeNull(); // SRCH-12: no load time in the summary
   });
 
   it('shows the filters of the address in the boxes, and keeps a hidden column hidden', async () => {

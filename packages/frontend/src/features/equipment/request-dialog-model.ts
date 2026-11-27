@@ -6,8 +6,9 @@
  * dialog. Where a hint copies a server rule it copies it exactly, so the form is never stricter than the server.
  *
  * MIG-3 (version 2): the form offers TARGETS (03 section 4.2): the catalogued fields (F), header columns of the data
- * engineer's field map (H), characteristics of the object's classes (C) and classes to add (K, or the catalogued
- * "Add ... class" field). The list, the current values, the drop-down values and who may not ask for what come from the
+ * engineer's field map (H), characteristics of the object's classes (C), classes to add (K, or the catalogued
+ * "Add ... class" field) and, since MIG-9 (D-75), classes to replace (R:<assigned class>, REPLACE_CLASS: the value is the
+ * new class, picked from the classes of the same class type not yet assigned). The list, the current values, the drop-down values and who may not ask for what come from the
  * server (`getRequestFormOptions`).
  */
 import { isBlank } from '@/lib/format';
@@ -38,7 +39,7 @@ export interface TargetChoice {
   columnName: string | null;
   className: string | null;
   characteristicName: string | null;
-  /** SET or ADD_CLASS. */
+  /** SET, ADD_CLASS or REPLACE_CLASS. */
   changeAction: string;
   /** TEXT, CODE, DECIMAL, INTEGER, DATE or CLASS. */
   dataType: string;
@@ -56,8 +57,10 @@ export interface TargetChoice {
   unavailableReason: string | null;
 }
 
+const isClassChange = (changeAction: string): boolean => changeAction === 'ADD_CLASS' || changeAction === 'REPLACE_CLASS';
+
 const groupOf = (t: TargetOption): TargetGroup =>
-  t.changeAction === 'ADD_CLASS' ? 'CLASSES' : t.characteristicName !== null ? 'CHARACTERISTICS' : 'FIELDS';
+  isClassChange(t.changeAction) ? 'CLASSES' : t.characteristicName !== null ? 'CHARACTERISTICS' : 'FIELDS';
 
 /** One choice per target the server offered, in the server's order, with the route of a catalogued field. */
 export function buildTargetChoices(targets: readonly TargetOption[], ownership: readonly OwnershipInput[]): TargetChoice[] {
@@ -153,6 +156,7 @@ export function valueProblem(target: TargetChoice, value: string, allowed: reado
 /** A short line under the value box saying what is expected. */
 export function valueHint(target: TargetChoice): string {
   if (target.changeAction === 'ADD_CLASS') return 'Choose the class to add.';
+  if (target.changeAction === 'REPLACE_CLASS') return `Choose the class that replaces ${target.current ?? target.className ?? 'this class'}.`;
   if (target.valuesFromList) return 'Choose one of the allowed values.';
   if (target.dataType === 'DECIMAL') return `A number${target.unit ? ` in ${target.unit}` : ''}, at most ${target.decimals ?? 4} decimals.`;
   if (target.dataType === 'INTEGER') return 'A whole number.';

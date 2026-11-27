@@ -16,11 +16,9 @@ import {
   runGoldStatus,
   runRefreshGoldStatus,
   runRetryApply,
-  runSimulateGoldEvent,
   type GoldStatusResult,
   type RefreshGoldStatusResult,
   type RetryApplyResult,
-  type SimulateGoldEventResult,
 } from './gold.js';
 import { runOxygptProbe, SECRET_API_KEY, SECRET_MODEL_ID, type OxygptProbeResult } from './oxygpt.js';
 import { loadMyProfile, type MyProfile } from './profile.js';
@@ -211,9 +209,10 @@ udf.func(
     requestId: number,
     newValue: string,
     comment: string,
+    reason: string,
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<ResubmitRequestResult> =>
-    runResubmitRequest({ requestId, newValue, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+    runResubmitRequest({ requestId, newValue, comment, reason }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 
@@ -469,20 +468,6 @@ udf.func(
 );
 
 // APP-0 spikes. Removed in APP-10 together with the `#/spikes` page.
-
-// MIG-4 (moved from MIG-3 item 5): the "Simulate SAP event" card writes one gold event into the dev mirror. Admin and
-// mirror only (app.usp_gold_simulate_event checks both).
-udf.func(
-  'simulateGoldEvent',
-  async (
-    requestId: number,
-    eventType: string,
-    sapValue: string,
-    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
-  ): Promise<SimulateGoldEventResult> =>
-    runSimulateGoldEvent({ requestId, eventType, sapValue }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
-  []
-);
 
 // S1: which claims does the invocation token carry? (Q-495)
 // S8: does the token's signature verify against the Rayfin service's published keys? (`tokenCheck` in the answer)

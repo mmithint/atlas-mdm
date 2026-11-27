@@ -21,12 +21,16 @@
                              classes define it, the row is there with is_ambiguous = 1 and may not be used (50117: "name
                              the class"; handoff section 6)
      K:<class>               a class to add (ADD_CLASS): a class of the object's class type that is not assigned yet
+     R:<class>               replace an assigned class (REPLACE_CLASS; MIG-9, D-75, PLAN_3.0/03 section 4.2): one row per
+                             assigned class; class_name = current_value = that class; the new value (a class of the
+                             same class type, not assigned) is checked by app.fn_value_check. Admin-only while the setting
+                             ADMIN_ONLY_TARGETS holds the token REPLACE_CLASS
    A catalogued field and a raw H / C / K code can name the same target (F:MANUFACTURER and
    H:equipment.manufacturer). Both rows are listed; the raw one has is_shadowed = 1 and field_code = the catalogued
    field, so the dialog shows the catalogued label only, while a rule (which names raw targets) can still use it.
 
    Output, one row per target code:
-     target_code, target_kind (F H C K), field_code, label, target_table, column_name, class_name (NULL for F rows of
+     target_code, target_kind (F H C K R), field_code, label, target_table, column_name, class_name (NULL for F rows of
      class rule ANY_ASSIGNED / ATLAS_ONLY, C:* rows, header rows and F:..CLASS rows, where the class is the value),
      characteristic_name, change_action (SET or ADD_CLASS),
      data_type      TEXT, CODE, DECIMAL, INTEGER, DATE, CLASS (the header column's SQL type; the SAP definition for a
@@ -230,6 +234,15 @@ allt AS
           WHERE d.class_type = obj.ctype AND ISNULL(d.is_currently_valid, 1) = 1) AS k
     CROSS JOIN obj
     WHERE NOT EXISTS (SELECT 1 FROM assigned AS a WHERE a.class_name = k.class)
+    UNION ALL
+    /* R, replace an assigned class (REPLACE_CLASS, D-75; MIG-9): the class named is the one replaced; the new value is a
+       class of the object's class type that is not assigned yet (list CLASS, the same list as the K rows) */
+    SELECT N'R', N'R:' + a.class_name, CAST(NULL AS nvarchar(64)), CAST(N'Replace class ' + a.class_name AS nvarchar(100)), obj.tbl + N'_class',
+           CAST(NULL AS nvarchar(128)), a.class_name, CAST(NULL AS nvarchar(30)), CAST(N'REPLACE_CLASS' AS nvarchar(16)), N'CLASS', 20, NULL,
+           CAST(NULL AS nvarchar(20)), N'CLASS', CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), a.class_name, CAST(0 AS bit),
+           CAST(0 AS bit), CAST(0 AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 950
+    FROM assigned AS a
+    CROSS JOIN obj
 )
 SELECT
     CAST(r.target_code AS nvarchar(200))     AS target_code,
@@ -251,14 +264,15 @@ SELECT
     (SELECT TOP (1) o.ctype FROM obj AS o)   AS class_type_code,
     CAST(rc.resolved_class AS nvarchar(20))  AS resolved_class,
     CAST(COALESCE(rc.resolved_class, (SELECT TOP (1) p.primary_class FROM prim AS p)) AS nvarchar(20)) AS routing_class,
-    CAST(cv.current_value AS nvarchar(400))  AS current_value,
+    CAST(CASE WHEN r.change_action = N'REPLACE_CLASS' THEN r.class_name ELSE cv.current_value END AS nvarchar(400)) AS current_value,
     CAST(r.is_key AS bit)                    AS is_key_field,
     CAST(CASE WHEN EXISTS (SELECT 1
                            FROM app.app_setting AS s
                            CROSS APPLY STRING_SPLIT(s.setting_value, N',') AS a
                            WHERE s.setting_key = N'ADMIN_ONLY_TARGETS'
                              AND (   LTRIM(RTRIM(a.value)) = r.target_table + N'.' + ISNULL(r.column_name, N'')
-                                  OR (LTRIM(RTRIM(a.value)) = N'ADD_CLASS' AND r.change_action = N'ADD_CLASS')))
+                                  OR (LTRIM(RTRIM(a.value)) = N'ADD_CLASS' AND r.change_action = N'ADD_CLASS')
+                                  OR (LTRIM(RTRIM(a.value)) = N'REPLACE_CLASS' AND r.change_action = N'REPLACE_CLASS')))
               THEN 1 ELSE 0 END AS bit)      AS is_admin_only,
     r.is_atlas_only,
     r.is_ambiguous,
@@ -275,7 +289,7 @@ OUTER APPLY (SELECT TOP (1) f.field_code
                AND (f.class_name IS NULL OR f.class_name = r.class_name)
              ORDER BY f.display_order) AS sh
 /* the class whose value is read: as listed, else the one defining class, else the primary class (ATLAS-only) */
-CROSS APPLY (SELECT CASE WHEN r.change_action = N'ADD_CLASS' THEN r.resolved_class
+CROSS APPLY (SELECT CASE WHEN r.change_action IN (N'ADD_CLASS', N'REPLACE_CLASS') THEN r.resolved_class
                          WHEN r.characteristic_name IS NULL THEN NULL
                          WHEN r.resolved_class IS NOT NULL THEN r.resolved_class
                          WHEN r.is_ambiguous = 1 THEN NULL

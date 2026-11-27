@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { detailInvoke, evidenceInvoke, checksInvoke, decideInvoke, cancelInvoke } = vi.hoisted(() => ({
+const { detailInvoke, evidenceInvoke, checksInvoke, decideInvoke, cancelInvoke, resubmitInvoke, optionsInvoke } = vi.hoisted(() => ({
   detailInvoke: vi.fn(),
   evidenceInvoke: vi.fn(),
   checksInvoke: vi.fn(),
   decideInvoke: vi.fn(),
   cancelInvoke: vi.fn(),
+  resubmitInvoke: vi.fn(),
+  optionsInvoke: vi.fn(),
 }));
 
 vi.mock('@/lib/rayfin-client', () => ({
@@ -16,13 +18,17 @@ vi.mock('@/lib/rayfin-client', () => ({
       getRequestChecks: { invoke: checksInvoke },
       decideRequest: { invoke: decideInvoke },
       cancelRequest: { invoke: cancelInvoke },
+      resubmitRequest: { invoke: resubmitInvoke },
+      getRequestFormOptions: { invoke: optionsInvoke },
     },
   }),
 }));
 
 import { ActError } from '@/lib/act-answer';
 
-import { decide, fetchRequest, refreshChecks, withdraw } from './request-api';
+import { FIRED_TARGET, FIRED_VALUES, REPLACE_TARGET, REPLACE_VALUES, target } from '../equipment/test-fixtures';
+
+import { decide, fetchRequest, fetchValueRules, refreshChecks, resubmit, withdraw } from './request-api';
 import { checkRows, detailRow, eventRow, goldRow, relatedRow, routeRow, viewer } from './request-fixtures';
 
 const ENVELOPE = { ok: true, status: 'OK', error: null, errorCode: null, userId: 'id', timing: { connectMs: 1, queryMs: 2, totalMs: 3 } };
@@ -45,7 +51,7 @@ function detailAnswer(over: Record<string, unknown> = {}) {
 const evidenceAnswer = { ...ENVELOPE, requestRef: 'CR-000012', createdAtUtc: '2026-11-17T09:30:00.000Z', createdBy: 'x@example.test', detailsJson: '{"event":"CREATED"}' };
 
 beforeEach(() => {
-  for (const mock of [detailInvoke, evidenceInvoke, checksInvoke, decideInvoke, cancelInvoke]) mock.mockReset();
+  for (const mock of [detailInvoke, evidenceInvoke, checksInvoke, decideInvoke, cancelInvoke, resubmitInvoke, optionsInvoke]) mock.mockReset();
 });
 
 describe('fetchRequest', () => {
@@ -161,5 +167,50 @@ describe('decide and withdraw', () => {
   it('turns a refused withdrawal into an exception', async () => {
     cancelInvoke.mockResolvedValue(refused('Only the person who raised the request may withdraw it.', 50173));
     await expect(withdraw(12, '')).rejects.toThrow(/Only the person who raised/);
+  });
+});
+
+describe('resubmit (REQ-07)', () => {
+  it('sends the request, the value (empty keeps the proposed one) and the comment', async () => {
+    resubmitInvoke.mockResolvedValue({ ...ENVELOPE, requestId: 12, requestRef: 'CR-000012', newStatus: 'PENDING_RESPONSIBLE', newValue: 'SYNTHETIC MFR C' });
+    const answer = await resubmit(12, 'SYNTHETIC MFR C', 'corrected', 'Nameplate shows maker C');
+    expect(resubmitInvoke).toHaveBeenCalledWith({ requestId: 12, newValue: 'SYNTHETIC MFR C', comment: 'corrected', reason: 'Nameplate shows maker C' });
+    expect(answer).toMatchObject({ newStatus: 'PENDING_RESPONSIBLE', newValue: 'SYNTHETIC MFR C' });
+  });
+
+  it("turns a refusal into an exception with the procedure's words", async () => {
+    resubmitInvoke.mockResolvedValue(refused('Only the person or group the request is held by may pick it up.', 50163));
+    await expect(resubmit(12, '', '')).rejects.toMatchObject({ message: expect.stringMatching(/held by/), errorCode: 50163 });
+  });
+});
+
+describe('fetchValueRules (REQ-07: the request dialog\'s value rules)', () => {
+  const options = (targets: unknown[], values: unknown[]) => ({ ...ENVELOPE, canSubmit: true, isAdmin: false, targets, values });
+
+  it("finds the request's target among the object's targets, with its list values only", async () => {
+    optionsInvoke.mockResolvedValue(options([target(), FIRED_TARGET()], [...FIRED_VALUES(), { targetCode: 'F:OTHER', value: 'X', description: null, order: 1 }]));
+    const rules = await fetchValueRules(
+      detailRow({ fieldCode: null, changeAction: 'SET', className: 'SYN_HEATER_CLASS', characteristicName: 'FIRED_UNFIRED', columnName: null })
+    );
+    expect(optionsInvoke).toHaveBeenCalledWith({ entityType: 'EQUIPMENT', atlasEntityId: -7 });
+    expect(rules.target?.targetCode).toBe('C:SYN_HEATER_CLASS:FIRED_UNFIRED');
+    expect(rules.values.map((v) => v.value)).toEqual(['FIRED', 'UNFIRED']);
+    expect(rules.problem).toBeNull();
+  });
+
+  it('finds a class replacement by the class replaced (R:<old value>)', async () => {
+    optionsInvoke.mockResolvedValue(options([REPLACE_TARGET()], REPLACE_VALUES()));
+    const rules = await fetchValueRules(
+      detailRow({ changeAction: 'REPLACE_CLASS', fieldCode: null, columnName: null, className: 'SYN_OTHER_CLASS', oldValue: 'SYN_HEATER_CLASS', newValue: 'SYN_OTHER_CLASS' })
+    );
+    expect(rules.target?.targetCode).toBe('R:SYN_HEATER_CLASS');
+    expect(rules.values).toHaveLength(1);
+  });
+
+  it('does not ask for a request without an object, and never throws: a failure leaves free text', async () => {
+    expect(await fetchValueRules(detailRow({ atlasEntityId: null }))).toEqual({ target: null, values: [], problem: null });
+    expect(optionsInvoke).not.toHaveBeenCalled();
+    optionsInvoke.mockResolvedValue(refused('That equipment or functional location is not in gold.', 50332));
+    expect(await fetchValueRules(detailRow())).toMatchObject({ target: null, values: [], problem: expect.stringMatching(/not in gold/) });
   });
 });

@@ -5,7 +5,7 @@ import { button, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 
 import type { BulkAnswer } from './queue-api';
-import { applyNote } from './queue-model';
+import { applyNote, isWaiting } from './queue-model';
 
 const COMMENT_MAX = 1000;
 
@@ -90,7 +90,11 @@ export function BulkConfirmDialog({
  */
 export function BulkResultDialog({ answer, onClose }: { readonly answer: BulkAnswer; readonly onClose: () => void }) {
   const skipped = answer.results.filter((r) => r.outcome !== 'DECIDED');
-  const pending = answer.results.map((r) => ({ row: r, note: applyNote(r)})).filter((x) => x.note !== null);
+  const waiting = answer.results.filter(isWaiting);
+  const pending = answer.results
+    .filter((r) => !isWaiting(r))
+    .map((r) => ({ row: r, note: applyNote(r) }))
+    .filter((x) => x.note !== null);
 
   return (
     <Modal
@@ -118,6 +122,23 @@ export function BulkResultDialog({ answer, onClose }: { readonly answer: BulkAns
                 <li key={`${r.requestId ?? 'x'}-${i}`} className="px-300 py-200">
                   <span className="id-plate">{r.requestRef ?? (r.requestId === null ? 'unknown' : `#${r.requestId}`)}</span>
                   <span className="ml-200 break-words text-muted-foreground">{r.reason ?? 'No reason was given.'}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {waiting.length > 0 ? (
+          <section aria-labelledby="bulk-waiting">
+            <h3 id="bulk-waiting" className="text-300 font-semibold">
+              Approved, waiting for gold
+            </h3>
+            <p className="mt-100 text-200 text-muted-foreground">They are applied when the data engineer&apos;s build is connected. Nothing is wrong with them.</p>
+            <ul className="mt-200 divide-y divide-border rounded-md border border-border">
+              {waiting.map((row, i) => (
+                <li key={`${row.requestId ?? 'x'}-${i}`} className="px-300 py-200">
+                  <span className="id-plate">{row.requestRef ?? `#${row.requestId}`}</span>
+                  <span className="ml-200 text-muted-foreground">{applyNote(row)}</span>
                 </li>
               ))}
             </ul>

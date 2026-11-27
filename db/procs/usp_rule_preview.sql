@@ -17,6 +17,9 @@
         Side effect: the rolled-back requests use up request numbers (CR-nnnnnn has gaps afterwards).
         A REPORT_ONLY rule: every row is REPORT_ONLY (no request). Rows past 200: NOT_CHECKED.
      The real engine is never called inside an open transaction (50277).
+   MIG-9: the engine is called with HIS parameters and OUTPUTs (handoff v0.3 5.3: @o_run_id, @o_status, @o_row_count,
+   @o_check_status, @o_check_message, @o_results_json; the preview keeps one rule_run row for the audit, handoff 7.2).
+   app.fn_rule_target_code takes the row's current value as its 8th argument (REPLACE_CLASS -> R:<current class>, D-75).
    Result (@emit_result = 1):
      1  rule_id, rule_version, request_mode, row_count, checked, would_create, would_need_value, duplicates,
         rejected_before, blocked, cannot_request, errors, error_message (the preview's own failure, if any)
@@ -57,10 +60,10 @@ BEGIN
     IF @src = N'RULES' AND @@TRANCOUNT > 0
         THROW 50277, N'The rules engine is never called inside an open transaction.', 1;
 
-    DECLARE @run bigint, @status nvarchar(10), @rows int, @ms int, @err nvarchar(2000), @json nvarchar(max), @zero bit = 0, @one bit = 1;
+    DECLARE @run bigint, @status nvarchar(10), @rows int, @cstatus nvarchar(10), @err nvarchar(2000), @json nvarchar(max), @zero bit = 0, @one bit = 1;
     EXEC @proc @rule_id = @id, @rule_version = @rule_version, @actor = @by, @preview = @one, @emit_result = @zero,
-               @o_run_id = @run OUTPUT, @o_status = @status OUTPUT, @o_row_count = @rows OUTPUT, @o_duration_ms = @ms OUTPUT,
-               @o_error_message = @err OUTPUT, @o_results_json = @json OUTPUT;
+               @o_run_id = @run OUTPUT, @o_status = @status OUTPUT, @o_row_count = @rows OUTPUT,
+               @o_check_status = @cstatus OUTPUT, @o_check_message = @err OUTPUT, @o_results_json = @json OUTPUT;
 
     DECLARE @pv TABLE
     (
@@ -82,7 +85,8 @@ BEGIN
 
     UPDATE p SET target_code = t.target_code, request_value = t.request_value
     FROM @pv AS p
-    CROSS APPLY app.fn_rule_target_code(p.entity_type, p.target_table, p.column_name, p.characteristic_name, p.class_name, p.change_action, p.proposed_value) AS t;
+    CROSS APPLY app.fn_rule_target_code(p.entity_type, p.target_table, p.column_name, p.characteristic_name, p.class_name, p.change_action,
+                                        p.proposed_value, p.current_value) AS t;
 
     IF @mode <> N'CREATE_REQUEST'
         UPDATE @pv SET would_be = N'REPORT_ONLY';

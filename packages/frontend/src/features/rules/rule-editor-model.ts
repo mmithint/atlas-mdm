@@ -67,9 +67,13 @@ export function parseIds(text: string): number[] | null {
   return [...new Set(ids)];
 }
 
-/** The fixtures as the save function takes them (DA-15); '' when there are none. */
-export function fixturesJson(bad: readonly number[], good: readonly number[]): string {
-  const rows = [...bad.map((id) => ({ atlas_entity_id: id, expect: 'BAD' })), ...good.map((id) => ({ atlas_entity_id: id, expect: 'GOOD' }))];
+/**
+ * The fixtures as the save function takes them, in the data engineer's rules.rule_fixture shape (DA-57, MIG-9): a
+ * known-bad object VIOLATES (the rule must flag it), a known-good one PASSES. '' when there are none.
+ */
+export function fixturesJson(bad: readonly number[], good: readonly number[], entityType = 'EQUIPMENT'): string {
+  const row = (id: number, expectedOutcome: 'VIOLATES' | 'PASSES') => ({ entity_type: entityType, atlas_entity_id: id, expected_outcome: expectedOutcome, note: null });
+  const rows = [...bad.map((id) => row(id, 'VIOLATES')), ...good.map((id) => row(id, 'PASSES'))];
   return rows.length === 0 ? '' : JSON.stringify(rows);
 }
 
@@ -208,7 +212,7 @@ export function draftArguments(f: DraftForm, isNew: boolean) {
     resolutionGroup: f.resolutionGroup.trim(),
     classesJson: JSON.stringify(parseClasses(f.classes)),
     changeReason: f.changeReason.trim(),
-    fixturesJson: fixturesJson(parseIds(f.badIds) ?? [], parseIds(f.goodIds) ?? []),
+    fixturesJson: fixturesJson(parseIds(f.badIds) ?? [], parseIds(f.goodIds) ?? [], f.entityType),
   };
 }
 

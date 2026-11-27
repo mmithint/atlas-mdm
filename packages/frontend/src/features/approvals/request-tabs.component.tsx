@@ -5,7 +5,7 @@ import { hrefFor } from '@/app/router';
 import { badge, button, card } from '@/components/ui';
 import { BLANK, formatUtc, isBlank, orBlank } from '@/lib/format';
 import { errorText } from '@/lib/act-answer';
-import { sapStatusText } from '@/lib/request-status';
+import { sapStatusText, targetText } from '@/lib/request-status';
 
 import type { CheckRow, EventRow, RelatedRow, RequestView } from './request-api';
 import {
@@ -22,6 +22,7 @@ import {
   statusDisplay,
   summarizeChecks,
   valueText,
+  waitsForGold,
   type BadgeKind,
 } from './request-model';
 
@@ -170,7 +171,7 @@ function RequestPanel({ view }: { view: RequestView }) {
         </div>
         <dl className="mt-400 grid gap-300 md:grid-cols-2">
           <Item label="What changes">
-            {orBlank(request.targetLabel || request.fieldCode)}
+            {orBlank(targetText(request))}
             {request.columnName || request.characteristicName ? (
               <>
                 {' '}
@@ -273,7 +274,7 @@ function RelatedTable({ rows }: { rows: readonly RelatedRow[] }) {
                   <td className="px-300 py-200">
                     <StatusBadge status={row.requestStatus} />
                   </td>
-                  <td className="px-300 py-200">{orBlank(row.targetLabel || row.fieldCode)}</td>
+                  <td className="px-300 py-200">{orBlank(targetText(row))}</td>
                   <td className="px-300 py-200">{row.sourceLabel}</td>
                   <td className="px-300 py-200 text-muted-foreground">{formatUtc(row.requestedAtUtc)}</td>
                   <td className="px-300 py-200">
@@ -427,7 +428,7 @@ function ChecksTable({ checks, onRecheck }: { checks: readonly CheckRow[]; onRec
 function EvidencePanel({ view }: { view: RequestView }) {
   const count = view.request.photoCount;
   return (
-    <Section title="Photos and drawings" hint="Photos from the field arrive in APP-7 and the P&ID drawings of the site in APP-9. This tab shows what is linked to the request so far.">
+    <Section title="Photos and drawings" hint="Photos from the field and the P&ID drawings of the site are coming later. This tab shows what is linked to the request so far.">
       {count === 0 ? (
         <p className="flex flex-wrap items-center gap-200 text-300">
           <span className={badge.warning}>Evidence missing</span>
@@ -435,7 +436,7 @@ function EvidencePanel({ view }: { view: RequestView }) {
         </p>
       ) : (
         <p className="text-300">
-          {count} {count === 1 ? 'photo is' : 'photos are'} linked to this request. The gallery is built in APP-7.
+          {count} {count === 1 ? 'photo is' : 'photos are'} linked to this request. The gallery is coming later.
         </p>
       )}
     </Section>
@@ -447,7 +448,8 @@ function EvidencePanel({ view }: { view: RequestView }) {
 function AuditPanel({ view }: { view: RequestView }) {
   const { request, route } = view;
   const events = [...view.events].sort((a, b) => a.eventId - b.eventId);
-  const apply = applyWording(request.applyOutcome);
+  // D-95: an approved request with no apply on record waits for the data engineer's build.
+  const apply = applyWording(waitsForGold(request) ? 'WAITING' : request.applyOutcome);
 
   return (
     <div className="space-y-400">
@@ -531,7 +533,10 @@ function Timeline({ events }: { events: readonly EventRow[] }) {
             <p className="mt-100 text-200 text-muted-foreground">Returned to {actorText(event.returnedTo)}</p>
           ) : null}
           {event.comments ? <p className="mt-100 break-words text-300">“{event.comments}”</p> : null}
-          {event.statusFrom || event.statusTo ? (
+          {event.statusFrom && event.statusFrom === event.statusTo ? (
+            // Gold's notes (a held line, a possible SAP match) leave the status as it was (D-98).
+            <p className="mt-100 text-200 text-muted-foreground">Status unchanged: {statusDisplay(event.statusTo).text}</p>
+          ) : event.statusFrom || event.statusTo ? (
             <p className="mt-100 text-200 text-muted-foreground">
               {event.statusFrom ? statusDisplay(event.statusFrom).text : 'new'} <span aria-hidden="true">→</span>
               <span className="sr-only"> became </span> {event.statusTo ? statusDisplay(event.statusTo).text : BLANK}

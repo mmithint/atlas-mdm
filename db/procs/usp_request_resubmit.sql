@@ -18,6 +18,8 @@
      50165 another decision-open request proposes a different value for the same target
      50149 somebody else changed the request at the same moment
 
+   @reason (MIG-9, REQ-07: "corrects the value or the reason"): when given, replaces the request's reason (at most 400
+   characters; the previous one is kept in the event's details). Blank or NULL keeps the reason.
    With a new value the de-duplication key is computed again (same formula as app.usp_request_create: rule id, entity
    type, ATLAS id, target key, old value, new value). Both approval stages start again; an earlier approval stays in the
    history. One transaction: status, value, key, holder cleared, the event (comment, old and new proposed value),
@@ -31,6 +33,7 @@ CREATE OR ALTER PROCEDURE app.usp_request_resubmit
     @actor_email  nvarchar(256),
     @new_value    nvarchar(400)  = NULL,
     @comment      nvarchar(1000) = NULL,
+    @reason       nvarchar(400)  = NULL,
     @emit_result  bit            = 1,
     @o_new_status nvarchar(24)   = NULL OUTPUT
 AS
@@ -74,13 +77,16 @@ BEGIN
         IF @act = N'ADD_CLASS' AND @cls IS NOT NULL AND @nv COLLATE Latin1_General_BIN2 <> @cls COLLATE Latin1_General_BIN2 AND @field IS NULL
             THROW 50121, N'The corrected value is not acceptable: the value of a class addition is the class itself.', 1;
         DECLARE @problem nvarchar(400) =
-            (SELECT v.problem FROM app.fn_value_check(@etype, @aid, @field, @tt, @col, CASE WHEN @act = N'ADD_CLASS' THEN @nv ELSE @cls END, @chr, @act, @nv) AS v);
+            (SELECT v.problem FROM app.fn_value_check(@etype, @aid, @field, @tt, @col,
+                                                      CASE WHEN @act = N'ADD_CLASS' THEN @nv WHEN @act = N'REPLACE_CLASS' THEN @oldv ELSE @cls END,
+                                                      @chr, @act, @nv) AS v);
         IF @problem IS NOT NULL
         BEGIN
             SET @msg = N'The corrected value is not acceptable: ' + @problem + N'.';
             THROW 50121, @msg, 1;
         END
-        DECLARE @ttype nvarchar(10) = (SELECT t.data_type FROM app.fn_target_current_value(@etype, @aid, @field, @tt, @col, @cls, @chr, @act) AS t);
+        DECLARE @tcls nvarchar(20) = CASE WHEN @act = N'REPLACE_CLASS' THEN @oldv ELSE @cls END;   -- R: is found by the class replaced
+        DECLARE @ttype nvarchar(10) = (SELECT t.data_type FROM app.fn_target_current_value(@etype, @aid, @field, @tt, @col, @tcls, @chr, @act) AS t);
         IF @act = N'SET'
            AND (   ISNULL(@oldv, N'') COLLATE Latin1_General_BIN2 = @nv COLLATE Latin1_General_BIN2
                 OR (@ttype IN (N'DECIMAL', N'INTEGER') AND TRY_CONVERT(decimal(38, 10), @oldv) = TRY_CONVERT(decimal(38, 10), @nv)))
@@ -91,6 +97,8 @@ BEGIN
             SET @cls = @nv;
             SET @tkey = @tt + N'|+' + @nv;
         END
+        IF @act = N'REPLACE_CLASS'
+            SET @cls = @nv;   -- class_name = new_value = the new class; target_key (table|~old class) is unchanged
         SET @key = CONVERT(char(64), HASHBYTES('SHA2_256',
             CONCAT(ISNULL(@rule, N''), NCHAR(31), @etype, NCHAR(31), CAST(@aid AS nvarchar(12)), NCHAR(31),
                    @tkey, NCHAR(31), ISNULL(@oldv, N''), NCHAR(31), @nv)), 2);
@@ -109,8 +117,13 @@ BEGIN
 
     /* ---- write ----------------------------------------------------------------------- */
     DECLARE @event_type nvarchar(24) = CASE WHEN @status = N'NEEDS_VALUE' THEN N'VALUE_PROVIDED' ELSE N'RESUBMITTED' END;
+    DECLARE @why nvarchar(400) = NULLIF(LTRIM(RTRIM(@reason)), N'');
+    DECLARE @prev_why nvarchar(400) = (SELECT r.reason FROM app.change_request AS r WHERE r.request_id = @request_id);
     DECLARE @details nvarchar(max) =
-        (SELECT @curv AS previous_new_value, @newv AS new_value FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+        (SELECT @curv AS previous_new_value, @newv AS new_value,
+                CASE WHEN @why IS NOT NULL AND @why <> @prev_why THEN @prev_why END AS previous_reason,
+                CASE WHEN @why IS NOT NULL AND @why <> @prev_why THEN @why END AS new_reason
+         FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
     DECLARE @own bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     DECLARE @event_id bigint, @ek nvarchar(60), @t nvarchar(200), @b nvarchar(1000);
 
@@ -120,7 +133,8 @@ BEGIN
         UPDATE app.change_request
         SET request_status = N'PENDING_RESPONSIBLE',
             new_value = @newv,
-            class_name = CASE WHEN change_action = N'ADD_CLASS' THEN @cls ELSE class_name END,
+            reason = ISNULL(@why, reason),
+            class_name = CASE WHEN change_action IN (N'ADD_CLASS', N'REPLACE_CLASS') THEN @cls ELSE class_name END,
             deduplication_key = ISNULL(@key, deduplication_key),
             return_recipient_type = NULL,
             return_recipient = NULL,

@@ -37,9 +37,12 @@ describe('rules-model', () => {
     expect(outcomeLabel(null, 'CREATE_REQUEST')).toBe('Not processed yet');
   });
 
-  it('labels the stand-in rules, and says nothing for the real ones', () => {
-    expect(sourceNotice('DEV')).toMatch(/stand-in/);
+  it('labels the stand-in rules as running on the seed (RUL-09), and says nothing for the real ones', () => {
+    expect(sourceNotice('DEV')).toMatch(/stand-in rules engine/);
+    expect(sourceNotice('DEV')).toMatch(/seed/);
+    expect(sourceNotice('DEV')).not.toMatch(/synthetic/);
     expect(sourceNotice(null)).toMatch(/stand-in/);
+    expect(sourceNotice('RULES')).toBeNull();
     expect(sourceNotice('GOLD')).toBeNull();
   });
 

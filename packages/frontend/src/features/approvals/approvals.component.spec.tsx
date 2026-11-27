@@ -356,3 +356,48 @@ describe('S-2 Approvals', () => {
     expect(b.getByText('Location request')).toBeInTheDocument();
   });
 });
+
+describe('MIG-9 wording on the queue', () => {
+  beforeEach(() => {
+    fetchQueue.mockReset();
+    bulkApproveRequests.mockReset();
+    window.location.hash = '#/approvals';
+  });
+  afterEach(() => {
+    window.location.hash = '';
+  });
+
+  it('lists a final approval that waits for gold apart from apply problems, as "Waiting for gold" (D-95)', async () => {
+    fetchQueue.mockResolvedValue(queuePage(mixedRows()));
+    bulkApproveRequests.mockResolvedValue(
+      bulkAnswer([
+        { id: 1, apply: { outcome: 'WAITING', message: 'Waiting for gold.' } },
+        { id: 3, apply: { outcome: 'ERROR', message: 'gold build not reachable' } },
+      ])
+    );
+    render(<Approvals />);
+    await screen.findByRole('link', { name: 'CR-000002' });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bulk approve (2)' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Approve 2 requests?' })).getByRole('button', { name: 'Approve 2 requests' }));
+    const result = within(await screen.findByRole('dialog', { name: 'Bulk approval finished' }));
+    const waiting = result.getByRole('region', { name: 'Approved, waiting for gold' });
+    expect(within(waiting).getByText('CR-000001')).toBeInTheDocument();
+    expect(within(waiting).getByText('Waiting for gold')).toBeInTheDocument();
+    const pending = result.getByRole('region', { name: 'Approved, golden record not updated yet' });
+    expect(within(pending).queryByText('CR-000001')).toBeNull();
+    expect(within(pending).getByText(/gold build not reachable/)).toBeInTheDocument();
+  });
+
+  it('shows the waiting status and a class replacement in plain words (D-95, D-75)', async () => {
+    fetchQueue.mockResolvedValue(
+      queuePage([
+        queueRow(1, { requestStatus: 'APPROVED', changeAction: 'REPLACE_CLASS', oldValue: 'SYN_CLASS_OLD', newValue: 'SYN_CLASS_NEW', targetLabel: 'Replace class SYN_CLASS_OLD' }),
+      ])
+    );
+    render(<Approvals />);
+    const row = (await screen.findByRole('link', { name: 'CR-000001' })).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Approved, waiting for gold')).toBeInTheDocument();
+    expect(within(row).getByText('Replace class: SYN_CLASS_OLD → SYN_CLASS_NEW')).toBeInTheDocument();
+  });
+});

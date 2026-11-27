@@ -113,7 +113,7 @@ BEGIN
         SELECT @outcome = NULL, @req = NULL, @msg = NULL, @o_id = NULL, @o_ref = NULL, @o_out = NULL, @o_rg = NULL, @o_ag = NULL;
         -- APP-5: the mapping lives in app.fn_rule_target_code (also read by the S-5 rule badges)
         SELECT @code = t.target_code, @prop = t.request_value
-        FROM app.fn_rule_target_code(@etype, @ttable, @col, @chr, @cls, @act, @prop) AS t;
+        FROM app.fn_rule_target_code(@etype, @ttable, @col, @chr, @cls, @act, @prop, @cur) AS t;   -- @cur: the class replaced (MIG-9)
 
         IF @code IS NULL
             SELECT @outcome = N'INVALID_TARGET',

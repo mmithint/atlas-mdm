@@ -154,6 +154,11 @@ export interface RelatedRow {
   requestedAtUtc: string | null;
   /** More than 0 is the overlap flag: other open requests on the same target of the same object. */
   otherOpenRequestsSameTarget: number;
+  /** SET, ADD_CLASS or REPLACE_CLASS (D-75), and the values, so a list can say "Replace class: A -> B". Null when the
+   * procedure does not return them. */
+  changeAction: string | null;
+  oldValue: string | null;
+  newValue: string | null;
 }
 
 /** A request about an object (S-5): a related row plus its status group and gold's SAP status. */
@@ -199,8 +204,10 @@ export interface Viewer {
   /** A NEEDS_VALUE request the caller may give its value. */
   canProvideValue: boolean;
   canCancel: boolean;
-  /** An admin may retry the apply of an approved request that is not yet in gold. */
+  /** An admin may retry the apply of an approved request that is not yet in gold (only while a build is connected). */
   canRetryApply: boolean;
+  /** Why an admin's "Retry apply" is greyed out (an APPROVED request while no build is connected, D-95); null otherwise. */
+  retryApplyBlockedReason: string | null;
   returnToType: string | null;
   returnTo: string | null;
   returnToLabel: string | null;
@@ -223,7 +230,7 @@ export interface NotificationRow {
 export interface TargetOption {
   /** The code to send back to createChangeRequest. */
   targetCode: string;
-  /** F (catalogued field), H (header column), C (characteristic) or K (class to add). */
+  /** F (catalogued field), H (header column), C (characteristic), K (class to add) or R (class to replace, D-75). */
   targetKind: string;
   fieldCode: string | null;
   label: string;
@@ -436,6 +443,9 @@ const relatedRow = (r: Row): RelatedRow => ({
   sourceLabel: required(r['source_label']),
   requestedAtUtc: str(r['requested_at_utc']),
   otherOpenRequestsSameTarget: count(r['other_open_requests_same_target']),
+  changeAction: str(r['change_action']),
+  oldValue: str(r['old_value']),
+  newValue: str(r['new_value']),
 });
 
 const objectRequestRow = (r: Row): ObjectRequestRow => ({
@@ -486,6 +496,7 @@ const viewerRow = (r: Row): Viewer => ({
   canProvideValue: on(r['can_provide_value']),
   canCancel: on(r['can_cancel']),
   canRetryApply: on(r['can_retry_apply']),
+  retryApplyBlockedReason: str(r['retry_apply_blocked_reason']),
   returnToType: str(r['return_to_type']),
   returnTo: str(r['return_to']),
   returnToLabel: str(r['return_to_label']),

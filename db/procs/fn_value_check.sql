@@ -14,7 +14,10 @@
      - no value (blank after trimming)
      - ADD_CLASS: the value is not a class of the object's class type, or the class is already assigned, or (a class
        named in the target) the value is another class
-     - longer than the target's length
+     - REPLACE_CLASS (MIG-9, D-75): @class_name is the class BEING REPLACED (the R:<class> target must still be
+       offered, i.e. still assigned); the value (the new class) must be a class of the object's class type that is not
+       assigned
+     - longer than the target's length (not for DATE: SAP's date length 8 is yyyymmdd; MIG-9)
      - DECIMAL: digits with at most one decimal point and an optional leading minus; no more decimals than the
        definition allows (4 when it does not say); INTEGER: digits with an optional leading minus; DATE: yyyy-mm-dd
      - DOMAIN: not an active code of the domain (under the object's parent code) that may be used in a template
@@ -64,7 +67,20 @@ RETURN
                           OR EXISTS (SELECT 1 FROM app.vw_gold_floc_class AS c
                                      WHERE @entity_type = N'FLOC' AND c.atlas_floc_id = @atlas_entity_id AND c.floc_class = v.val))
                     THEN N'class ' + LEFT(v.val, 40) + N' is already assigned'
-                WHEN t.max_length IS NOT NULL AND LEN(v.val) > t.max_length
+                WHEN t.change_action = N'REPLACE_CLASS'
+                     AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class_characteristic_def AS d
+                                     WHERE d.class_type = t.class_type_code AND ISNULL(d.is_currently_valid, 1) = 1
+                                       AND d.class COLLATE Latin1_General_BIN2 = v.val COLLATE Latin1_General_BIN2)
+                    THEN N'"' + LEFT(v.val, 40) + N'" is not a class of class type ' + ISNULL(t.class_type_code, N'?')
+                WHEN t.change_action = N'REPLACE_CLASS'
+                     AND (   EXISTS (SELECT 1 FROM app.vw_gold_equipment_class AS c
+                                     WHERE @entity_type = N'EQUIPMENT' AND c.atlas_equipment_id = @atlas_entity_id AND c.equip_class = v.val)
+                          OR EXISTS (SELECT 1 FROM app.vw_gold_floc_class AS c
+                                     WHERE @entity_type = N'FLOC' AND c.atlas_floc_id = @atlas_entity_id AND c.floc_class = v.val))
+                    THEN N'class ' + LEFT(v.val, 40) + N' is already assigned, so it cannot replace ' + ISNULL(t.class_name, N'the class')
+                -- a DATE is checked by its format below: SAP defines date characteristics with length 8 (yyyymmdd), which
+                -- would refuse every yyyy-mm-dd value (found in MIG-9)
+                WHEN t.max_length IS NOT NULL AND ISNULL(t.data_type, N'') <> N'DATE' AND LEN(v.val) > t.max_length
                     THEN N'the value is longer than ' + CAST(t.max_length AS nvarchar(10)) + N' characters, the length of the field'
                 WHEN t.data_type = N'DECIMAL'
                      AND (   STUFF(v.val, 1, CASE WHEN LEFT(v.val, 1) = N'-' THEN 1 ELSE 0 END, N'') LIKE N'%[^0-9.]%'

@@ -7,6 +7,8 @@
    Retires the version in force (it keeps its rows). Who: can_publish_business_rules - else 50275. 50273 no such rule;
    50277 never inside an open transaction on the real engine. The engine's refusals (stand-in: 50733 no reason, 50741
    nothing in force) come back unchanged.
+   MIG-9: the engine is called with HIS parameters and OUTPUT (handoff v0.3 5.3: @o_status; no @emit_result). The
+   version retired (returned to the function retireRule as before) is the one app.vw_rule_current names before the call.
    Result: ONE row (rule_id, rule_version, status) when @emit_result = 1; always @o_rule_version.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_rule_retire
@@ -33,11 +35,11 @@ BEGIN
     IF @src = N'RULES' AND @@TRANCOUNT > 0
         THROW 50277, N'The rules engine is never called inside an open transaction.', 1;
 
-    DECLARE @ver int, @to datetime2(3) = NULL, @zero bit = 0;
-    EXEC @proc @rule_id = @id, @effective_to_utc = @to, @change_reason = @change_reason, @actor = @by, @emit_result = @zero,
-               @o_rule_version = @ver OUTPUT;
+    DECLARE @ver int = (SELECT rc.rule_version FROM app.vw_rule_current AS rc WHERE rc.rule_id = @id);
+    DECLARE @to datetime2(3) = NULL, @st nvarchar(10);
+    EXEC @proc @rule_id = @id, @effective_to_utc = @to, @change_reason = @change_reason, @actor = @by, @o_status = @st OUTPUT;
 
     SET @o_rule_version = @ver;
     IF @emit_result = 1
-        SELECT @id AS rule_id, @ver AS rule_version, N'RETIRED' AS status;
+        SELECT @id AS rule_id, @ver AS rule_version, ISNULL(@st, N'RETIRED') AS status;
 END

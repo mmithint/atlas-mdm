@@ -1,7 +1,7 @@
 /**
- * The rule editor's writes and the rule runs (MIG-7 / APP-6; FINAL_PLAN_2.0/03 section 4.5, 04 section 5). Until gate G3
- * the procedures behind them call the rules stand-in on the dev mirror; at G3 they call the data engineer's engine and
- * nothing here changes.
+ * The rule editor's writes and the rule runs (MIG-7 / APP-6, MIG-9; PLAN_3.0/03 section 4.5). Until the data engineer's
+ * rules engine lands, the procedures behind them call the app's stand-in engine, which runs over his seed; then they call
+ * his engine with the same parameters (his handoff 5.3) and nothing here changes.
  *
  *   saveRuleDraft    -> app.usp_rule_save_draft   (create a rule, or change its one open draft)
  *   testRule         -> app.usp_rule_test         (run a draft's checks: SQL, tokens, columns, DA-14, fixtures)
@@ -189,6 +189,8 @@ export const ENTITY_TYPES = ['EQUIPMENT', 'FLOC'] as const;
 export const SEVERITIES = ['ERROR', 'WARN'] as const;
 export const REQUEST_MODES = ['CREATE_REQUEST', 'REPORT_ONLY'] as const;
 export const MAX_QUERY = 8000;
+/** What a test fixture expects (rules.rule_fixture.expected_outcome, DA-57). */
+export const FIXTURE_OUTCOMES = ['VIOLATES', 'PASSES'] as const;
 const GROUP = /^[A-Za-z0-9_.\- ]{1,64}$/;
 const CLASS = /^(\*|[A-Za-z0-9_.\-/ ]{1,20})$/;
 
@@ -255,17 +257,21 @@ export function checkDraft(input: DraftInput): CheckedDraft {
   if (classes.length === 0 || classes.length > 50 || !classes.every((c) => typeof c === 'string' && CLASS.test(c.trim()))) {
     throw new InputError('Name 1 to 50 classes (codes of up to 20 characters), or * for every class.');
   }
+  // The data engineer's rules.rule_fixture shape (DA-57): {entity_type, atlas_entity_id, expected_outcome, note}.
   const fixturesText = text('The test fixtures', input.fixturesJson ?? '', 4000);
   if (fixturesText !== '') {
     const fixtures = jsonArray('The test fixtures', fixturesText);
-    const fine = fixtures.every(
-      (f) =>
-        typeof f === 'object' &&
-        f !== null &&
-        Number.isInteger((f as { atlas_entity_id?: unknown }).atlas_entity_id) &&
-        ['BAD', 'GOOD'].includes(String((f as { expect?: unknown }).expect).toUpperCase())
-    );
-    if (!fine || fixtures.length > 50) throw new InputError('Each fixture needs an ATLAS id and BAD or GOOD; at most 50.');
+    const fine = fixtures.every((f) => {
+      if (typeof f !== 'object' || f === null) return false;
+      const x = f as { entity_type?: unknown; atlas_entity_id?: unknown; expected_outcome?: unknown; note?: unknown };
+      return (
+        (x.entity_type === undefined || ENTITY_TYPES.includes(String(x.entity_type).toUpperCase() as (typeof ENTITY_TYPES)[number])) &&
+        Number.isInteger(x.atlas_entity_id) &&
+        FIXTURE_OUTCOMES.includes(String(x.expected_outcome).toUpperCase() as (typeof FIXTURE_OUTCOMES)[number]) &&
+        (x.note === undefined || x.note === null || (typeof x.note === 'string' && x.note.length <= 200))
+      );
+    });
+    if (!fine || fixtures.length > 50) throw new InputError('Each fixture needs an ATLAS id and VIOLATES or PASSES; at most 50.');
   }
   return {
     isNew,

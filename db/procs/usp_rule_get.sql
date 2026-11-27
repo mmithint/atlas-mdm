@@ -3,13 +3,14 @@
                                 screen S-9 (one rule); function getRuleDefinition. Test: db/tests/t_rule_reads.sql
    Single statement per file; CREATE OR ALTER, safe to run again. Reads only.
    Needs: app.fn_rules_source, app.fn_rule_rights (MIG-7), app.vw_rules_business_rule, app.vw_rules_business_rule_class,
-   app.vw_rule_current, app.vw_rule_catalog, app.vw_dq_exception_summary, dev.rules_rule_fixture (MIG-7).
+   app.vw_rule_current, app.vw_rule_catalog, app.vw_dq_exception_summary, app.vw_rules_rule_fixture (MIG-9).
 
    One rule version with its SQL. @rule_version NULL = the version the catalogue shows (in force, else the highest).
    @actor_email: who asks. Reading needs no right; set 5 says what this person may do with the rule (MIG-7).
    Six result sets, always in this order:
-     1  the version: every column of rules.business_rule (query_text in full: this is why the screen reads it through a
-        function and never through the connector), plus is_in_force (the version app.vw_rule_current names) and
+     1  the version: every column of rules.business_rule in his order (query_text in full: this is why the screen reads
+        it through a function and never through the connector; MIG-9 adds test_check_status, test_check_message,
+        fixture_status after test_row_count), plus is_in_force (the version app.vw_rule_current names) and
         test_is_current (tested_hash = query_hash: the test was of exactly this text), rules_source (DEV = the rules
         stand-in, RULES = the data engineer's engine; app.fn_rules_source since MIG-7)
      2  its classes: entity_type, class_code ('*' = every class)
@@ -18,8 +19,9 @@
      4  its last 20 DETECT runs, latest first (app.vw_dq_exception_summary)
      5  (MIG-7) one row: what the caller may do with this rule (app.fn_rule_rights): may_edit, may_preview, may_publish,
         is_admin, and open_draft_version (the DRAFT / TESTED version above the published ones, NULL = none)
-     6  (MIG-7) the shown version's test fixtures (DA-15): atlas_entity_id, expect (BAD | GOOD), note. Until gate G3 they
-        are the stand-in's dev.rules_rule_fixture [INFERRED: the data engineer's table is not named yet]
+     6  (MIG-9) the shown version's test fixtures in his rules.rule_fixture shape (DL-22, DA-57): entity_type,
+        atlas_entity_id, expected_outcome (VIOLATES | PASSES), note; read from app.vw_rules_rule_fixture (the stand-in's
+        storage until his engine lands)
    @only_set (testing aid, NULL = all): only that numbered set, so a test can read it with INSERT ... EXEC.
    Refusals (THROW): 50260 no rule id, or no such rule; 50261 the rule has no such version.
    ===================================================================== */
@@ -44,7 +46,8 @@ BEGIN
     /* 1 */
     IF @only_set IS NULL OR @only_set = 1
     SELECT b.rule_id, b.rule_version, b.rule_name, b.description, b.entity_type, b.severity, b.request_mode, b.query_text,
-           b.query_hash, b.status, b.tested_hash, b.test_row_count, b.tested_by, b.tested_at_utc, b.effective_from_utc,
+           b.query_hash, b.status, b.tested_hash, b.test_row_count, b.test_check_status, b.test_check_message, b.fixture_status,
+           b.tested_by, b.tested_at_utc, b.effective_from_utc,
            b.effective_to_utc, b.owner_group, b.resolution_group, b.change_reason, b.created_by, b.created_at_utc,
            b.updated_by, b.updated_at_utc, b.published_by, b.published_at_utc,
            CAST(CASE WHEN b.rule_version = @in_force THEN 1 ELSE 0 END AS bit)          AS is_in_force,
@@ -90,8 +93,8 @@ BEGIN
 
     /* 6 */
     IF @only_set IS NULL OR @only_set = 6
-    SELECT f.atlas_entity_id, f.expect, f.note
-    FROM dev.rules_rule_fixture AS f
+    SELECT f.entity_type, f.atlas_entity_id, f.expected_outcome, f.note
+    FROM app.vw_rules_rule_fixture AS f
     WHERE f.rule_id = @id AND f.rule_version = @ver
-    ORDER BY f.expect, f.atlas_entity_id;
+    ORDER BY CASE f.expected_outcome WHEN N'VIOLATES' THEN 0 ELSE 1 END, f.entity_type, f.atlas_entity_id;
 END

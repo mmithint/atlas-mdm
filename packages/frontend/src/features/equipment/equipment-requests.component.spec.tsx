@@ -31,9 +31,19 @@ describe('S-5 Requests on this equipment', () => {
     expect(within(first).getByText('Manual request')).toBeInTheDocument();
     expect(within(first).getByText(/17 Nov 2026/)).toBeInTheDocument();
     const second = within(table).getByRole('row', { name: /CR-000003/ });
-    expect(within(second).getByText('Approved, not yet in gold')).toBeInTheDocument();
+    expect(within(second).getByText('Approved, waiting for gold')).toBeInTheDocument();
     expect(within(second).getByText('Rule HEATER_DUTY v1')).toBeInTheDocument();
     expect(screen.queryByText(/Showing/)).toBeNull();
+  });
+
+  it('shows a class replacement as "Replace class: old → new" (D-75)', async () => {
+    fetchEquipmentRequests.mockResolvedValue({
+      totalCount: 1,
+      rows: [requestRow(7, { changeAction: 'REPLACE_CLASS', oldValue: 'SYN_CLASS_OLD', newValue: 'SYN_CLASS_NEW', targetLabel: 'Replace class SYN_CLASS_OLD', fieldCode: null })],
+    });
+    render(<EquipmentRequests entity={{ entityType: 'EQUIPMENT', atlasEntityId: 1 }} reloadKey={0} />);
+    const row = await screen.findByRole('row', { name: /CR-000007/ });
+    expect(within(row).getByText('Replace class: SYN_CLASS_OLD → SYN_CLASS_NEW')).toBeInTheDocument();
   });
 
   it('flags a request that overlaps another open one on the same field, and a request about the location', async () => {

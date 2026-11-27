@@ -3,7 +3,8 @@
                                 (used by app.usp_request_queue and app.usp_request_detail, so the screens' buttons and the
                                 procedures' refusals agree)
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Needs: app.fn_stage_eligibility, app.fn_return_rights, app.fn_requester_rights, app.vw_rules_business_rule. Reads only.
+   Needs: app.fn_stage_eligibility, app.fn_return_rights, app.fn_requester_rights, app.vw_rules_business_rule,
+   app.fn_gold_source. Reads only.
    Tests: db/tests/t_request_approval_rules.sql (every flag below against what the procedures really do).
 
    What may this person do with this request, and why not? The screens show these answers; the procedures still
@@ -23,7 +24,10 @@
      can_cancel              decision-open (NEEDS_VALUE, PENDING_*, RETURNED; 09 section 4.5 conflict set) and the person
                              raised it, is an admin, or (held by a GROUP) is a member of that group. Never once approved:
                              an APPROVED or APPLIED request cannot be withdrawn (the v1 rule would have allowed it)
-     can_retry_apply         APPROVED (approved but not yet in gold: a failed or deferred apply) and the person is an admin
+     can_retry_apply         APPROVED (approved but not yet in gold: a failed or deferred apply), the person is an admin,
+                             and a build is connected (app.fn_gold_source().build_procedure; D-95, MIG-9)
+     retry_apply_blocked_reason  for that admin while no build is connected (BUILD_SOURCE = NONE): "Applied when the data
+                             engineer's build is connected." (the screen greys Retry apply out with it), else NULL
      return_to_type/return_to  where a RETURN goes by default, or, once RETURNED / NEEDS_VALUE, who holds it: the submitter
                              for a field or manual request, the rule's resolution group for a rule request (else the
                              responsible group), the responsible group for another system request; NULL otherwise
@@ -58,10 +62,14 @@ RETURN
                                         WHERE m2.group_key = r.return_recipient AND m2.is_active = 1 AND m2.user_email = ac.a)))
                   THEN 1 ELSE 0 END AS bit)                                                      AS can_cancel,
         CAST(CASE WHEN ac.is_person = 1 AND r.request_status = N'APPROVED' AND r.source_type <> N'NEW_CHARACTERISTIC'
-                   AND ISNULL(me.can_manage_admin, 0) = 1 THEN 1 ELSE 0 END AS bit)              AS can_retry_apply,
+                   AND ISNULL(me.can_manage_admin, 0) = 1 AND gs.build_procedure IS NOT NULL THEN 1 ELSE 0 END AS bit) AS can_retry_apply,
+        CAST(CASE WHEN ac.is_person = 1 AND r.request_status = N'APPROVED' AND r.source_type <> N'NEW_CHARACTERISTIC'
+                   AND ISNULL(me.can_manage_admin, 0) = 1 AND gs.build_procedure IS NULL
+                  THEN N'Applied when the data engineer''s build is connected.' END AS nvarchar(200)) AS retry_apply_blocked_reason,
         CAST(rt.rtype AS nvarchar(10))                                                           AS return_to_type,
         CAST(rt.rrec  AS nvarchar(256))                                                          AS return_to
     FROM app.change_request AS r
+    OUTER APPLY (SELECT TOP (1) g.build_procedure FROM app.fn_gold_source() AS g) AS gs
     CROSS APPLY (SELECT CASE r.request_status WHEN N'PENDING_RESPONSIBLE' THEN N'RESPONSIBLE'
                                               WHEN N'PENDING_ACCOUNTABLE' THEN N'ACCOUNTABLE'
                                               ELSE NULL END AS stage) AS st

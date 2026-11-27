@@ -13,7 +13,7 @@ import {
   valuesFor,
   type TargetChoice,
 } from './request-dialog-model';
-import { FIRED_VALUES, formOptions, target } from './test-fixtures';
+import { FIRED_VALUES, REPLACE_TARGET, formOptions, target } from './test-fixtures';
 
 const ENTITY: EntityRef = { entityType: 'EQUIPMENT', atlasEntityId: -1 };
 
@@ -38,6 +38,20 @@ describe('buildTargetChoices', () => {
       ['C:SYN_HEATER_CLASS:FIRED_UNFIRED', 'CHARACTERISTICS'],
       ['K:SYN_EXTRA', 'CLASSES'],
     ]);
+  });
+
+  it('puts "replace class" (D-75) in the Classes group, with the class now as its current value', () => {
+    const [r] = buildTargetChoices([REPLACE_TARGET()], []);
+    expect(r).toMatchObject({ group: 'CLASSES', changeAction: 'REPLACE_CLASS', current: 'SYN_HEATER_CLASS', valuesFromList: true });
+    expect(valueHint(r!)).toBe('Choose the class that replaces SYN_HEATER_CLASS.');
+    expect(sameValue(r!, 'SYN_HEATER_CLASS')).toBe(true);
+    expect(canSubmit(r!, 'SYN_OTHER_CLASS', 'Wrong class', ['SYN_OTHER_CLASS'])).toBe(true);
+    // the old value sent is the class replaced; the new value is the new class
+    expect(buildCreateArguments(ENTITY, r!, 'SYN_OTHER_CLASS', 'Wrong class')).toMatchObject({
+      targetCode: 'R:SYN_HEATER_CLASS',
+      oldValue: 'SYN_HEATER_CLASS',
+      newValue: 'SYN_OTHER_CLASS',
+    });
   });
 
   it('adds the approval route of a catalogued field', () => {

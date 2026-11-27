@@ -87,7 +87,7 @@ describe('row readers', () => {
     const row = ROW_READERS.catalogRow({ rule_id: 'R', catalog_status: 'PUBLISHED', has_draft: 1, last_run_id: BigInt(-5), valid_run_id: '-4', result_count: 3, tested_at_utc: new Date('2026-11-21T02:00:00Z') });
     expect(row).toMatchObject({ ruleId: 'R', hasDraft: true, lastRunId: '-5', validRunId: '-4', resultCount: 3, testedAtUtc: '2026-11-21T02:00:00.000Z', requestsCreated: null });
     expect(Object.keys(row)).toHaveLength(28);
-    expect(Object.keys(ROW_READERS.versionRow({}))).toHaveLength(28);
+    expect(Object.keys(ROW_READERS.versionRow({}))).toHaveLength(31); // MIG-9: + test_check_status, test_check_message, fixture_status
     expect(Object.keys(ROW_READERS.runRow({}))).toHaveLength(17);
     expect(Object.keys(ROW_READERS.resultRow({}))).toHaveLength(22);
   });
@@ -145,6 +145,31 @@ describe('getRuleDefinition', () => {
     expect(bad.status).toBe('INVALID');
     expect(bad.error).toMatch(/rule id/);
     expect(openPool).not.toHaveBeenCalled();
+  });
+
+  it('MIG-9: maps the test check columns and the fixtures in the data engineer shape (set 6)', async () => {
+    makePool({
+      'app.usp_rule_get': {
+        recordsets: [
+          [{ rule_id: 'SYN_A', rule_version: 1, status: 'TESTED', test_check_status: 'PASSED', test_check_message: null, fixture_status: 'FAILED' }],
+          [],
+          [],
+          [],
+          [{ may_edit: 1, may_preview: 1, may_publish: 0, is_admin: 0, open_draft_version: 1 }],
+          [
+            { entity_type: 'EQUIPMENT', atlas_entity_id: 45, expected_outcome: 'VIOLATES', note: 'must be flagged' },
+            { entity_type: 'EQUIPMENT', atlas_entity_id: 46, expected_outcome: 'PASSES', note: null },
+          ],
+        ],
+      },
+    });
+    const r = await runRuleDefinition('SYN_A', 1, TOKEN, getSqlToken);
+    expect(r.version).toMatchObject({ testCheckStatus: 'PASSED', testCheckMessage: null, fixtureStatus: 'FAILED' });
+    expect(r.fixtures).toEqual([
+      { entityType: 'EQUIPMENT', atlasEntityId: 45, expectedOutcome: 'VIOLATES', note: 'must be flagged' },
+      { entityType: 'EQUIPMENT', atlasEntityId: 46, expectedOutcome: 'PASSES', note: null },
+    ]);
+    expect(r.rights).toMatchObject({ mayEdit: true, openDraftVersion: 1 });
   });
 
   it('passes a refusal through with its number', async () => {

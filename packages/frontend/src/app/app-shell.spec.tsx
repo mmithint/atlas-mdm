@@ -74,16 +74,17 @@ describe('App shell', () => {
     renderShell(async () => PROFILE);
     await screen.findByLabelText('Signed in as');
     expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('aria-current', 'page');
-    expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('title', 'Built in APP-9');
+    expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('title', 'Coming later');
     expect(within(menu()).getByRole('link', { name: /Rules/ })).not.toHaveAttribute('title');
     expect(within(menu()).getByRole('link', { name: /Equipment/ })).not.toHaveAttribute('title');
     expect(within(menu()).getByRole('link', { name: /Approvals/ })).not.toHaveAttribute('title');
   });
 
-  it('shows a placeholder, with the phase, for a screen that is not built yet', async () => {
+  it('shows a placeholder in plain words, without a phase code, for a screen that is not built yet (D-76)', async () => {
     renderShell(async () => PROFILE);
     expect(await screen.findByRole('heading', { level: 1, name: 'Verification' })).toBeInTheDocument();
-    expect(screen.getByText(/It arrives in/)).toHaveTextContent('APP-9');
+    expect(screen.getByText('This screen is not built yet. It is coming later.')).toBeInTheDocument();
+    expect(screen.queryByText(/APP-\d/)).toBeNull();
   });
 
   it('keeps a person without the admin right out of the admin screen', async () => {

@@ -1,6 +1,7 @@
 /**
  * The rule reads behind screen S-9 (APP-5; FINAL_PLAN_2.0/04 section 4 and 5; POC-APP-15: everyone may read the rules
- * and their SQL). Until gate G3 the rules come from the dev mirror (03 section 3.4); the screens say so.
+ * and their SQL). Until the data engineer's rules engine lands, the rules live in the app's stand-in engine (schema dev),
+ * which runs them over his seed (MIG-9, PLAN_3.0/03 section 4.5); the screens say so.
  *
  *   listRules          -> app.usp_rule_catalog   (the catalogue, and what the caller may do in the editor later)
  *   getRuleDefinition  -> app.usp_rule_get       (one version with its SQL text, the versions, the runs; since MIG-7 also
@@ -61,7 +62,7 @@ export interface ListRulesResult {
   errorCode: number | null;
   userId: string | null;
   timing: Timing;
-  /** DEV (the dev mirror's stand-in rules) or GOLD (the data engineer's rules tables). */
+  /** DEV (the app's stand-in engine over the data engineer's seed) or RULES (his rules engine). */
   rulesSource: string | null;
   canEditRules: boolean;
   canPublishRules: boolean;
@@ -84,6 +85,11 @@ export interface RuleVersion {
   status: string | null;
   testedHash: string | null;
   testRowCount: number | null;
+  /** PASSED or FAILED: the three checks of the last test (handoff 7.2; MIG-9). */
+  testCheckStatus: string | null;
+  testCheckMessage: string | null;
+  /** PASSED or FAILED: the fixtures of the last test (MIG-9). */
+  fixtureStatus: string | null;
   testedBy: string | null;
   testedAtUtc: string | null;
   effectiveFromUtc: string | null;
@@ -100,7 +106,7 @@ export interface RuleVersion {
   isInForce: boolean;
   /** The test was of exactly this text (tested_hash = query_hash). */
   testIsCurrent: boolean;
-  /** DEV (the dev mirror's stand-in rules) or GOLD. */
+  /** DEV (the app's stand-in engine) or RULES (the data engineer's). */
   rulesSource: string | null;
 }
 
@@ -154,11 +160,13 @@ export interface RuleRights {
   openDraftVersion: number | null;
 }
 
-/** A known-bad or known-good object the test checks (DA-15; usp_rule_get set 6). */
+/** An object the test checks, in the data engineer's rules.rule_fixture shape (DA-57; usp_rule_get set 6; MIG-9). */
 export interface RuleFixtureRow {
+  /** EQUIPMENT or FLOC. */
+  entityType: string;
   atlasEntityId: number;
-  /** BAD (must be found) or GOOD (must not be found). */
-  expect: string;
+  /** VIOLATES (the rule must flag it) or PASSES (it must not). */
+  expectedOutcome: string;
   note: string | null;
 }
 
@@ -314,6 +322,9 @@ function versionRow(r: Row): RuleVersion {
     status: str(r['status']),
     testedHash: str(r['tested_hash']),
     testRowCount: num(r['test_row_count']),
+    testCheckStatus: str(r['test_check_status']),
+    testCheckMessage: str(r['test_check_message']),
+    fixtureStatus: str(r['fixture_status']),
     testedBy: str(r['tested_by']),
     testedAtUtc: str(r['tested_at_utc']),
     effectiveFromUtc: str(r['effective_from_utc']),
@@ -382,6 +393,15 @@ function resultRow(r: Row): RuleResultRow {
   };
 }
 
+function fixtureRow(r: Row): RuleFixtureRow {
+  return {
+    entityType: str(r['entity_type']) ?? '',
+    atlasEntityId: num(r['atlas_entity_id']) ?? 0,
+    expectedOutcome: str(r['expected_outcome']) ?? '',
+    note: str(r['note']),
+  };
+}
+
 function rightsRow(r: Row | undefined): RuleRights {
   if (!r) return { ...NO_RIGHTS };
   return {
@@ -394,7 +414,7 @@ function rightsRow(r: Row | undefined): RuleRights {
 }
 
 /** Exposed for the unit test: the shapes the procedures must keep. */
-export const ROW_READERS = { catalogRow, versionRow, runRow, resultRow } as const;
+export const ROW_READERS = { catalogRow, versionRow, runRow, resultRow, fixtureRow } as const;
 
 // ---------------------------------------------------------------------------
 // The functions
@@ -474,7 +494,7 @@ export async function runRuleDefinition(
       })),
       runs: (sets[3] ?? []).map(runRow),
       rights: rightsRow(sets[4]?.[0]),
-      fixtures: (sets[5] ?? []).map((f) => ({ atlasEntityId: num(f['atlas_entity_id']) ?? 0, expect: str(f['expect']) ?? '', note: str(f['note']) })),
+      fixtures: (sets[5] ?? []).map(fixtureRow),
     };
   });
 }

@@ -53,8 +53,8 @@ function formFrom(d: RuleDefinition): DraftForm {
     ownerGroup: v.ownerGroup ?? '',
     resolutionGroup: v.resolutionGroup ?? '',
     classes: d.classes.map((c) => c.classCode).join(', ') || '*',
-    badIds: d.fixtures.filter((f) => f.expect === 'BAD').map((f) => f.atlasEntityId).join(', '),
-    goodIds: d.fixtures.filter((f) => f.expect === 'GOOD').map((f) => f.atlasEntityId).join(', '),
+    badIds: d.fixtures.filter((f) => f.expectedOutcome === 'VIOLATES').map((f) => f.atlasEntityId).join(', '),
+    goodIds: d.fixtures.filter((f) => f.expectedOutcome === 'PASSES').map((f) => f.atlasEntityId).join(', '),
     changeReason: '',
   };
 }
@@ -63,7 +63,8 @@ function formFrom(d: RuleDefinition): DraftForm {
  * S-9 rule editor (POC-APP-15, POC-APP-16; MIG-7 / APP-6; V-23): write a rule as one query over the table tokens, save it
  * as a draft, test it (the SQL, the tokens, the contract columns, the checks Oxy asked for and the known-bad and
  * known-good objects), and preview which requests it would create. Publishing is on the rule's page (publishers only).
- * The rule id is fixed after the first save (AC-1). Until gate G3 everything runs on the stand-in copy of the rules engine.
+ * The rule id is fixed after the first save (AC-1). Until the data engineer's engine lands everything runs on the app's
+ * stand-in engine, over his seed (MIG-9).
  */
 export function RuleEditor({ ruleId, myGroups }: { ruleId: string | null; myGroups: readonly string[] }) {
   const state = useLoad(`rule-edit:${ruleId ?? '(new)'}`, () => (ruleId === null ? Promise.resolve(null) : loadForEdit(ruleId)));

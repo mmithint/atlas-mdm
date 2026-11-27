@@ -1,10 +1,19 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { decide, withdraw, retryApply } = vi.hoisted(() => ({ decide: vi.fn(), withdraw: vi.fn(), retryApply: vi.fn() }));
-vi.mock('./request-api', () => ({ decide, withdraw, retryApply }));
+const { decide, withdraw, retryApply, resubmit, fetchValueRules } = vi.hoisted(() => ({
+  decide: vi.fn(),
+  withdraw: vi.fn(),
+  retryApply: vi.fn(),
+  resubmit: vi.fn(),
+  fetchValueRules: vi.fn(),
+}));
+vi.mock('./request-api', () => ({ decide, withdraw, retryApply, resubmit, fetchValueRules }));
 
 import { DecisionPanel, type DecisionPanelProps } from './decision-panel.component';
+import { buildTargetChoices } from '../equipment/request-dialog-model';
+import { FIRED_TARGET, FIRED_VALUES, formOptions } from '../equipment/test-fixtures';
+
 import { checkRows, detailRow, returnCandidates, viewer } from './request-fixtures';
 
 const onDone = vi.fn();
@@ -20,6 +29,9 @@ beforeEach(() => {
   decide.mockReset();
   withdraw.mockReset();
   retryApply.mockReset();
+  resubmit.mockReset();
+  fetchValueRules.mockReset();
+  fetchValueRules.mockResolvedValue({ target: null, values: [], problem: null });
   onDone.mockReset();
 });
 
@@ -116,7 +128,7 @@ describe('Approve', () => {
   it('says it is the final approval at the accountable stage', () => {
     renderPanel({ request: detailRow({ requestStatus: 'PENDING_ACCOUNTABLE', approvalStage: 'ACCOUNTABLE' }), viewer: viewer({ stage: 'ACCOUNTABLE' }) });
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    expect(within(dialog()).getByText(/final approval.*golden record is updated/)).toBeInTheDocument();
+    expect(within(dialog()).getByText(/final approval.*while the data engineer's build is not connected, it waits for it/)).toBeInTheDocument();
   });
 
   it('sends the comment when there is one, trimmed', async () => {
@@ -299,6 +311,16 @@ describe('retry apply (MIG-4, admins)', () => {
     expect(screen.queryByRole('button', { name: 'Retry apply in gold' })).toBeNull();
   });
 
+  it("is greyed out with the server's reason while no build is connected (D-95), and calls nothing", () => {
+    const reason = "Applied when the data engineer's build is connected.";
+    renderPanel({ request: detailRow({ requestStatus: 'APPROVED' }), viewer: viewer({ canRetryApply: false, retryApplyBlockedReason: reason }) });
+    const button = screen.getByRole('button', { name: 'Retry apply in gold' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(`Retry apply is off: ${reason}`);
+    fireEvent.click(button);
+    expect(retryApply).not.toHaveBeenCalled();
+  });
+
   it('applies again and reports the new status', async () => {
     retryApply.mockResolvedValue({ outcome: 'APPLIED', newStatus: 'APPLIED', message: 'Applied in gold; waiting for SAP (PendingSAP).' });
     renderPanel({ request: detailRow({ requestStatus: 'APPROVED' }), viewer: viewer({ canRetryApply: true }) });
@@ -321,6 +343,109 @@ describe('retry apply (MIG-4, admins)', () => {
     renderPanel({ request: detailRow({ requestStatus: 'APPROVED' }), viewer: viewer({ canRetryApply: true }) });
     fireEvent.click(screen.getByRole('button', { name: 'Retry apply in gold' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Only an admin/);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe('resubmit and provide value (REQ-07, D-76)', () => {
+  const returned = () => detailRow({ requestStatus: 'RETURNED', approvalStage: null });
+  const needsValue = () =>
+    detailRow({ requestStatus: 'NEEDS_VALUE', approvalStage: null, fieldCode: null, className: 'SYN_HEATER_CLASS', characteristicName: 'FIRED_UNFIRED', oldValue: 'FIRED', newValue: null });
+  const sent = (over: Record<string, unknown> = {}) => ({ requestId: 12, requestRef: 'CR-000012', newStatus: 'PENDING_RESPONSIBLE', newValue: 'SYNTHETIC MFR C', ...over });
+
+  it('offers neither when the server allows neither', () => {
+    renderPanel();
+    expect(screen.queryByRole('button', { name: 'Resubmit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Provide value' })).toBeNull();
+  });
+
+  it('offers Resubmit for a returned request the person holds, and Provide value (only) for a request that needs a value', () => {
+    const { unmount } = renderPanel({ request: returned(), viewer: viewer({ canResubmit: true }) });
+    expect(screen.getByRole('button', { name: 'Resubmit' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Provide value' })).toBeNull();
+    unmount();
+    renderPanel({ request: needsValue(), viewer: viewer({ canResubmit: true, canProvideValue: true }) });
+    expect(screen.getByRole('button', { name: 'Provide value' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Resubmit' })).toBeNull();
+  });
+
+  it('resubmits a corrected value with a comment after the confirm step, and reports where it went', async () => {
+    resubmit.mockResolvedValue(sent());
+    renderPanel({ request: returned(), viewer: viewer({ canResubmit: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    expect(within(dialog()).getByRole('heading', { name: 'Resubmit CR-000012' })).toBeInTheDocument();
+    expect(within(dialog()).getByText(/sends the request back to/)).toHaveTextContent('SYN-RESPONSIBLE-GROUP');
+    const value = await within(dialog()).findByLabelText('Corrected value (optional)');
+    expect(fetchValueRules).toHaveBeenCalledWith(expect.objectContaining({ requestId: 12 }));
+    fireEvent.change(value, { target: { value: ' SYNTHETIC MFR C ' } });
+    fireEvent.change(within(dialog()).getByLabelText('Comment (optional, kept in the history)'), { target: { value: 'checked the nameplate' } });
+    const reason = within(dialog()).getByLabelText('Reason for the change');
+    expect(reason).toHaveValue('Nameplate photo shows a different maker');
+    fireEvent.change(reason, { target: { value: ' Nameplate photo shows maker C ' } });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Resubmit' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(resubmit).toHaveBeenCalledWith(12, 'SYNTHETIC MFR C', 'checked the nameplate', 'Nameplate photo shows maker C');
+    expect(onDone.mock.calls[0]?.[0]).toMatchObject({ tone: 'success', title: expect.stringMatching(/resubmitted.*SYN-RESPONSIBLE-GROUP/) });
+  });
+
+  it('keeps the proposed value when the box is left empty', async () => {
+    resubmit.mockResolvedValue(sent({ newValue: 'SYNTHETIC MFR B' }));
+    renderPanel({ request: returned(), viewer: viewer({ canResubmit: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    await within(dialog()).findByLabelText('Corrected value (optional)');
+    expect(within(dialog()).getByText(/Leave it empty to keep SYNTHETIC MFR B/)).toBeInTheDocument();
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Resubmit' }));
+    // the reason was left as it is: nothing is sent for it, so the request keeps its reason
+    await waitFor(() => expect(resubmit).toHaveBeenCalledWith(12, '', '', ''));
+  });
+
+  it('checks a typed value by the field rules of the request dialog before sending', async () => {
+    const duty = buildTargetChoices(formOptions().targets, []).find((c) => c.targetCode === 'F:HEAT_DUTY') ?? null;
+    fetchValueRules.mockResolvedValue({ target: duty, values: [], problem: null });
+    renderPanel({ request: returned(), viewer: viewer({ canResubmit: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    const value = await within(dialog()).findByLabelText('Corrected value (optional)');
+    fireEvent.change(value, { target: { value: 'abc' } });
+    expect(within(dialog()).getByText(/Enter a number/)).toBeInTheDocument();
+    expect(within(dialog()).getByRole('button', { name: 'Resubmit' })).toBeDisabled();
+    fireEvent.change(value, { target: { value: '3.25' } });
+    expect(within(dialog()).getByRole('button', { name: 'Resubmit' })).toBeEnabled();
+  });
+
+  it('provides a value from the list of a list field; Send stays off until one is chosen', async () => {
+    const [fired] = buildTargetChoices([FIRED_TARGET()], []);
+    fetchValueRules.mockResolvedValue({ target: fired, values: FIRED_VALUES(), problem: null });
+    resubmit.mockResolvedValue(sent({ newValue: 'UNFIRED' }));
+    renderPanel({ request: needsValue(), viewer: viewer({ canResubmit: true, canProvideValue: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Provide value' }));
+    expect(within(dialog()).getByRole('heading', { name: 'Provide the value for CR-000012' })).toBeInTheDocument();
+    const value = await within(dialog()).findByLabelText('Value (required)');
+    expect(value.tagName).toBe('SELECT');
+    expect(within(value).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a value', 'FIRED (Fired)', 'UNFIRED (Unfired)']);
+    expect(within(dialog()).getByRole('button', { name: 'Send the value' })).toBeDisabled();
+    fireEvent.change(value, { target: { value: 'UNFIRED' } });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Send the value' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(resubmit).toHaveBeenCalledWith(12, 'UNFIRED', '', '');
+    expect(onDone.mock.calls[0]?.[0]).toMatchObject({ title: expect.stringMatching(/The value was provided/), detail: 'Proposed value: UNFIRED.' });
+  });
+
+  it('falls back to free text when the field rules cannot be read, and says the server checks the value', async () => {
+    fetchValueRules.mockResolvedValue({ target: null, values: [], problem: 'permission denied' });
+    renderPanel({ request: needsValue(), viewer: viewer({ canResubmit: true, canProvideValue: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Provide value' }));
+    const value = await within(dialog()).findByLabelText('Value (required)');
+    expect(value.tagName).toBe('INPUT');
+    expect(within(dialog()).getByText(/could not be read \(permission denied\); the server checks the value/)).toBeInTheDocument();
+  });
+
+  it("shows the server's refusal inside the dialog and keeps it open", async () => {
+    resubmit.mockRejectedValue(new Error('Another open request proposes a different value for the same target.'));
+    renderPanel({ request: returned(), viewer: viewer({ canResubmit: true }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    await within(dialog()).findByLabelText('Corrected value (optional)');
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Resubmit' }));
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent(/It was not sent.*different value/);
     expect(onDone).not.toHaveBeenCalled();
   });
 });

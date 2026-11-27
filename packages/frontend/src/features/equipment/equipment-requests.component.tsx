@@ -3,7 +3,7 @@ import { badge, card } from '@/components/ui';
 import { hrefFor } from '@/app/router';
 import { useLoad } from '@/hooks/use-load';
 import { BLANK, formatUtc, orBlank } from '@/lib/format';
-import { sapStatusText, statusBadge } from '@/lib/request-status';
+import { sapStatusText, statusBadge, targetText } from '@/lib/request-status';
 
 import { fetchEquipmentRequests, type EntityRef, type RelatedRequestRow } from './change-request-api';
 
@@ -71,7 +71,7 @@ function RequestsTable({ rows, totalCount, entity }: { rows: readonly RelatedReq
                   </th>
                   <td className="px-300 py-200">
                     <span className="flex flex-wrap items-center gap-200">
-                      {r.targetLabel || r.fieldCode || BLANK}
+                      {targetText(r) || BLANK}
                       {onLocation ? (
                         <span className={badge.neutral} title="This request is about the functional location, not the equipment itself">
                           location

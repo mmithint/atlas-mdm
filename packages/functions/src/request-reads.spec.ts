@@ -184,6 +184,9 @@ const relatedRaw = (over: Record<string, unknown> = {}): Record<string, unknown>
   source_label: 'Field submission',
   requested_at_utc: new Date('2026-11-16T09:00:00Z'),
   other_open_requests_same_target: 1,
+  change_action: 'SET',
+  old_value: 'SYNTHETIC MFR A',
+  new_value: 'SYNTHETIC MFR B',
   ...over,
 });
 
@@ -559,6 +562,7 @@ describe('getRequestDetail', () => {
           can_provide_value: 0,
           can_cancel: 1,
           can_retry_apply: 1,
+          retry_apply_blocked_reason: null,
           return_to_type: 'USER',
           return_to: 'someone.else@example.test',
           return_to_label: 'Someone Else',
@@ -631,6 +635,9 @@ describe('getRequestDetail', () => {
         sourceLabel: 'Field submission',
         requestedAtUtc: '2026-11-16T09:00:00.000Z',
         otherOpenRequestsSameTarget: 1,
+        changeAction: 'SET',
+        oldValue: 'SYNTHETIC MFR A',
+        newValue: 'SYNTHETIC MFR B',
       },
     ]);
     expect(r.route).toEqual({ routeId: 4, entityType: 'EQUIPMENT', requestAction: 'UPDATE', fieldOrCharacteristic: '*', classScope: 'ANY', responsibleRole: 'Operations-IOC', accountableRole: 'SAPBusinessSupport' });
@@ -661,6 +668,7 @@ describe('getRequestDetail', () => {
       canProvideValue: false,
       canCancel: true,
       canRetryApply: true,
+      retryApplyBlockedReason: null,
       returnToType: 'USER',
       returnTo: 'someone.else@example.test',
       returnToLabel: 'Someone Else',
@@ -692,6 +700,34 @@ describe('getRequestDetail', () => {
     expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canDecide: false, canApprove: false, canProvideValue: false, canRetryApply: false });
     makePool({ 'app.usp_request_detail': viewer(null) });
     expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canDecide: false, canApprove: false });
+  });
+
+  it('passes why an admin may not retry the apply yet (D-95: no build connected)', async () => {
+    const reason = "Applied when the data engineer's build is connected.";
+    makePool({
+      'app.usp_request_detail': sets([detailRowRaw()], [], [], [], [], [], [{ can_retry_apply: 0, retry_apply_blocked_reason: reason }], []),
+    });
+    expect((await runRequestDetail(41, TOKEN, getSqlToken)).viewer).toMatchObject({ canRetryApply: false, retryApplyBlockedReason: reason });
+  });
+
+  it('maps the change action and both values of a related request (a class replacement, D-75)', async () => {
+    makePool({
+      'app.usp_request_detail': sets(
+        [detailRowRaw()],
+        [],
+        [relatedRaw({ change_action: 'REPLACE_CLASS', old_value: 'SYN_CLASS_OLD', new_value: 'SYN_CLASS_NEW', target_label: 'Replace class SYN_CLASS_OLD' })],
+        [],
+        [],
+        [],
+        [],
+        []
+      ),
+    });
+    expect((await runRequestDetail(41, TOKEN, getSqlToken)).related[0]).toMatchObject({
+      changeAction: 'REPLACE_CLASS',
+      oldValue: 'SYN_CLASS_OLD',
+      newValue: 'SYN_CLASS_NEW',
+    });
   });
 });
 
@@ -807,6 +843,44 @@ describe('getRequestFormOptions', () => {
     ]);
   });
 
+  it('maps a "replace class" target (R, REPLACE_CLASS, D-75) and its class list', async () => {
+    makePool({
+      'app.usp_request_form_options': sets(
+        [
+          {
+            ...targetRaw,
+            target_code: 'R:SYN_CLASS_OLD',
+            target_kind: 'R',
+            label: 'Replace class SYN_CLASS_OLD',
+            target_table: 'equipment_class',
+            class_name: 'SYN_CLASS_OLD',
+            characteristic_name: null,
+            change_action: 'REPLACE_CLASS',
+            data_type: 'CLASS',
+            max_length: null,
+            list_source: 'CLASS',
+            current_value: 'SYN_CLASS_OLD',
+            display_group: 'CLASSES',
+          },
+        ],
+        [{ target_code: 'R:SYN_CLASS_OLD', value: 'SYN_CLASS_NEW', description: 'Synthetic new class', sort_order: 1 }],
+        [{ can_submit: 1, is_admin: 1 }]
+      ),
+    });
+    const r = await runRequestFormOptions(ENTITY, TOKEN, getSqlToken);
+    expect(r.targets[0]).toMatchObject({
+      targetCode: 'R:SYN_CLASS_OLD',
+      targetKind: 'R',
+      className: 'SYN_CLASS_OLD',
+      characteristicName: null,
+      changeAction: 'REPLACE_CLASS',
+      dataType: 'CLASS',
+      listSource: 'CLASS',
+      currentValue: 'SYN_CLASS_OLD',
+    });
+    expect(r.values).toEqual([{ targetCode: 'R:SYN_CLASS_OLD', value: 'SYN_CLASS_NEW', description: 'Synthetic new class', order: 1 }]);
+  });
+
   it('treats a person row that is missing as no rights', async () => {
     makePool({ 'app.usp_request_form_options': sets([], [], []) });
     expect(await runRequestFormOptions(ENTITY, TOKEN, getSqlToken)).toMatchObject({ ok: true, canSubmit: false, isAdmin: false, targets: [], values: [] });
@@ -838,6 +912,18 @@ describe('getEquipmentRequests', () => {
     expect(r.rows).toHaveLength(2);
     expect(r.rows[0]).toMatchObject({ requestId: 40, isOpen: true, statusGroup: 'OPEN', sapStatus: null, otherOpenRequestsSameTarget: 1 });
     expect(r.rows[1]).toMatchObject({ requestId: 39, requestStatus: 'APPLIED', isOpen: false, statusGroup: 'SAP_FLOW', sapStatus: 'PendingSAP', entityType: 'FLOC', atlasEntityId: -1007 });
+  });
+
+  it('maps the change action and both values of each row (a class replacement, D-75)', async () => {
+    makePool({
+      'app.usp_equipment_requests': sets(
+        [{ total_count: 2 }],
+        [relatedRaw({ change_action: 'REPLACE_CLASS', old_value: 'SYN_CLASS_OLD', new_value: 'SYN_CLASS_NEW', status_group: 'OPEN', sap_status: null }), relatedRaw({ request_id: 39, change_action: null, old_value: null, new_value: null })]
+      ),
+    });
+    const r = await runEquipmentRequests(ENTITY, TOKEN, getSqlToken);
+    expect(r.rows[0]).toMatchObject({ changeAction: 'REPLACE_CLASS', oldValue: 'SYN_CLASS_OLD', newValue: 'SYN_CLASS_NEW' });
+    expect(r.rows[1]).toMatchObject({ changeAction: null, oldValue: null, newValue: null });
   });
 
   it('answers an unknown object with no rows', async () => {

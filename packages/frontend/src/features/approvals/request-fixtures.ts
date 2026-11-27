@@ -102,6 +102,9 @@ export function relatedRow(n: number, over: Partial<RelatedRow> = {}): RelatedRo
     sourceLabel: 'Field submission',
     requestedAtUtc: '2026-11-16T08:00:00.000Z',
     otherOpenRequestsSameTarget: 0,
+    changeAction: 'SET',
+    oldValue: 'SYN-MODEL-1',
+    newValue: 'SYN-MODEL-2',
     ...over,
   };
 }
@@ -162,6 +165,7 @@ export function viewer(over: Partial<Viewer> = {}): Viewer {
     canProvideValue: false,
     canCancel: false,
     canRetryApply: false,
+    retryApplyBlockedReason: null,
     returnToType: 'USER',
     returnTo: 't3.requester@example.test',
     returnToLabel: 'T3 requester',

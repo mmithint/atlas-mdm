@@ -2,7 +2,7 @@
    app.usp_ingest_gold_events   MIG-4; FINAL_PLAN_2.0/03 sections 5 and 6.2 (handoff 5.4, H-17, Q-G06); tables 09 section 8
                                 Tests: db/tests/t_ingest_gold_events.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
-   Needs: app.fn_gold_source, app.fn_requester_rights, app.vw_gold_sync_event, app.vw_gold_applied_change,
+   Needs: app.fn_gold_source, app.fn_gold_event_status, app.fn_requester_rights, app.vw_gold_sync_event, app.vw_gold_applied_change,
    app.vw_gold_equipment, app.vw_gold_floc, app.vw_gold_population_member, app.gold_event_watermark,
    app.gold_event_ingest, app.usp_notification_enqueue.
 
@@ -18,16 +18,24 @@
      5  per event, one outcome in app.gold_event_ingest (primary key source + event id: an event is never read twice):
           DUPLICATE          the app already wrote this event from the REQUEST answer: same request, same event type
                              (APPLIED, STALE; ERROR matches APPLY_FAILED) and same build run (H-17). Nothing written
-          STATUS_CHANGED     a transition of 03 section 5: the request's status, last_build_run_id, closed_at_utc, and
-                             one change_request_event with the gold event id and build run (time = the gold event's)
+          STATUS_CHANGED     a transition of 03 section 5 (since MIG-9 decided by app.fn_gold_event_status): the request's
+                             status, last_build_run_id, closed_at_utc, and one change_request_event with the gold event id
+                             and build run (time = the gold event's)
                              APPLIED      APPROVED -> APPLIED, or ATLAS_ONLY (closed) when gold's applied change is AtlasOnly
+                             CREATED      (MIG-9, D-98) the same for a CREATE_EQUIPMENT request, written as an APPLIED event;
+                                          the request takes the new heater's ATLAS id (the event's atlas_entity_id)
                              STALE        APPROVED -> STALE (closed; the requester is told)
                              SUBMITTED    APPLIED, SAP_REJECTED -> SUBMITTED
                              SAP_VERIFIED APPLIED, SUBMITTED, SAP_MISMATCH, SAP_REJECTED -> SAP_VERIFIED (closed; requester told)
                              SAP_MISMATCH APPLIED, SUBMITTED -> SAP_MISMATCH (requester and accountable group told)
                              SAP_REJECTED SUBMITTED -> SAP_REJECTED (requester and accountable group told)
                              SUPERSEDED   APPROVED, APPLIED, SUBMITTED, SAP_MISMATCH, SAP_REJECTED -> SUPERSEDED (closed)
-          RECORDED           SAP_DATA_CHANGED: a SAP_DATA_CHANGED event (status unchanged) on every decision-open request
+          RECORDED           (MIG-9, D-98) EXPORT_HELD on an APPLIED or SUBMITTED request: an EXPORT_HELD event with the
+                             reason, status unchanged; MATCH_CANDIDATE on a create request (named by change_request_id,
+                             else the create request whose ATLAS id is the event's related_atlas_entity_id [INFERRED, DA-59]):
+                             a MATCH_CANDIDATE event with the SAP equipment number, status unchanged. The two related ids
+                             are kept in app.gold_event_ingest.
+                             SAP_DATA_CHANGED: a SAP_DATA_CHANGED event (status unchanged) on every decision-open request
                              for the same target of the same object (its old value may now be wrong); subscribers with
                              topic SAP_CHANGES whose scope matches get SUBSCRIBED_CHANGE
           NO_REQUEST         the event names no request (or SAP_DATA_CHANGED found no open request)
@@ -80,12 +88,13 @@ BEGIN
         change_request_id bigint NULL, entity_type nvarchar(10) NULL, atlas_entity_id int NULL, target_table nvarchar(64) NULL,
         column_name nvarchar(128) NULL, class_name nvarchar(20) NULL, characteristic_name nvarchar(30) NULL,
         old_value nvarchar(400) NULL, new_value nvarchar(400) NULL, export_batch_id int NULL, build_run_id int NULL,
-        occurred_at_utc datetime2(3) NOT NULL, message nvarchar(400) NULL
+        occurred_at_utc datetime2(3) NOT NULL, message nvarchar(400) NULL,
+        related_atlas_entity_id int NULL, related_equipment_number bigint NULL
     );
 
     DECLARE @i int, @n int, @eid bigint, @type nvarchar(24), @cr bigint, @etype nvarchar(10), @aid int, @ttable nvarchar(64),
             @col nvarchar(128), @cls nvarchar(20), @chr nvarchar(30), @oldv nvarchar(400), @newv nvarchar(400), @xb int, @run int,
-            @at datetime2(3), @gmsg nvarchar(400);
+            @at datetime2(3), @gmsg nvarchar(400), @rel_aid int, @rel_eq bigint, @act nvarchar(16), @evt nvarchar(24), @writes bit;
     DECLARE @from nvarchar(24), @to nvarchar(24), @lands nvarchar(24), @outcome nvarchar(20), @rev bigint, @sync nvarchar(12),
             @closed bit, @details nvarchar(max), @ref nvarchar(12), @by_req nvarchar(256), @ag nvarchar(64), @label nvarchar(100),
             @what nvarchar(60), @ek nvarchar(60), @t nvarchar(200), @b nvarchar(1000), @mail nvarchar(256), @topic nvarchar(30),
@@ -101,10 +110,11 @@ BEGIN
 
         /* ---- 4 the events not read yet ------------------------------------------------------ */
         INSERT INTO @ev (event_id, event_type, change_request_id, entity_type, atlas_entity_id, target_table, column_name, class_name,
-                         characteristic_name, old_value, new_value, export_batch_id, build_run_id, occurred_at_utc, message)
+                         characteristic_name, old_value, new_value, export_batch_id, build_run_id, occurred_at_utc, message,
+                         related_atlas_entity_id, related_equipment_number)
         SELECT TOP (@batch) e.event_id, e.event_type, e.change_request_id, e.entity_type, e.atlas_entity_id, e.target_table,
                e.column_name, e.class_name, e.characteristic_name, e.old_value, e.new_value, e.export_batch_id, e.build_run_id,
-               e.occurred_at_utc, e.message
+               e.occurred_at_utc, e.message, e.related_atlas_entity_id, e.related_equipment_number
         FROM app.vw_gold_sync_event AS e
         WHERE e.event_id > @last
         ORDER BY e.event_id;
@@ -117,7 +127,8 @@ BEGIN
             SELECT @eid = e.event_id, @type = e.event_type, @cr = e.change_request_id, @etype = e.entity_type, @aid = e.atlas_entity_id,
                    @ttable = e.target_table, @col = e.column_name, @cls = e.class_name, @chr = e.characteristic_name,
                    @oldv = e.old_value, @newv = e.new_value, @xb = e.export_batch_id, @run = e.build_run_id,
-                   @at = e.occurred_at_utc, @gmsg = e.message
+                   @at = e.occurred_at_utc, @gmsg = e.message,
+                   @rel_aid = e.related_atlas_entity_id, @rel_eq = e.related_equipment_number
             FROM @ev AS e WHERE e.seq = @i;
             SET @read += 1;
             SET @last = @eid;
@@ -127,7 +138,7 @@ BEGIN
                 SAVE TRANSACTION ingest_event;
                 BEGIN TRY
                     SELECT @outcome = NULL, @rev = NULL, @from = NULL, @to = NULL, @lands = NULL, @sync = NULL, @ref = NULL,
-                           @by_req = NULL, @ag = NULL, @label = NULL, @what = NULL;
+                           @by_req = NULL, @ag = NULL, @label = NULL, @what = NULL, @act = NULL, @evt = NULL, @writes = NULL;
 
                     IF @type = N'SAP_DATA_CHANGED'
                     BEGIN
@@ -183,12 +194,20 @@ BEGIN
                             DELETE FROM @subs WHERE email = @sub;
                         END
                     END
-                    ELSE IF @cr IS NULL
-                        SET @outcome = N'NO_REQUEST';
                     ELSE
                     BEGIN
+                        /* MATCH_CANDIDATE without a request id: the create request whose new heater is the related ATLAS row
+                           (DA-59 asks him to confirm which field holds what) [INFERRED] */
+                        IF @cr IS NULL AND @type = N'MATCH_CANDIDATE' AND @rel_aid IS NOT NULL
+                            SET @cr = (SELECT TOP (1) r.request_id FROM app.change_request AS r
+                                       WHERE r.change_action = N'CREATE_EQUIPMENT' AND r.atlas_entity_id = @rel_aid
+                                       ORDER BY r.request_id DESC);
+                        IF @cr IS NULL
+                            SET @outcome = N'NO_REQUEST';
+                        ELSE
+                        BEGIN
                         SELECT @from = r.request_status, @ref = r.request_ref, @by_req = r.requested_by, @ag = r.accountable_group,
-                               @label = r.target_label,
+                               @label = r.target_label, @act = r.change_action,
                                @what = ISNULL(CAST(r.equipment_number AS nvarchar(20)), ISNULL(r.functional_location, N'a new record'))
                         FROM app.change_request AS r WHERE r.request_id = @cr;
 
@@ -196,56 +215,55 @@ BEGIN
                             SET @outcome = N'UNKNOWN_REQUEST';
                         ELSE
                         BEGIN
-                            /* the event the app already wrote from the REQUEST answer (H-17) */
+                            /* the event the app already wrote from the REQUEST answer (H-17); gold's CREATED is written as APPLIED */
                             SELECT TOP (1) @rev = x.event_id
                             FROM app.change_request_event AS x
                             WHERE x.request_id = @cr AND x.gold_event_id IS NULL AND @run IS NOT NULL AND x.gold_build_run_id = @run
-                              AND x.event_type = CASE @type WHEN N'ERROR' THEN N'APPLY_FAILED' ELSE @type END
-                              AND @type IN (N'APPLIED', N'STALE', N'ERROR')
+                              AND x.event_type = CASE @type WHEN N'ERROR' THEN N'APPLY_FAILED' WHEN N'CREATED' THEN N'APPLIED' ELSE @type END
+                              AND @type IN (N'APPLIED', N'CREATED', N'STALE', N'ERROR')
                             ORDER BY x.event_id;
                             IF @rev IS NOT NULL
                                 SET @outcome = N'DUPLICATE';
                             ELSE
                             BEGIN
-                                IF @type = N'APPLIED'
+                                IF @type IN (N'APPLIED', N'CREATED')
                                     SET @sync = (SELECT a.sync_status FROM app.vw_gold_applied_change AS a WHERE a.change_request_id = @cr);
-                                SET @lands = CASE @type WHEN N'APPLIED' THEN CASE WHEN @sync = N'AtlasOnly' THEN N'ATLAS_ONLY' ELSE N'APPLIED' END
-                                                        WHEN N'ERROR' THEN NULL ELSE @type END;
-                                SET @to = CASE
-                                    WHEN @type = N'APPLIED'      AND @from = N'APPROVED' THEN @lands
-                                    WHEN @type = N'STALE'        AND @from = N'APPROVED' THEN N'STALE'
-                                    WHEN @type = N'SUBMITTED'    AND @from IN (N'APPLIED', N'SAP_REJECTED') THEN N'SUBMITTED'
-                                    WHEN @type = N'SAP_VERIFIED' AND @from IN (N'APPLIED', N'SUBMITTED', N'SAP_MISMATCH', N'SAP_REJECTED') THEN N'SAP_VERIFIED'
-                                    WHEN @type = N'SAP_MISMATCH' AND @from IN (N'APPLIED', N'SUBMITTED') THEN N'SAP_MISMATCH'
-                                    WHEN @type = N'SAP_REJECTED' AND @from = N'SUBMITTED' THEN N'SAP_REJECTED'
-                                    WHEN @type = N'SUPERSEDED'   AND @from IN (N'APPROVED', N'APPLIED', N'SUBMITTED', N'SAP_MISMATCH', N'SAP_REJECTED') THEN N'SUPERSEDED'
-                                    ELSE NULL END;
-                                SET @closed = CASE WHEN @to IN (N'ATLAS_ONLY', N'STALE', N'SAP_VERIFIED', N'SUPERSEDED') THEN 1 ELSE 0 END;
+                                /* the transition table lives in app.fn_gold_event_status (03 section 5; D-98) */
+                                SELECT @to = f.new_status, @evt = f.event_type, @outcome = f.outcome, @closed = f.is_closed, @writes = f.writes_event
+                                FROM app.fn_gold_event_status(@type, @from, @act, @sync) AS f;
 
                                 IF @to IS NOT NULL
                                 BEGIN
                                     UPDATE app.change_request
                                     SET request_status = @to, last_build_run_id = ISNULL(@run, last_build_run_id),
+                                        /* a created heater: the request now names its new ATLAS id (D-98, 03 section 4.7) */
+                                        atlas_entity_id = CASE WHEN @type = N'CREATED' AND change_action = N'CREATE_EQUIPMENT' AND atlas_entity_id IS NULL
+                                                               THEN @aid ELSE atlas_entity_id END,
                                         closed_at_utc = CASE WHEN @closed = 1 THEN SYSUTCDATETIME() ELSE closed_at_utc END,
                                         updated_at_utc = SYSUTCDATETIME()
                                     WHERE request_id = @cr AND request_status = @from;
-                                    SET @outcome = CASE WHEN @@ROWCOUNT = 1 THEN N'STATUS_CHANGED' ELSE N'IGNORED_TRANSITION' END;
+                                    IF @@ROWCOUNT <> 1
+                                        SELECT @outcome = N'IGNORED_TRANSITION', @evt = N'GOLD_ERROR', @writes = 1;
                                 END
-                                ELSE
-                                    SET @outcome = N'IGNORED_TRANSITION';
 
-                                IF @outcome = N'STATUS_CHANGED' OR (@outcome = N'IGNORED_TRANSITION' AND (@lands IS NULL OR @lands <> @from))
+                                IF @writes = 1
                                 BEGIN
                                     SET @details = (SELECT @src AS source_key, @type AS gold_event_type, @outcome AS outcome, @sync AS sync_status,
-                                                           @oldv AS old_value, @newv AS new_value, @xb AS export_batch_id, @gmsg AS message
+                                                           @oldv AS old_value, @newv AS new_value, @xb AS export_batch_id,
+                                                           @rel_aid AS related_atlas_entity_id, @rel_eq AS related_equipment_number, @gmsg AS message
                                                     FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
                                     INSERT INTO app.change_request_event
                                         (request_id, event_type, approval_stage, actor, actor_group, occurred_at_utc, comments, status_from, status_to,
                                          gold_build_run_id, gold_event_id, event_details_json)
                                     VALUES
-                                        (@cr, CASE WHEN @outcome = N'STATUS_CHANGED' THEN @type ELSE N'GOLD_ERROR' END, NULL, @by, NULL, @at,
-                                         CASE WHEN @outcome = N'STATUS_CHANGED' THEN LEFT(@gmsg, 1000)
-                                              ELSE LEFT(N'Gold sent ' + @type + N' while the request was ' + @from + N'; the status is unchanged. ' + ISNULL(@gmsg, N''), 1000) END,
+                                        (@cr, @evt, NULL, @by, NULL, @at,
+                                         CASE WHEN @outcome = N'IGNORED_TRANSITION'
+                                                  THEN LEFT(N'Gold sent ' + @type + N' while the request was ' + @from + N'; the status is unchanged. ' + ISNULL(@gmsg, N''), 1000)
+                                              WHEN @type = N'MATCH_CANDIDATE'
+                                                  THEN LEFT(N'Possible SAP match' + ISNULL(N': SAP equipment ' + CAST(@rel_eq AS nvarchar(20)), N'') + N'. ' + ISNULL(@gmsg, N''), 1000)
+                                              WHEN @type = N'EXPORT_HELD'
+                                                  THEN LEFT(N'Held back from the SAP file. ' + ISNULL(@gmsg, N''), 1000)
+                                              ELSE LEFT(@gmsg, 1000) END,
                                          @from, CASE WHEN @outcome = N'STATUS_CHANGED' THEN @to ELSE @from END, @run, @eid, @details);
                                     SET @rev = SCOPE_IDENTITY();
                                 END
@@ -275,14 +293,16 @@ BEGIN
                                 END
                             END
                         END
+                        END
                     END
 
                     INSERT INTO app.gold_event_ingest
                         (source_key, gold_event_id, event_type, change_request_id, entity_type, atlas_entity_id, target_table, column_name,
                          class_name, characteristic_name, old_value, new_value, build_run_id, export_batch_id, occurred_at_utc, outcome,
-                         request_event_id)
+                         request_event_id, related_atlas_entity_id, related_equipment_number)
                     VALUES
-                        (@src, @eid, @type, @cr, @etype, @aid, @ttable, @col, @cls, @chr, @oldv, @newv, @run, @xb, @at, @outcome, @rev);
+                        (@src, @eid, @type, @cr, @etype, @aid, @ttable, @col, @cls, @chr, @oldv, @newv, @run, @xb, @at, @outcome, @rev,
+                         @rel_aid, @rel_eq);
 
                     IF @outcome = N'STATUS_CHANGED' SET @changes += 1;
                     ELSE IF @outcome = N'DUPLICATE' SET @dups += 1;
@@ -296,9 +316,10 @@ BEGIN
                         INSERT INTO app.gold_event_ingest
                             (source_key, gold_event_id, event_type, change_request_id, entity_type, atlas_entity_id, target_table, column_name,
                              class_name, characteristic_name, old_value, new_value, build_run_id, export_batch_id, occurred_at_utc, outcome,
-                             request_event_id)
+                             request_event_id, related_atlas_entity_id, related_equipment_number)
                         VALUES
-                            (@src, @eid, @type, @cr, @etype, @aid, @ttable, @col, @cls, @chr, @oldv, @newv, @run, @xb, @at, N'IGNORED_TRANSITION', NULL);
+                            (@src, @eid, @type, @cr, @etype, @aid, @ttable, @col, @cls, @chr, @oldv, @newv, @run, @xb, @at, N'IGNORED_TRANSITION', NULL,
+                             @rel_aid, @rel_eq);
                     END TRY
                     BEGIN CATCH
                         IF XACT_STATE() = -1 THROW;   -- e.g. an event type outside the handoff list cannot be recorded: it is passed over

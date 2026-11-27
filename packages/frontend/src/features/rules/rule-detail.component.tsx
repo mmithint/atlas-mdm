@@ -180,9 +180,9 @@ function Rule({
               <span className="text-muted-foreground">none named</span>
             ) : (
               <span className="font-mono text-200">
-                {definition.fixtures.filter((f) => f.expect === 'BAD').map((f) => f.atlasEntityId).join(', ') || BLANK}
+                {definition.fixtures.filter((f) => f.expectedOutcome === 'VIOLATES').map((f) => f.atlasEntityId).join(', ') || BLANK}
                 {' / '}
-                {definition.fixtures.filter((f) => f.expect === 'GOOD').map((f) => f.atlasEntityId).join(', ') || BLANK}
+                {definition.fixtures.filter((f) => f.expectedOutcome === 'PASSES').map((f) => f.atlasEntityId).join(', ') || BLANK}
               </span>
             )}
           </Item>

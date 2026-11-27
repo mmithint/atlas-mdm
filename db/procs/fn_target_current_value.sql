@@ -10,8 +10,10 @@
    Matching (at most one row):
      @field_code given   the catalogued row F:<field_code> (a request created through a raw code that a catalogued
                          field shadows stores that field's code, app.usp_request_create)
-     @field_code NULL    the raw row (H, C or K) with the same table, column, characteristic and action; class: the
+     @field_code NULL    the raw row (H, C, K or R) with the same table, column, characteristic and action; class: the
                          request's class_name, or the C:* row when the request names none
+   REPLACE_CLASS (MIG-9): the caller passes the class BEING REPLACED as @class_name (the request's old_value; its
+   class_name holds the new class), so the R:<class> row is found while that class is still assigned.
    Output: the columns of app.fn_request_targets. No row: the object is gone, or the target is no longer offered
    (class unassigned, field switched off).
    ===================================================================== */
@@ -40,6 +42,7 @@ RETURN
            OR (@field_code IS NULL AND t.target_kind <> N'F'
                AND (   (t.target_kind = N'H')
                     OR (t.target_kind = N'K' AND t.class_name = @class_name)
+                    OR (t.target_kind = N'R' AND t.class_name = @class_name)
                     OR (t.target_kind = N'C' AND ISNULL(t.class_name, N'*') = ISNULL(@class_name, N'*')))))
     ORDER BY t.display_order
 );

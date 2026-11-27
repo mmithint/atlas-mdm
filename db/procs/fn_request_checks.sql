@@ -13,7 +13,9 @@
      2 OLD_VALUE_CURRENT            the golden value is still the value the requester saw. Compared as the gold build
                                     compares (handoff section 6, the STALE rule): outer spaces trimmed, letter case
                                     ignored, numbers as numbers, blank equals blank. So a FAIL here predicts a STALE
-                                    answer from the build. ADD_CLASS: the class is not assigned yet
+                                    answer from the build. ADD_CLASS: the class is not assigned yet. REPLACE_CLASS
+                                    (MIG-9): the class being replaced (old_value) is still assigned and the new
+                                    class is not
      3 VALUE_ALLOWED                the proposed value is still acceptable (app.fn_value_check on the stored target)
      4 UNITS_EXPLICIT               a DECIMAL target must carry its unit (the SAP definition or the catalogue)
                                     [INFERRED reading of "units explicit"]
@@ -52,8 +54,10 @@ RETURN
     OUTER APPLY (SELECT TOP (1) 1 AS ok
                  FROM app.vw_gold_floc AS l
                  WHERE r.entity_type = N'FLOC' AND l.atlas_floc_id = r.atlas_entity_id) AS gl
+    /* REPLACE_CLASS: the target is found by the class being replaced (old_value), MIG-9 */
+    CROSS APPLY (SELECT CASE WHEN r.change_action = N'REPLACE_CLASS' THEN r.old_value ELSE r.class_name END AS target_class) AS tc
     OUTER APPLY app.fn_target_current_value(r.entity_type, r.atlas_entity_id, r.field_code, r.target_table, r.column_name,
-                                            r.class_name, r.characteristic_name, r.change_action) AS tg
+                                            tc.target_class, r.characteristic_name, r.change_action) AS tg
     CROSS APPLY (SELECT CASE r.request_status WHEN N'PENDING_RESPONSIBLE' THEN N'RESPONSIBLE'
                                               WHEN N'PENDING_ACCOUNTABLE' THEN N'ACCOUNTABLE'
                                               ELSE NULL END AS stage) AS st
@@ -71,7 +75,7 @@ RETURN
                                  THEN CASE WHEN TRY_CONVERT(decimal(38, 10), k.oldv) = TRY_CONVERT(decimal(38, 10), k.curv) THEN 1 ELSE 0 END
                              WHEN k.oldv = k.curv THEN 1 ELSE 0 END AS eq) AS q
     OUTER APPLY app.fn_value_check(r.entity_type, r.atlas_entity_id, r.field_code, r.target_table, r.column_name,
-                                   r.class_name, r.characteristic_name, r.change_action, r.new_value) AS vc
+                                   tc.target_class, r.characteristic_name, r.change_action, r.new_value) AS vc
     OUTER APPLY (SELECT TOP (1) o.request_ref AS ref
                  FROM app.change_request AS o
                  WHERE o.request_id <> r.request_id
@@ -105,15 +109,18 @@ RETURN
             -- 2 OLD_VALUE_CURRENT
             CASE WHEN st.stage IS NULL OR ob.has_object = 0 THEN N'NOT_CHECKED'
                  WHEN k.known IS NULL OR tg.target_code IS NULL THEN N'FAIL'
-                 WHEN r.change_action = N'ADD_CLASS' THEN CASE WHEN vc.problem LIKE N'%already assigned%' THEN N'FAIL' ELSE N'PASS' END
+                 WHEN r.change_action IN (N'ADD_CLASS', N'REPLACE_CLASS') THEN CASE WHEN vc.problem LIKE N'%already assigned%' THEN N'FAIL' ELSE N'PASS' END
                  WHEN q.eq = 1 THEN N'PASS'
                  ELSE N'FAIL' END AS c2s,
             CASE WHEN st.stage IS NULL THEN NULL
                  WHEN ob.has_object = 0 THEN N'no current value to compare: the object is not in gold yet'
                  WHEN k.known IS NULL THEN N'the object is no longer in gold'
+                 WHEN tg.target_code IS NULL AND r.change_action = N'REPLACE_CLASS'
+                      THEN N'class ' + LEFT(ISNULL(r.old_value, N''), 20) + N' is no longer assigned, so there is nothing to replace'
                  WHEN tg.target_code IS NULL THEN N'the target is no longer offered for this object (class removed or field switched off)'
-                 WHEN r.change_action = N'ADD_CLASS' AND vc.problem LIKE N'%already assigned%' THEN N'the class has been assigned in the meantime'
+                 WHEN r.change_action IN (N'ADD_CLASS', N'REPLACE_CLASS') AND vc.problem LIKE N'%already assigned%' THEN N'the new class has been assigned in the meantime'
                  WHEN r.change_action = N'ADD_CLASS' THEN N'the class is not assigned yet'
+                 WHEN r.change_action = N'REPLACE_CLASS' THEN N'class ' + LEFT(ISNULL(r.old_value, N''), 20) + N' is still assigned and the new class is not'
                  WHEN q.eq = 1 THEN N'the current value is still the one the request expected'
                  ELSE N'the current value is "' + LEFT(ISNULL(tg.current_value, N''), 100) + N'", the request expected "' + LEFT(ISNULL(r.old_value, N''), 100)
                       + N'" (the build would answer STALE)' END AS c2m,

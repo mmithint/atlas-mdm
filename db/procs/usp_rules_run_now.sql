@@ -10,6 +10,8 @@
      2  the engine's DETECT run of every rule in force (or of @rule_id), trigger APP: one run id for the call
      3  app.usp_request_from_rule_results for that run, as the admin: CREATE_REQUEST results become requests, with
         de-duplication, rejection memory and one digest per group (MIG-4)
+   MIG-9: the engine is called with HIS parameters and OUTPUT (handoff v0.3 5.3: only @o_run_id; no @emit_result);
+   rules_run, rules_failed and results are counted from app.vw_rules_rule_run for that run (DETECT rows).
    Result: ONE row (run_id, rules_run, rules_failed, results, requests_created, requests_suppressed) when
    @emit_result = 1; always the OUTPUT parameters. run_id NULL = no rule in force (nothing ran).
    ===================================================================== */
@@ -35,8 +37,11 @@ BEGIN
 
     DECLARE @mode nvarchar(10) = N'DETECT', @trigger nvarchar(10) = N'APP', @only nvarchar(64) = NULLIF(LTRIM(RTRIM(@rule_id)), N''), @zero bit = 0;
     DECLARE @run bigint, @ran int, @failed int, @rows int, @created int = 0, @suppressed int = 0;
-    EXEC @proc @mode = @mode, @rule_id = @only, @trigger_source = @trigger, @actor = @by, @emit_result = @zero,
-               @o_run_id = @run OUTPUT, @o_rules_run = @ran OUTPUT, @o_rules_failed = @failed OUTPUT, @o_row_count = @rows OUTPUT;
+    EXEC @proc @mode = @mode, @rule_id = @only, @trigger_source = @trigger, @actor = @by, @o_run_id = @run OUTPUT;
+    IF @run IS NOT NULL
+        SELECT @ran = COUNT(*), @failed = SUM(CASE WHEN r.status = N'FAILED' THEN 1 ELSE 0 END), @rows = SUM(ISNULL(r.row_count, 0))
+        FROM app.vw_rules_rule_run AS r
+        WHERE r.run_id = @run AND r.mode = N'DETECT';
 
     IF @run IS NOT NULL
         EXEC app.usp_request_from_rule_results @run_id = @run, @actor = @by, @emit_result = @zero,

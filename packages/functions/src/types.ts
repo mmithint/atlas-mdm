@@ -412,6 +412,7 @@ export type AppFunctionsSchema = {
       requestId: number;
       newValue: string;
       comment: string;
+      reason: string;
     };
     output: {
       ok: boolean;
@@ -690,6 +691,9 @@ export type AppFunctionsSchema = {
         sourceLabel: string;
         requestedAtUtc: null | string;
         otherOpenRequestsSameTarget: number;
+        changeAction: null | string;
+        oldValue: null | string;
+        newValue: null | string;
       }[];
       route: null | {
         routeId: number;
@@ -730,6 +734,7 @@ export type AppFunctionsSchema = {
         canProvideValue: boolean;
         canCancel: boolean;
         canRetryApply: boolean;
+        retryApplyBlockedReason: null | string;
         returnToType: null | string;
         returnTo: null | string;
         returnToLabel: null | string;
@@ -854,6 +859,9 @@ export type AppFunctionsSchema = {
         sourceLabel: string;
         requestedAtUtc: null | string;
         otherOpenRequestsSameTarget: number;
+        changeAction: null | string;
+        oldValue: null | string;
+        newValue: null | string;
       }[];
     };
   };
@@ -1023,6 +1031,9 @@ export type AppFunctionsSchema = {
         status: null | string;
         testedHash: null | string;
         testRowCount: null | number;
+        testCheckStatus: null | string;
+        testCheckMessage: null | string;
+        fixtureStatus: null | string;
         testedBy: null | string;
         testedAtUtc: null | string;
         effectiveFromUtc: null | string;
@@ -1084,8 +1095,9 @@ export type AppFunctionsSchema = {
         openDraftVersion: null | number;
       };
       fixtures: {
+        entityType: string;
         atlasEntityId: number;
-        expect: string;
+        expectedOutcome: string;
         note: null | string;
       }[];
     };
@@ -1350,29 +1362,6 @@ export type AppFunctionsSchema = {
         proposedValue: null | string;
         violationDescription: null | string;
       }[];
-    };
-  };
-  simulateGoldEvent: {
-    input: {
-      requestId: number;
-      eventType: string;
-      sapValue: string;
-    };
-    output: {
-      ok: boolean;
-      status: string;
-      error: null | string;
-      errorCode: null | number;
-      userId: null | string;
-      timing: {
-        connectMs: number;
-        queryMs: number;
-        totalMs: number;
-      };
-      eventId: null | number;
-      buildRunId: null | number;
-      eventType: null | string;
-      requestId: null | number;
     };
   };
   whoAmI: {

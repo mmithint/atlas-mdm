@@ -22,7 +22,7 @@ const loaded = (over: Record<string, unknown> = {}) => ({
   version: {
     ruleId: 'SYN_A', ruleVersion: 3, ruleName: 'SYN rule A', description: 'd', entityType: 'EQUIPMENT', severity: 'ERROR',
     requestMode: 'CREATE_REQUEST', queryText: 'SELECT 1 FROM {EQUIPMENT} AS e', queryHash: 'h', status: 'DRAFT', testedHash: null,
-    testRowCount: null, testedBy: null, testedAtUtc: null, effectiveFromUtc: null, effectiveToUtc: null, ownerGroup: 'DataQualityOwner',
+    testRowCount: null, testCheckStatus: null, testCheckMessage: null, fixtureStatus: null, testedBy: null, testedAtUtc: null, effectiveFromUtc: null, effectiveToUtc: null, ownerGroup: 'DataQualityOwner',
     resolutionGroup: null, changeReason: 'r', createdBy: 'c', createdAtUtc: null, updatedBy: 'u', updatedAtUtc: null, publishedBy: null,
     publishedAtUtc: null, isInForce: false, testIsCurrent: false, rulesSource: 'DEV',
   },
@@ -30,7 +30,7 @@ const loaded = (over: Record<string, unknown> = {}) => ({
   versions: [],
   runs: [],
   rights: { mayEdit: true, mayPreview: true, mayPublish: false, isAdmin: false, openDraftVersion: 3 },
-  fixtures: [{ atlasEntityId: -45, expect: 'BAD', note: null }],
+  fixtures: [{ entityType: 'EQUIPMENT', atlasEntityId: -45, expectedOutcome: 'VIOLATES', note: null }],
   ...over,
 });
 

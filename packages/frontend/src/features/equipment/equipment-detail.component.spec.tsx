@@ -92,8 +92,11 @@ describe('S-5 Equipment detail', () => {
     renderDetail();
     await screen.findByRole('heading', { level: 1 });
     for (const name of ['Verification', 'Evidence']) {
-      expect(screen.getByRole('region', { name: `${name}, not built yet` })).toBeInTheDocument();
+      const card = screen.getByRole('region', { name: `${name}, not built yet` });
+      expect(within(card).getByText('Coming later')).toBeInTheDocument();
     }
+    // plain words, never our internal phase codes (D-76)
+    expect(screen.queryByText(/APP-\d/)).toBeNull();
   });
 
   it('says there is no such equipment, and does not ask the server for a broken id', async () => {

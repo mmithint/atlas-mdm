@@ -8,8 +8,14 @@
    engine's test (@preview = 0), which stores the run and, when everything passes, marks the version TESTED.
    50273 no such rule; 50277 never inside an open transaction on the real engine. The engine's refusals (50736,
    50737 in the stand-in) come back unchanged. A rule that FAILS its test is not a refusal: status FAILED with the message.
-   Result (@emit_result = 1), always both sets, as the handoff's test procedure returns them:
-     1  run_id, status (SUCCEEDED | FAILED), row_count, duration_ms, error_message
+   MIG-9: the engine is called with HIS parameters and OUTPUTs (handoff v0.3 5.3: @o_run_id, @o_status, @o_row_count,
+   @o_check_status, @o_check_message, @o_results_json). The answer keeps its MIG-7 shape for the function testRule:
+   status SUCCEEDED only when the query ran (@o_status SUCCEEDED) AND the checks and fixtures passed (@o_check_status
+   PASSED); error_message = the engine's check message (or why the query did not run); duration_ms from
+   app.vw_rules_rule_run of the test run.
+   Result (@emit_result = 1), always both sets:
+     1  run_id, status (SUCCEEDED | FAILED), row_count, duration_ms, error_message, and (MIG-9, after them) check_status
+        (PASSED | FAILED), fixture_status (PASSED | FAILED | NULL: app.vw_rules_business_rule of the version)
      2  up to 200 sample rows: the 8 contract columns, note, class_name, change_action, class_code, profit_center_name,
         functional_location, result_hash
    Always the OUTPUT parameters.
@@ -43,15 +49,20 @@ BEGIN
     IF @src = N'RULES' AND @@TRANCOUNT > 0
         THROW 50277, N'The rules engine is never called inside an open transaction.', 1;
 
-    DECLARE @run bigint, @status nvarchar(10), @rows int, @ms int, @err nvarchar(2000), @json nvarchar(max), @zero bit = 0;
+    DECLARE @run bigint, @run_status nvarchar(10), @rows int, @cstatus nvarchar(10), @cmsg nvarchar(2000), @json nvarchar(max),
+            @zero bit = 0;
     EXEC @proc @rule_id = @id, @rule_version = @rule_version, @actor = @by, @preview = @zero, @emit_result = @zero,
-               @o_run_id = @run OUTPUT, @o_status = @status OUTPUT, @o_row_count = @rows OUTPUT, @o_duration_ms = @ms OUTPUT,
-               @o_error_message = @err OUTPUT, @o_results_json = @json OUTPUT;
+               @o_run_id = @run OUTPUT, @o_status = @run_status OUTPUT, @o_row_count = @rows OUTPUT,
+               @o_check_status = @cstatus OUTPUT, @o_check_message = @cmsg OUTPUT, @o_results_json = @json OUTPUT;
 
-    SELECT @o_run_id = @run, @o_status = @status, @o_row_count = @rows, @o_error_message = @err;
+    DECLARE @status nvarchar(10) = CASE WHEN @run_status = N'SUCCEEDED' AND @cstatus = N'PASSED' THEN N'SUCCEEDED' ELSE N'FAILED' END;
+    DECLARE @ms int = (SELECT TOP (1) r.duration_ms FROM app.vw_rules_rule_run AS r WHERE r.run_id = @run AND r.rule_id = @id AND r.rule_version = @rule_version);
+    DECLARE @fstatus nvarchar(10) = (SELECT b.fixture_status FROM app.vw_rules_business_rule AS b WHERE b.rule_id = @id AND b.rule_version = @rule_version);
+    SELECT @o_run_id = @run, @o_status = @status, @o_row_count = @rows, @o_error_message = @cmsg;
     IF @emit_result = 1
     BEGIN
-        SELECT @run AS run_id, @status AS status, @rows AS row_count, @ms AS duration_ms, @err AS error_message;
+        SELECT @run AS run_id, @status AS status, @rows AS row_count, @ms AS duration_ms, @cmsg AS error_message,
+               @cstatus AS check_status, @fstatus AS fixture_status;
         SELECT TOP (200) j.entity_type, j.atlas_entity_id, j.target_table, j.column_name, j.characteristic_name, j.current_value,
                j.proposed_value, j.violation_description, j.note, j.class_name, j.change_action, j.class_code, j.profit_center_name,
                j.functional_location, j.result_hash

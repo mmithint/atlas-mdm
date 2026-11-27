@@ -100,6 +100,31 @@ export const FIRED_VALUES = (): TargetValue[] => [
   { targetCode: 'C:SYN_HEATER_CLASS:FIRED_UNFIRED', value: 'UNFIRED', description: 'Unfired', order: 2 },
 ];
 
+/** "Replace class" (D-75): the class assigned now is the target and its current value; the value is the new class. */
+export const REPLACE_TARGET = (): TargetOption =>
+  target({
+    targetCode: 'R:SYN_HEATER_CLASS',
+    targetKind: 'R',
+    fieldCode: null,
+    label: 'Replace class SYN_HEATER_CLASS',
+    targetTable: 'equipment_class',
+    columnName: null,
+    className: 'SYN_HEATER_CLASS',
+    characteristicName: null,
+    changeAction: 'REPLACE_CLASS',
+    dataType: 'CLASS',
+    maxLength: null,
+    listSource: 'CLASS',
+    currentValue: 'SYN_HEATER_CLASS',
+    isKeyField: false,
+    displayGroup: 'CLASSES',
+    displayOrder: 90,
+  });
+
+export const REPLACE_VALUES = (): TargetValue[] => [
+  { targetCode: 'R:SYN_HEATER_CLASS', value: 'SYN_OTHER_CLASS', description: 'Synthetic other class', order: 1 },
+];
+
 /** What the request form gets for a person who may submit: a text field, a heat duty and one drop-down characteristic. */
 export function formOptions(over: Partial<FormOptions> = {}): FormOptions {
   return {
@@ -180,6 +205,9 @@ export function requestRow(n: number, over: Partial<RelatedRequestRow> = {}): Re
     sourceLabel: 'Manual request',
     requestedAtUtc: '2026-11-17T09:30:00.000Z',
     otherOpenRequestsSameTarget: 0,
+    changeAction: 'SET',
+    oldValue: 'SYNTHETIC MFR A',
+    newValue: 'SYNTHETIC MFR B',
     ...over,
   } as RelatedRequestRow;
 }

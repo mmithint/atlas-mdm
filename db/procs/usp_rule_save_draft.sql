@@ -13,6 +13,8 @@
      50274  the owner group or the resolution group is not a security group of the app
      50277  the data engineer's engine is never called inside an open transaction (as 50185)
    The engine's own refusals (50731 to 50735 in the stand-in) come back unchanged.
+   MIG-9: the engine is called with HIS parameters only (handoff v0.3 5.3; PLAN_3.0/03 section 4.5): no @emit_result.
+   @fixtures_json in his shape (DA-57): [{"entity_type", "atlas_entity_id", "expected_outcome": VIOLATES | PASSES, "note"}].
    Result: ONE row (rule_id, rule_version, status) when @emit_result = 1; always the OUTPUT parameters.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_rule_save_draft
@@ -63,11 +65,11 @@ BEGIN
     IF @src = N'RULES' AND @@TRANCOUNT > 0
         THROW 50277, N'The rules engine is never called inside an open transaction.', 1;
 
-    DECLARE @ver int, @status nvarchar(10), @zero bit = 0;
+    DECLARE @ver int, @status nvarchar(10);
     EXEC @proc @rule_id = @id, @rule_name = @rule_name, @description = @description, @entity_type = @entity_type,
                @severity = @severity, @request_mode = @request_mode, @query_text = @query_text, @owner_group = @owner,
-               @resolution_group = @res, @classes_json = @classes_json, @change_reason = @change_reason, @actor = @by,
-               @fixtures_json = @fixtures_json, @emit_result = @zero, @o_rule_version = @ver OUTPUT, @o_status = @status OUTPUT;
+               @resolution_group = @res, @classes_json = @classes_json, @fixtures_json = @fixtures_json,
+               @change_reason = @change_reason, @actor = @by, @o_rule_version = @ver OUTPUT, @o_status = @status OUTPUT;
 
     SELECT @o_rule_version = @ver, @o_status = @status;
     IF @emit_result = 1

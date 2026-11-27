@@ -5,8 +5,9 @@
                          mig7_switch_rules_to_real.sql, never by hand) and the session is not a test session.
                          Before seed 0114 the setting is absent: DEV.
      save_procedure ... validate_procedure
-                         the procedure each wrapper EXECs. The stand-in takes the same parameters as the data engineer's
-                         (03 section 4.5 "As built"); the preview is the test procedure with @preview = 1 (DA-13).
+                         the procedure each wrapper EXECs. Since MIG-9 the stand-in takes exactly the data engineer's
+                         parameters and OUTPUTs (handoff v0.3 5.3; PLAN_3.0/03 section 4.5 "One signature for both
+                         engines") and runs over his seed; the preview is the test procedure with @preview = 1.
      result_source_key   the label of rule results in app.rule_result_request.source_key: DEV = results in the stand-in's
                          dev tables, GOLD = results in the data engineer's rules tables (D-90; read cutover, PLAN_3.0 step 2.2;
                          before it the label came from app.fn_gold_source)

@@ -23,7 +23,7 @@ export type RuleResultRow = RuleResults['rows'][number];
 const NO_SUCH_RULE = 50260;
 const NO_SUCH_VERSION = 50261;
 
-/** The catalogue, and where the rules come from (DEV = the dev mirror's stand-in rules until gate G3). */
+/** The catalogue, and where the rules come from (DEV = the app's stand-in engine over the seed, until his engine lands). */
 export async function fetchRules(): Promise<RulesList> {
   return unwrapAct(await (await getRayfinClient()).functions.listRules.invoke());
 }

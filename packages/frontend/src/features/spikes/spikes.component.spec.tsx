@@ -1,8 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { whoAmIInvoke, sqlPingInvoke, storageProbeInvoke, searchInvoke, detailInvoke, createInvoke, checksInvoke, decideInvoke, oxygptInvoke, simulateInvoke, refreshInvoke, goldStatusInvoke } = vi.hoisted(() => ({
-  simulateInvoke: vi.fn(),
+const { whoAmIInvoke, sqlPingInvoke, storageProbeInvoke, searchInvoke, detailInvoke, createInvoke, checksInvoke, decideInvoke, oxygptInvoke, refreshInvoke, goldStatusInvoke } = vi.hoisted(() => ({
   refreshInvoke: vi.fn(),
   goldStatusInvoke: vi.fn(),
   oxygptInvoke: vi.fn(),
@@ -28,7 +27,6 @@ vi.mock('@/lib/rayfin-client', () => ({
       createChangeRequest: { invoke: createInvoke },
       getRequestChecks: { invoke: checksInvoke },
       decideRequest: { invoke: decideInvoke },
-      simulateGoldEvent: { invoke: simulateInvoke },
       refreshGoldStatus: { invoke: refreshInvoke },
       getGoldStatus: { invoke: goldStatusInvoke },
     },
@@ -50,7 +48,6 @@ describe('Spikes page', () => {
     createInvoke.mockReset();
     checksInvoke.mockReset();
     decideInvoke.mockReset();
-    simulateInvoke.mockReset();
     refreshInvoke.mockReset();
     goldStatusInvoke.mockReset();
   });
@@ -289,21 +286,13 @@ describe('Spikes page', () => {
     expect(screen.getByRole('button', { name: 'Who am I' })).toBeEnabled();
   });
 
-  it('MIG-4 card: simulates a SAP event for a request, then refreshes the SAP status; nothing is called before a click', async () => {
-    simulateInvoke.mockResolvedValue({ ok: true, status: 'OK', eventId: 501, eventType: 'SAP_MISMATCH', requestId: 12 });
-    refreshInvoke.mockResolvedValue({ ok: true, status: 'OK', sourceKey: 'DEV', eventsRead: 1, statusChanges: 1 });
+  it('MIG-4 card: refreshes the SAP status on a click, and has no Simulate SAP event any more (D-92)', async () => {
+    refreshInvoke.mockResolvedValue({ ok: true, status: 'OK', sourceKey: 'GOLD', eventsRead: 1, statusChanges: 1 });
 
     render(<Spikes />);
-    expect(screen.getByRole('button', { name: 'Simulate event' })).toBeDisabled();
-    expect(simulateInvoke).not.toHaveBeenCalled();
     expect(refreshInvoke).not.toHaveBeenCalled();
-
-    fireEvent.change(screen.getByLabelText('Applied request number'), { target: { value: '12' } });
-    fireEvent.change(screen.getByLabelText('SAP event'), { target: { value: 'SAP_MISMATCH' } });
-    fireEvent.change(screen.getByLabelText('SAP value (mismatch, data changed)'), { target: { value: 'SYN OTHER' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Simulate event' }));
-    expect(await screen.findByText(/"eventId": 501/)).toBeInTheDocument();
-    expect(simulateInvoke).toHaveBeenCalledWith({ requestId: 12, eventType: 'SAP_MISMATCH', sapValue: 'SYN OTHER' });
+    expect(screen.queryByRole('button', { name: 'Simulate event' })).toBeNull();
+    expect(screen.queryByText(/Simulate SAP event/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh SAP status' }));
     expect(await screen.findByText(/"statusChanges": 1/)).toBeInTheDocument();

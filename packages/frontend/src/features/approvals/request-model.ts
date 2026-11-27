@@ -7,6 +7,7 @@
  * only EXPLAINS what `app.usp_request_decide` enforces (50144) so a disabled button is never silent.
  */
 import { BLANK, isBlank } from '@/lib/format';
+import { targetText } from '@/lib/request-status';
 
 /** The four badges of `components/ui.ts` plus a red one for a closed-without-change status or a failed check. */
 export type BadgeKind = 'neutral' | 'warning' | 'success' | 'info' | 'danger';
@@ -21,7 +22,7 @@ const STATUS: Readonly<Record<string, StatusDisplay>> = {
   PENDING_RESPONSIBLE: { text: 'Waiting for responsible approval', kind: 'warning' },
   PENDING_ACCOUNTABLE: { text: 'Waiting for accountable approval', kind: 'warning' },
   RETURNED: { text: 'Returned for correction', kind: 'info' },
-  APPROVED: { text: 'Approved', kind: 'success' },
+  APPROVED: { text: 'Approved, waiting for gold', kind: 'success' },
   REJECTED: { text: 'Rejected', kind: 'danger' },
   CANCELLED: { text: 'Withdrawn', kind: 'neutral' },
 };
@@ -51,14 +52,30 @@ const EVENT: Readonly<Record<string, string>> = {
   RESUBMITTED: 'Resubmitted',
   CANCELLED: 'Withdrawn',
   COMMENTED: 'Note',
+  VALUE_PROVIDED: 'Value provided',
   MERGED: 'Applied to the golden record',
   MERGE_STALE: 'Not applied: the value had changed',
   EXPORTED: 'Exported for SAP',
+  // Gold's events (03 section 5; D-98). Gold's own CREATED (new equipment) arrives as APPLIED on the create request.
+  // EXPORT_HELD and MATCH_CANDIDATE leave the status unchanged; their comment carries the reason or the possible match.
+  APPLIED: 'Applied in gold',
+  APPLY_FAILED: 'Not applied in gold yet',
+  STALE: 'Not applied: the value had changed',
+  SUPERSEDED: 'Superseded by a later change',
+  SUBMITTED: 'Sent to SAP in an EVOLVE file',
+  SAP_VERIFIED: 'Verified in SAP',
+  SAP_MISMATCH: 'SAP shows another value',
+  SAP_REJECTED: 'SAP rejected the update',
+  SAP_DATA_CHANGED: 'SAP changed the value',
+  GOLD_ERROR: 'Gold reported an error',
+  EXPORT_HELD: 'Held back from the SAP file',
+  MATCH_CANDIDATE: 'Possible SAP match',
 };
 
 export function eventLabel(type: string): string {
   return EVENT[type] ?? readable(type);
 }
+
 
 /** `system:rule-run` and friends are not people; say what they are. A person's address is shown as it is. */
 export function actorText(actor: string | null | undefined): string {
@@ -242,6 +259,8 @@ export function applyWording(outcome: string | null | undefined, message?: strin
     case 'APPLIED':
     case 'ALREADY_APPLIED':
       return { tone: 'success', text: 'In the golden record.' };
+    case 'WAITING':
+      return { tone: 'neutral', text: `Waiting for gold. ${WAITING_FOR_BUILD}` };
     case 'STALE':
       return { tone: 'warning', text: 'Not applied: the golden value changed after the request was raised. The approval stands.' };
     case 'ERROR':
@@ -252,6 +271,17 @@ export function applyWording(outcome: string | null | undefined, message?: strin
       return { tone: 'neutral', text: 'Not applied yet.' };
   }
 }
+
+/** D-95: what an approved request waits for while no build of the data engineer is connected. */
+export const WAITING_FOR_BUILD = "It is applied when the data engineer's build is connected.";
+export const APPROVED_WAITING_NOTE = `Approved by both stages. ${WAITING_FOR_BUILD}`;
+
+/**
+ * True for an approved request that is not in gold yet and has no apply problem on record: it waits for the data
+ * engineer's build (D-95). An apply that was tried and failed (ERROR, NOT_ELIGIBLE, DEFERRED, STALE) is said otherwise.
+ */
+export const waitsForGold = (request: { requestStatus: string; applyOutcome: string | null }): boolean =>
+  request.requestStatus === 'APPROVED' && (request.applyOutcome === null || request.applyOutcome === 'WAITING');
 
 export interface ApplyInfo {
   outcome: string;
@@ -286,6 +316,8 @@ export function decisionBanner(answer: DecisionInfo): ResultBanner {
   if (!answer.needsApply) return { tone: 'success', title, detail: null };
 
   const apply = answer.apply;
+  // D-95: no build connected yet. Not a problem: the approval is recorded and gold applies it later (green).
+  if (apply?.outcome === 'WAITING') return { tone: 'success', title, detail: WAITING_FOR_BUILD };
   if (apply === null) {
     return { tone: 'warning', title, detail: 'The approval stands, but the golden record update could not be started.' };
   }
@@ -301,6 +333,7 @@ export function retryBanner(
   answer: { outcome: string | null; newStatus: string | null; message: string | null }
 ): ResultBanner {
   const ref = requestRef ?? 'The request';
+  if (answer.outcome === 'WAITING') return { tone: 'success', title: `${ref}: ${APPROVED_WAITING_NOTE}`, detail: null };
   if (answer.newStatus !== null && answer.newStatus !== 'APPROVED') {
     return { tone: 'success', title: `${ref} was applied in gold: it is now ${answer.newStatus}.`, detail: answer.message };
   }
@@ -351,13 +384,16 @@ export function ageText(hours: number | null | undefined): string | null {
 
 /** What the request changes, in one phrase for the page title: "Manufacturer on SYN-TAG-0001". */
 export function requestTitle(request: {
+  changeAction?: string | null;
+  oldValue?: string | null;
+  newValue?: string | null;
   targetLabel: string | null;
   fieldCode: string | null;
   equipmentTagNumber: string | null;
   equipmentNumber: string | null;
   functionalLocation: string | null;
 }): string {
-  const field = request.targetLabel || request.fieldCode || 'Change';
+  const field = targetText(request) || 'Change';
   const subject = request.equipmentTagNumber || request.equipmentNumber || request.functionalLocation;
   return subject ? `${field} on ${subject}` : field;
 }

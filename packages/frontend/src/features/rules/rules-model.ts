@@ -107,11 +107,14 @@ export function outcomeLabel(outcome: string | null, requestMode: string | null)
   }
 }
 
-/** Where the rules come from, for the notice on top of S-9. Null = the data engineer's own tables (nothing to say). */
+/**
+ * Where the rules come from, for the notice on top of S-9 (RUL-09). Null = the data engineer's own engine (nothing to
+ * say). Since MIG-9 the app's stand-in engine runs the rules over the data engineer's seed, not over synthetic data.
+ */
 export function sourceNotice(rulesSource: string | null): string | null {
-  // RULES (MIG-7, app.fn_rules_source) or GOLD (APP-5 answers): the data engineer's engine and tables
+  // RULES (app.fn_rules_source) or GOLD (older answers): the data engineer's engine and tables
   if (rulesSource === 'RULES' || rulesSource === 'GOLD') return null;
-  return 'These rules, their runs and their findings come from the stand-in copy of the data engineer\'s tables (synthetic data). The app switches to the real rules engine when the data engineer delivers it.';
+  return "These rules run on the app's stand-in rules engine, over the data engineer's seed data (the same heaters as the other pages). The stand-in keeps the rule definitions, runs and findings until the data engineer's rules engine is connected; then the app switches to it.";
 }
 
 /** The reason the S-5 "Fix" dialog starts with. The server limits a reason to 400 characters. */

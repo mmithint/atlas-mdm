@@ -435,8 +435,18 @@ describe('resubmitRequest and cancelRequest', () => {
     expect(r).toMatchObject({ ok: true, newStatus: 'PENDING_RESPONSIBLE', newValue: 'FIXED', requestRef: 'CR-000005' });
     expect(calls[1]).toEqual({
       proc: 'app.usp_request_resubmit',
-      inputs: { request_id: '5', actor_email: EMAIL, new_value: 'FIXED', comment: null, emit_result: 1 },
+      inputs: { request_id: '5', actor_email: EMAIL, new_value: 'FIXED', comment: null, reason: null, emit_result: 1 },
     });
+  });
+
+  it('passes a corrected reason, trimmed; blank keeps the request reason; more than 400 characters is refused', async () => {
+    const { calls } = makePool({ 'app.usp_request_resubmit': { recordset: [{ request_id: 5, request_ref: 'CR-000005', new_status: 'PENDING_RESPONSIBLE', new_value: 'FIXED' }] } });
+    await runResubmitRequest({ requestId: 5, newValue: '', comment: 'see photo', reason: '  nameplate shows maker B  ' }, TOKEN, getSqlToken);
+    expect(calls[1]?.inputs).toMatchObject({ new_value: null, comment: 'see photo', reason: 'nameplate shows maker B' });
+    await runResubmitRequest({ requestId: 5, newValue: '', comment: '', reason: '   ' }, TOKEN, getSqlToken);
+    expect(calls.at(-1)?.inputs).toMatchObject({ reason: null });
+    const tooLong = await runResubmitRequest({ requestId: 5, newValue: '', comment: '', reason: 'r'.repeat(401) }, TOKEN, getSqlToken);
+    expect(tooLong.status).toBe('INVALID');
   });
 
   it('cancels as the person from the token and returns the old and new status', async () => {

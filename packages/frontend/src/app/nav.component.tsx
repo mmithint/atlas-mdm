@@ -64,7 +64,7 @@ export function Nav({
                 href={hrefFor(route.pattern)}
                 onClick={onNavigate}
                 aria-current={isCurrent ? 'page' : undefined}
-                title={built ? undefined : `Built in ${route.builtIn}`}
+                title={built ? undefined : 'Coming later'}
                 className={[
                   'flex items-center gap-300 rounded-md border-l-4 px-300 py-200 text-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active',
                   isCurrent

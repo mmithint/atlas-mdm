@@ -63,7 +63,7 @@ OUTER APPLY
 ) AS agg
 LEFT JOIN app.vw_rules_rule_result AS fr ON fr.result_id = agg.first_id
 OUTER APPLY app.fn_rule_target_code(fr.entity_type, fr.target_table, fr.column_name, fr.characteristic_name, fr.class_name,
-                                     fr.change_action, fr.proposed_value) AS tc
+                                     fr.change_action, fr.proposed_value, fr.current_value) AS tc
 LEFT JOIN app.rule_result_request AS p ON p.source_key = g.result_source_key AND p.result_id = fr.result_id
 WHERE ISNULL(agg.n, 0) > 0
    OR EXISTS (SELECT 1

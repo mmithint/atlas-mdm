@@ -188,7 +188,6 @@ export function Summary({ view, filtered, population }: { view: ReturnType<typeo
       <span className="text-muted-foreground">
         , page {view.page} of {view.pageCount}
       </span>
-      <span className="ml-300 text-200 text-muted-foreground">Loaded in {view.ms} ms</span>
     </p>
   );
 }

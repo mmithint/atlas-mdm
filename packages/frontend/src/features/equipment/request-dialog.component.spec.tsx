@@ -6,7 +6,7 @@ vi.mock('./change-request-api', () => ({ submitChangeRequest, checkAgainstRules 
 
 import { RequestDialog, type RequestDialogProps } from './request-dialog.component';
 import { buildTargetChoices } from './request-dialog-model';
-import { FIRED_VALUES, formOptions, target } from './test-fixtures';
+import { FIRED_VALUES, REPLACE_TARGET, REPLACE_VALUES, formOptions, target } from './test-fixtures';
 
 const OWNERSHIP = [
   { fieldCode: 'MANUFACTURER', responsibleRole: 'Operations-IOC', accountableRole: 'SAPBusinessSupport' },
@@ -297,6 +297,39 @@ describe('Request dialog', () => {
     });
     expect(submitChangeRequest).toHaveBeenCalledWith(expect.objectContaining({ entityType: 'FLOC', atlasEntityId: -1007, targetCode: 'F:FLOC_DESCRIPTION' }));
   });
+  it('offers "Replace class" in the Classes group and sends the class replaced and the new class (D-75)', async () => {
+    submitChangeRequest.mockResolvedValue(created());
+    checkAgainstRules.mockResolvedValue([]);
+    open({ choices: buildTargetChoices([...formOptions().targets, REPLACE_TARGET()], OWNERSHIP), values: [...ALLOWED, ...REPLACE_VALUES()] });
+    const classes = screen.getByRole('group', { name: 'Classes' });
+    expect(within(classes).getByRole('option', { name: 'Replace class SYN_HEATER_CLASS' })).toBeInTheDocument();
+    pick('R:SYN_HEATER_CLASS');
+    const value = screen.getByLabelText('New value');
+    expect(within(value).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a value', 'SYN_OTHER_CLASS (Synthetic other class)']);
+    expect(screen.getByText('Choose the class that replaces SYN_HEATER_CLASS.')).toBeInTheDocument();
+    fireEvent.change(value, { target: { value: 'SYN_OTHER_CLASS' } });
+    type('Reason for the change', 'wrong class');
+    await act(async () => {
+      fireEvent.click(submitButton());
+    });
+    expect(submitChangeRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ targetCode: 'R:SYN_HEATER_CLASS', oldValue: 'SYN_HEATER_CLASS', newValue: 'SYN_OTHER_CLASS', reason: 'wrong class' })
+    );
+  });
+
+  it('Fix on a "replace class" finding starts on that target with the proposed class filled in (DET-03)', () => {
+    open({
+      choices: buildTargetChoices([REPLACE_TARGET()], []),
+      values: REPLACE_VALUES(),
+      initialTargetCode: 'R:SYN_HEATER_CLASS',
+      initialValue: 'SYN_OTHER_CLASS',
+      initialReason: 'Rule SYN_CLASS_RULE: wrong class',
+    });
+    expect(screen.getByLabelText('What to change')).toHaveValue('R:SYN_HEATER_CLASS');
+    expect(screen.getByLabelText('New value')).toHaveValue('SYN_OTHER_CLASS');
+    expect(submitButton()).toBeEnabled();
+  });
+
   it('explains an empty picker', () => {
     open({ choices: buildTargetChoices([target({ isBlocked: true })], []) });
     expect(screen.getByText('Nothing on this object can be requested by you.')).toBeInTheDocument();

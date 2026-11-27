@@ -235,7 +235,7 @@ const STATUS: Readonly<Record<string, { label: string; tone: Tone }>> = {
   PENDING_RESPONSIBLE: { label: 'Awaiting responsible', tone: 'warning' },
   PENDING_ACCOUNTABLE: { label: 'Awaiting accountable', tone: 'warning' },
   RETURNED: { label: 'Returned', tone: 'info' },
-  APPROVED: { label: 'Approved, not in gold yet', tone: 'info' },
+  APPROVED: { label: 'Approved, waiting for gold', tone: 'info' },
   APPLIED: { label: 'In gold, waiting for SAP', tone: 'info' },
   SUBMITTED: { label: 'Sent to SAP', tone: 'info' },
   SAP_MISMATCH: { label: 'SAP shows another value', tone: 'warning' },
@@ -338,14 +338,19 @@ export function rangeText(offset: number, shown: number, total: number): string 
 
 const APPLIED = ['APPLIED', 'ALREADY_APPLIED'];
 
+/** A final approval that waits for the data engineer's build (D-95): listed apart from apply problems. */
+export const isWaiting = (row: Pick<BulkResultRow, 'outcome' | 'apply'>): boolean => row.outcome === 'DECIDED' && row.apply?.outcome === 'WAITING';
+
 /**
  * For a final approval whose apply in gold did not complete (03 section 4.4): the sentence for the result list. The
  * approval itself always stands (a decision is never undone by gold, 03 section 5). DEFERRED = the time budget of the
- * bulk approval was spent; the nightly build applies it. Null when there is nothing to say.
+ * bulk approval was spent; the nightly build applies it. WAITING = no build of the data engineer is connected yet: not a
+ * problem, the change is applied once it is (D-95). Null when there is nothing to say.
  */
 export function applyNote(row: Pick<BulkResultRow, 'outcome' | 'apply'>): string | null {
   if (row.outcome !== 'DECIDED' || row.apply === null) return null;
   if (APPLIED.includes(row.apply.outcome)) return null;
+  if (isWaiting(row)) return 'Waiting for gold';
   if (row.apply.outcome === 'DEFERRED') return 'approved; the nightly build will apply it in gold (this batch used its time).';
   if (row.apply.outcome === 'STALE') return 'approved, but not applied: the value in gold changed since the request (stale).';
   const why = row.apply.message || row.apply.outcome;

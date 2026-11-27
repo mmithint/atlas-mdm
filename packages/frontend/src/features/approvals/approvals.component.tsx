@@ -7,7 +7,7 @@ import { badge, button, card, input } from '@/components/ui';
 import { useHashRoute } from '@/hooks/use-hash-route';
 import { useLoad } from '@/hooks/use-load';
 import { BLANK, formatUtc, isBlank, orBlank } from '@/lib/format';
-import { sapStatusText } from '@/lib/request-status';
+import { sapStatusText, targetText } from '@/lib/request-status';
 
 import { BulkConfirmDialog, BulkResultDialog } from './bulk-dialogs.component';
 import { bulkApproveRequests, fetchQueue, type BulkAnswer, type QueuePage, type QueueRow } from './queue-api';
@@ -454,7 +454,7 @@ function Line({
       </td>
 
       <td className="px-200 py-300">
-        {orBlank(row.targetLabel || row.fieldCode)}
+        {orBlank(targetText(row))}
         {!isBlank(row.sapStatus) ? <div className="mt-100 text-200 text-muted-foreground">SAP: {sapStatusText(row.sapStatus)}</div> : null}
       </td>
 

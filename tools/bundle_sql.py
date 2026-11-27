@@ -466,6 +466,85 @@ CUTOVER_STAGES: dict[str, tuple[str, list[str]]] = {
     ),
 }
 
+# The read cutover ran in Fabric on 26 Nov (PLAN_3.0/08): its bundles are frozen from MIG-9 on (later phases edit the
+# files they list), like the stages below. The rollback bundles 9a / 9b stay as written until the dev clean-up.
+CUTOVER_FROZEN = True
+
+# ---- Goal 3 phases (PLAN_3.0/04 "Goal 3 phases", D-103): one folder per phase under db/dist/ (D-94) -----------------
+# MIG-9 Foundation on the seed (26-27 Nov). Run mig9_1 -> mig9_2 -> mig9_3a -> mig9_3b (PLAN_3.0/your_steps/MIG-9.md).
+MIG9_DIST = DIST / "mig9"
+MIG9_FUNCTIONS = [  # inline functions first, a function before the functions and views that read it
+    "db/procs/fn_gold_source.sql", "db/procs/fn_rules_source.sql", "db/procs/fn_gold_event_status.sql",
+    "db/procs/fn_apply_outcome_status.sql", "db/procs/fn_rule_target_code.sql", "db/procs/fn_requester_rights.sql",
+    "db/procs/fn_group_for_role.sql", "db/procs/fn_stage_eligibility.sql", "db/procs/fn_rule_rights.sql",
+    "db/procs/fn_request_targets.sql", "db/procs/fn_target_current_value.sql", "db/procs/fn_value_check.sql",
+    "db/procs/fn_return_rights.sql", "db/procs/fn_return_candidates.sql", "db/procs/fn_request_checks.sql",
+    "db/procs/fn_request_actions.sql",
+]
+
+
+def mig9_procs() -> list[str]:
+    # app.usp_gold_simulate_event is gone (file deleted, dropped by db/maintenance/mig9_drop_simulate.sql, D-92)
+    return files("db/procs", "usp_*.sql")
+
+
+def mig9_standin() -> list[str]:
+    """The rules stand-in's procedures: the engine core first (the others call it)."""
+    procs = files("db/dev/mirror", "usp_rules_*.sql")
+    return sorted(procs, key=lambda p: (not p.endswith("usp_rules_exec.sql"), p))
+
+
+BUNDLE_LIMIT_BYTES = 150 * 1024   # the largest bundle run in the Fabric editor so far was 130 KB (mig2_3_tests)
+
+
+def split_stage(prefix: str, title: str, sources: list[str], tail: list[str] | None = None) -> dict[str, tuple[str, list[str]]]:
+    """One stage per run of files that stays under BUNDLE_LIMIT_BYTES, in order: <prefix>_1, <prefix>_2, ...
+    `tail` files (e.g. the refresh) go at the end of the last part."""
+    parts: list[list[str]] = [[]]
+    size = 0
+    for rel in sources:
+        n = (ROOT / rel).stat().st_size if (ROOT / rel).is_file() else 0
+        if parts[-1] and size + n > BUNDLE_LIMIT_BYTES:
+            parts.append([])
+            size = 0
+        parts[-1].append(rel)
+        size += n
+    parts[-1] += tail or []
+    total = len(parts)
+    return {f"{prefix}_{i}": (f"{title} (part {i} of {total})", part) for i, part in enumerate(parts, start=1)}
+
+
+MIG9_STAGES: dict[str, tuple[str, list[str]]] = {
+    "mig9_1_schema": (
+        "MIG-9 stage 1: migration 0014 (Replace class, gold events), seed 0116 (ADMIN_ONLY_TARGETS), the rules stand-in's "
+        "storage in the data engineer's shapes (its MIG-7 mock content deleted, D-97) and its two changed first-level views",
+        ["db/migrations/0014_replace_class_gold_events.sql", "db/seed/0116_replace_class_admin_only.sql",
+         "db/dev/mirror/rules_standin_storage_v3.sql", "db/views/l1/vw_rules_business_rule.sql",
+         "db/views/l1/vw_rules_rule_fixture.sql"],
+    ),
+}
+# stage 2: every app function, the stand-in's procedures, every second-level view and every app procedure re-created
+# (CREATE OR ALTER), the Simulate procedure dropped, then the refresh; in parts of at most 150 KB, run in order
+MIG9_STAGES.update(split_stage(
+    "mig9_2_objects",
+    "MIG-9 stage 2: app functions, the rules stand-in's procedures, second-level views and app procedures re-created; "
+    "the Simulate procedure dropped; a refresh of every app view and function at the end",
+    MIG9_FUNCTIONS + mig9_standin() + [f"db/views/{v}.sql" for v in SECOND_LEVEL_VIEWS] + mig9_procs()
+    + ["db/maintenance/mig9_drop_simulate.sql"],
+    tail=["db/maintenance/refresh_app_modules.sql"],
+))
+# stage 3: the tests on the seed (rolled back; PASS / FAIL / SKIP and counts only), in parts of at most 150 KB
+MIG9_STAGES.update(split_stage(
+    "mig9_3_tests",
+    "MIG-9 stage 3: tests on the seed (rolled back; PASS / FAIL / SKIP and counts only)",
+    ["db/tests/t_app_schema.sql", "db/tests/t_view_layer.sql", "db/tests/t_cutover_reads.sql",
+     "db/tests/t_request_targets.sql", "db/tests/t_request_lifecycle.sql", "db/tests/t_request_views.sql",
+     "db/tests/t_request_reads.sql", "db/tests/t_request_approval_rules.sql",
+     "db/tests/t_equipment_search.sql", "db/tests/t_equipment_read.sql", "db/tests/t_apply_approved.sql",
+     "db/tests/t_ingest_gold_events.sql", "db/tests/t_gold_admin.sql", "db/tests/t_rules_standin.sql",
+     "db/tests/t_rule_wrappers.sql", "db/tests/t_rule_reads.sql", "db/tests/t_rule_results_to_requests.sql"],
+))
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -650,8 +729,15 @@ def main() -> int:
                 raise ValueError(f"{stage}: frozen stage (APP-1 to APP-4) but db/dist/{stage}.sql is missing; restore it from git")
         outputs = [(DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                    for stage, (title, sources) in STAGES.items() if stage not in frozen]
-        outputs += [(CUTOVER_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
-                    for stage, (title, sources) in CUTOVER_STAGES.items()]
+        if CUTOVER_FROZEN:
+            for stage in CUTOVER_STAGES:
+                if not (CUTOVER_DIST / f"{stage}.sql").is_file():
+                    raise ValueError(f"{stage}: frozen read-cutover stage but db/dist/cutover/{stage}.sql is missing; restore it from git")
+        else:
+            outputs += [(CUTOVER_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                        for stage, (title, sources) in CUTOVER_STAGES.items()]
+        outputs += [(MIG9_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in MIG9_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

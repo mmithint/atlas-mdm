@@ -11,7 +11,8 @@ vi.mock('./sql.js', () => ({
   }),
 }));
 
-import { checkMaxEvents, checkSimulate, runGoldStatus, runRefreshGoldStatus, runRetryApply, runSimulateGoldEvent } from './gold.js';
+import * as gold from './gold.js';
+import { checkMaxEvents, runGoldStatus, runRefreshGoldStatus, runRetryApply } from './gold.js';
 
 const ID = '11111111-2222-3333-4444-555555555555';
 function jwt(claims: Record<string, unknown>): string {
@@ -72,13 +73,6 @@ describe('input checks', () => {
     expect(() => checkMaxEvents(1.5)).toThrow();
   });
 
-  it('a simulated event names a request and one of the five event types', () => {
-    expect(checkSimulate({ requestId: 7, eventType: ' sap_mismatch ', sapValue: ' X ' })).toEqual({ requestId: 7, eventType: 'SAP_MISMATCH', sapValue: 'X' });
-    expect(checkSimulate({ requestId: 7, eventType: 'SUBMITTED', sapValue: '' }).sapValue).toBeNull();
-    expect(() => checkSimulate({ requestId: 7, eventType: 'APPLIED', sapValue: '' })).toThrow();
-    expect(() => checkSimulate({ requestId: 0, eventType: 'SUBMITTED', sapValue: '' })).toThrow();
-    expect(() => checkSimulate({ requestId: 7, eventType: 'SUBMITTED', sapValue: 'x'.repeat(401) })).toThrow();
-  });
 });
 
 describe('the calls', () => {
@@ -123,11 +117,19 @@ describe('the calls', () => {
     expect(answer.buildRuns[0]).toMatchObject({ buildRunId: 3, runStatus: 'SUCCEEDED', changeRequestId: 9 });
   });
 
-  it('simulateGoldEvent passes the checked input to the procedure', async () => {
-    const calls = makePool({ 'app.usp_gold_simulate_event': { recordset: [{ event_id: 77, build_run_id: 8, event_type: 'SUBMITTED', request_id: 9 }] } });
-    const answer = await runSimulateGoldEvent({ requestId: 9, eventType: 'submitted', sapValue: '' }, TOKEN, getSqlToken);
-    expect(answer).toMatchObject({ ok: true, eventId: 77, eventType: 'SUBMITTED' });
-    expect(business(calls)[0]?.inputs).toEqual({ actor_email: EMAIL, request_id: '9', event_type: 'SUBMITTED', sap_value: null, emit_result: 1 });
+  it('retryApply passes WAITING through when no build is connected (D-95): the request stays approved', async () => {
+    makePool({
+      'app.usp_request_retry_apply': {
+        recordset: [{ request_id: 9, outcome: 'WAITING', sync_status: null, new_status: 'APPROVED', build_run_id: null, message: 'Waiting for gold.' }],
+      },
+    });
+    const answer = await runRetryApply(9, TOKEN, getSqlToken);
+    expect(answer).toMatchObject({ ok: true, outcome: 'WAITING', newStatus: 'APPROVED', buildRunId: null });
+  });
+
+  it('the Simulate SAP event spike is gone (D-92)', () => {
+    expect(Object.keys(gold)).not.toContain('runSimulateGoldEvent');
+    expect(Object.keys(gold)).not.toContain('checkSimulate');
   });
 
   it('nobody signed in: nothing is sent', async () => {

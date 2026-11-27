@@ -3,11 +3,12 @@ import { Wrench } from 'lucide-react';
 import { hrefFor } from '@/app/router';
 import { badge, button, card } from '@/components/ui';
 import { BLANK, formatUtc } from '@/lib/format';
+import { statusBadge } from '@/lib/request-status';
 
-import { fixReason, requestModeLabel, severityBadge, verdictBadge, verdictLabel } from '../rules/rules-model';
+import { requestModeLabel, severityBadge, verdictBadge, verdictLabel } from '../rules/rules-model';
 
 import type { RuleStatusRow } from './equipment-api';
-import { fixBlock, type FixStart } from './rule-badges-model';
+import { fixBlock, fixStart, type FixStart } from './rule-badges-model';
 
 /**
  * S-5 rule badges (APP-5; the client's Valid / Invalid cards, REF-14): one card per rule in force that applies to the
@@ -90,7 +91,7 @@ function Badge({ row: r, block, onFix }: { row: RuleStatusRow; block: string | n
             {r.requestId !== null ? (
               <a className="text-300 text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/requests/${r.requestId}`)}>
                 {r.requestRef ?? `Request ${r.requestId}`}
-                {r.requestStatus ? <span className="text-muted-foreground"> · {r.requestStatus.toLowerCase().replace(/_/g, ' ')}</span> : null}
+                {r.requestStatus ? <span className="text-muted-foreground"> · {statusBadge(r.requestStatus).text.toLowerCase()}</span> : null}
               </a>
             ) : (
               <span className="text-200 text-muted-foreground">{r.fixTargetLabel ? `Field: ${r.fixTargetLabel}` : 'No request yet'}</span>
@@ -102,9 +103,8 @@ function Badge({ row: r, block, onFix }: { row: RuleStatusRow; block: string | n
                 disabled={block !== null}
                 title={block ?? 'Open a change request for this finding'}
                 onClick={() => {
-                  if (block === null && r.fixTargetCode !== null) {
-                    onFix({ targetCode: r.fixTargetCode, value: r.fixValue ?? '', reason: fixReason(r.ruleId, r.violationDescription) });
-                  }
+                  const start = block === null ? fixStart(r) : null;
+                  if (start !== null) onFix(start);
                 }}
               >
                 <Wrench aria-hidden="true" className="icon-size-100" />

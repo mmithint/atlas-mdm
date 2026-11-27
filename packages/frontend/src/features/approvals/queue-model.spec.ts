@@ -12,6 +12,7 @@ import {
   facetOptions,
   hasFilters,
   applyNote,
+  isWaiting,
   noteView,
   orderedSelection,
   pruneSelection,
@@ -178,7 +179,7 @@ describe('describing a row', () => {
     expect(statusView('PENDING_RESPONSIBLE')).toEqual({ label: 'Awaiting responsible', tone: 'warning' });
     expect(statusView('PENDING_ACCOUNTABLE')).toEqual({ label: 'Awaiting accountable', tone: 'warning' });
     expect(statusView('RETURNED').tone).toBe('info');
-    expect(statusView('APPROVED').tone).toBe('info');
+    expect(statusView('APPROVED')).toEqual({ label: 'Approved, waiting for gold', tone: 'info' });
     expect(statusView('SAP_VERIFIED').tone).toBe('success');
     expect(statusView('CANCELLED').label).toBe('Withdrawn');
     expect(statusView('SOMETHING_NEW')).toEqual({ label: 'something new', tone: 'neutral' });
@@ -292,5 +293,12 @@ describe('the bulk result', () => {
     expect(applyNote(a.results[2]!)).toBeNull(); // a first-stage approval has no apply
     expect(applyNote(a.results[3]!)).toMatch(/nightly build/);
     expect(applyNote(a.results[4]!)).toBe('approved; not yet in gold: NOT_ELIGIBLE');
+  });
+
+  it('reads "Waiting for gold" for a final approval while no build is connected: not an error (D-95)', () => {
+    const a = bulkAnswer([{ id: 1, apply: { outcome: 'WAITING', message: 'Waiting for gold: the build is not connected yet.' } }, { id: 2, apply: { outcome: 'ERROR', message: 'x' } }]);
+    expect(applyNote(a.results[0]!)).toBe('Waiting for gold');
+    expect(isWaiting(a.results[0]!)).toBe(true);
+    expect(isWaiting(a.results[1]!)).toBe(false);
   });
 });

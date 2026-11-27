@@ -27,7 +27,8 @@
      APPROVE at RESPONSIBLE  -> PENDING_ACCOUNTABLE, event RESPONSIBLE_APPROVED, accountable group notified
      APPROVE at ACCOUNTABLE  -> APPROVED, approved_at_utc, event ACCOUNTABLE_APPROVED, requester notified, and
                                 ONE ROW IN app.approved_change (09 section 4.4; old_value NULL for ADD_CLASS and
-                                CREATE_EQUIPMENT; class = value for ADD_CLASS, H-05); for CREATE_EQUIPMENT also the
+                                CREATE_EQUIPMENT; class = value for ADD_CLASS, H-05; REPLACE_CLASS as stored: old_value =
+                                the class replaced, class_name = new_value = the new class, MIG-9); for CREATE_EQUIPMENT also the
                                 attribute rows of app.new_record_value into app.approved_change_value (D-43).
                                 A NEW_CHARACTERISTIC request writes no contract row and closes here (closed_at_utc).
      REJECT                  -> REJECTED (closed), event REJECTED, requester notified with the comment

@@ -82,7 +82,7 @@ describe('S-9 rule catalogue', () => {
 const version = (over: Record<string, unknown>) => ({
   ruleId: 'SYN_A', ruleVersion: 2, ruleName: 'SYN rule A', description: 'SYN checks something', entityType: 'EQUIPMENT',
   severity: 'ERROR', requestMode: 'CREATE_REQUEST', queryText: 'SELECT 1 FROM {EQUIPMENT} AS e', queryHash: 'h', status: 'PUBLISHED',
-  testedHash: 'h', testRowCount: 20, testedBy: 't', testedAtUtc: '2026-11-21T00:00:00.000Z', effectiveFromUtc: null, effectiveToUtc: null,
+  testedHash: 'h', testRowCount: 20, testCheckStatus: 'PASSED', testCheckMessage: null, fixtureStatus: 'PASSED', testedBy: 't', testedAtUtc: '2026-11-21T00:00:00.000Z', effectiveFromUtc: null, effectiveToUtc: null,
   ownerGroup: 'OWNERS', resolutionGroup: 'FIXERS', changeReason: 'SYN reason', createdBy: 'c', createdAtUtc: null, updatedBy: 'u',
   updatedAtUtc: null, publishedBy: 'p', publishedAtUtc: '2026-11-21T01:00:00.000Z', isInForce: true, testIsCurrent: true, rulesSource: 'DEV',
   ...over,
@@ -96,7 +96,7 @@ const definition = (over: Record<string, unknown> = {}) => ({
     { ruleVersion: 1, status: 'RETIRED', changeReason: null, updatedBy: null, updatedAtUtc: null, publishedBy: null, publishedAtUtc: null, effectiveFromUtc: null, effectiveToUtc: null, queryHash: null, isInForce: false },
   ],
   rights: { mayEdit: false, mayPreview: false, mayPublish: false, isAdmin: false, openDraftVersion: null },
-  fixtures: [{ atlasEntityId: -45, expect: 'BAD', note: null }],
+  fixtures: [{ entityType: 'EQUIPMENT', atlasEntityId: -45, expectedOutcome: 'VIOLATES', note: null }],
   runs: [
     { runId: '-1', ruleVersion: 2, triggerSource: 'NIGHTLY', runStatus: 'SUCCEEDED', startedAtUtc: '2026-11-22T02:10:00.000Z', completedAtUtc: null, durationMs: 10, errorMessage: null, resultCount: 3, objectCount: 3, inPopulation: 2, outsidePopulation: 1, requestsCreated: 3, requestsSuppressed: 0, notTurned: 0, notProcessed: 0, sampleAtlasIds: null },
   ],

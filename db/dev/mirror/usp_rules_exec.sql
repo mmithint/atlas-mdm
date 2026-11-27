@@ -1,9 +1,13 @@
 /* =====================================================================
-   dev.usp_rules_exec           MIG-7: the rules stand-in's engine core (FINAL_PLAN_2.0/03 sections 3.4 and 4.5;
-                                handoff 5.6 G-07 and 7.1). Called only by the other dev.usp_rules_* procedures.
-                                Tests: db/tests/t_rules_standin.sql
+   dev.usp_rules_exec           MIG-7, re-pointed at the seed in MIG-9: the rules stand-in's engine core
+                                (PLAN_3.0/03 section 4.5 "The stand-in on the seed"; handoff v0.3 5.6 G-07 and 7.1).
+                                Called only by the other dev.usp_rules_* procedures. Tests: db/tests/t_rules_standin.sql
    Single statement per file; CREATE OR ALTER, safe to run again. Owner: the app (schema dev); the data engineer's
-   own engine replaces it at gate G3.
+   own engine replaces it when it lands (GS7, setting RULES_SOURCE).
+   MIG-9: the 15 tokens read the app's first-level views over HIS tables (app.vw_gold_equipment, ...; D-91, D-92), never
+   a test copy; the engine's own columns use his v0.3 names; class_code is the object's primary class (his
+   primary_equip_class / primary_floc_class, handoff 7.1); result_hash follows handoff 7.1 (class_name and change_action
+   included; a missing change_action counts as SET).
 
    Runs ONE rule query and puts its rows into the caller's temporary table #rules_rows (the caller creates it; shape
    below). Nothing the query does can last: it runs inside a transaction (a savepoint when the caller has one) that is
@@ -11,22 +15,27 @@
      1  text checks (TEXT): not empty, at most 8,000 characters, starts with SELECT or WITH, one statement (a ';' only at
         the end), no '@' or '#', no word of the deny-list, no 'sp_' / 'xp_' name, only the 15 known {TOKENS}. String
         literals and comments are ignored by these checks.
-     2  tokens -> tables: {EQUIPMENT} dev.gold_equipment, {EQUIPMENT_CLASS}, {EQUIPMENT_CHAR}, {FLOC}, {FLOC_CLASS},
-        {FLOC_CHAR}, {POPULATION} dev.gold_population_member, {SAP_EQUIPMENT} dev.sap_equipment, {SAP_FLOC} dev.sap_floc,
-        {CLASS_CHAR_DEF}, {CLASS_CHAR_VALUE}, {DOMAIN} dev.ref_domain_value, {CLASS_COMBINATION_MAP}, {VALUE_ALIAS},
-        {DATA_CORRECTION}. With @overlay (validate mode) the six gold object tokens read dev.rules_vo_<overlay>_<table>
-        when the caller created that copy.
+     2  tokens -> first-level views: {EQUIPMENT} app.vw_gold_equipment, {EQUIPMENT_CLASS} app.vw_gold_equipment_class,
+        {EQUIPMENT_CHAR} app.vw_gold_equipment_characteristic, {FLOC} app.vw_gold_floc, {FLOC_CLASS} app.vw_gold_floc_class,
+        {FLOC_CHAR} app.vw_gold_floc_characteristic, {POPULATION} app.vw_gold_population_member, {SAP_EQUIPMENT}
+        app.vw_sap_equipment, {SAP_FLOC} app.vw_sap_floc, {CLASS_CHAR_DEF} app.vw_ref_class_characteristic_def,
+        {CLASS_CHAR_VALUE} app.vw_ref_class_characteristic_value, {DOMAIN} app.vw_ref_domain_value,
+        {CLASS_COMBINATION_MAP} app.vw_rules_class_combination_map, {VALUE_ALIAS} app.vw_rules_value_alias,
+        {DATA_CORRECTION} app.vw_rules_data_correction. With @overlay (validate mode, handoff 7.3) the six gold object
+        tokens read the view dev.rules_vo_<overlay>_<gold_table> when the caller created it (his rows minus the submitted
+        objects, plus their overlaid copies: dev.usp_rules_validate_change).
      3  compile check (COMPILE) without running it: sys.dm_exec_describe_first_result_set; and the 8 contract columns by
         name (COLUMNS): entity_type, atlas_entity_id, target_table, column_name, characteristic_name, current_value,
         proposed_value, violation_description; optional (DA-12): note, evidence_json, class_name, change_action
      4  run (inside the rolled-back transaction): the query becomes the view dev.rules_probe_<session>; every object the
-        view depends on must be one of the token tables (TABLE: "a table outside the tokens"); the rows are counted and
-        read as JSON. More than @max_rows rows: TOO_MANY. An error while running: RUNTIME
+        view depends on must be one of the token objects (TABLE: "something outside the tokens"); the rows are counted
+        and read as JSON. More than @max_rows rows: TOO_MANY. An error while running: RUNTIME
      5  after the rollback: rows with no ATLAS id or another entity type than the rule's are refused (ROWS); the rule's
-        classes (dev.rules_business_rule_class; '*' = all) drop rows of objects that have none of them; the engine adds
-        profit_center_name, class_code (the row's class_name, else the object's primary class [INFERRED, DA-12 (d)]),
-        class_type, functional_location and result_hash (DA-11: SHA-256, upper-case hex, of rule id, entity type, ATLAS
-        id, target table, column, characteristic, normalised current and proposed value, joined by NCHAR(31))
+        classes (dev.rules_business_rule_class; '*' = all) drop rows of objects that have none of them (read through the
+        class tokens, so validate mode sees the classes after the change); change_action NULL becomes SET; the engine
+        adds profit_center_name, class_code (the object's primary class), class_type, functional_location (his gold
+        columns) and result_hash (handoff 7.1: SHA-256, upper-case hex, of rule id, entity type, ATLAS id, target table,
+        column, characteristic, class_name, change_action, normalised current and proposed value, joined by NCHAR(31))
 
    #rules_rows (created by the caller):
      seq int IDENTITY, entity_type nvarchar(10), atlas_entity_id int, target_table nvarchar(64), column_name nvarchar(128),
@@ -162,6 +171,8 @@ BEGIN
     END
 
     -- tokens
+    -- MIG-9: the app's first-level views over his tables (app.vw_<schema>_<table>); in validate mode the six gold
+    -- object tokens read the caller's overlay view dev.rules_vo_<overlay>_<name> when it exists
     DECLARE @tok TABLE (token nvarchar(40) NOT NULL PRIMARY KEY, tbl nvarchar(128) NOT NULL, overlayable bit NOT NULL);
     INSERT INTO @tok (token, tbl, overlayable) VALUES
         (N'{EQUIPMENT}',             N'gold_equipment', 1),
@@ -179,10 +190,19 @@ BEGIN
         (N'{CLASS_COMBINATION_MAP}', N'rules_class_combination_map', 0),
         (N'{VALUE_ALIAS}',           N'rules_value_alias', 0),
         (N'{DATA_CORRECTION}',       N'rules_data_correction', 0);
-    UPDATE t SET tbl = N'dev.' + CASE WHEN t.overlayable = 1 AND @overlay IS NOT NULL
-                                           AND OBJECT_ID(N'dev.rules_vo_' + @overlay + N'_' + t.tbl, N'U') IS NOT NULL
-                                      THEN N'rules_vo_' + @overlay + N'_' + t.tbl ELSE t.tbl END
+    UPDATE t SET tbl = CASE WHEN t.overlayable = 1 AND @overlay IS NOT NULL
+                                 AND OBJECT_ID(N'dev.rules_vo_' + @overlay + N'_' + t.tbl, N'V') IS NOT NULL
+                            THEN N'dev.rules_vo_' + @overlay + N'_' + t.tbl
+                            ELSE N'app.vw_' + t.tbl END
     FROM @tok AS t;
+    IF EXISTS (SELECT 1 FROM @tok AS t WHERE OBJECT_ID(t.tbl) IS NULL)
+    BEGIN
+        SELECT @o_error_kind = N'TABLE',
+               @o_error_message = LEFT(N'The stand-in cannot run: these token views are missing: '
+                                       + (SELECT STRING_AGG(t.tbl, N', ') FROM @tok AS t WHERE OBJECT_ID(t.tbl) IS NULL)
+                                       + N'. Run the first-level views of the read cutover first.', 2000);
+        RETURN;
+    END
 
     -- one token at a time (no multi-row variable assignment)
     DECLARE @rest nvarchar(max) = @code, @k int = 1, @kn int, @ktoken nvarchar(40), @ktbl nvarchar(128);
@@ -333,31 +353,33 @@ BEGIN
     END
 
     /* ---- 5 rows, applicability, engine columns ---------------------------------------------------------------------- */
-    DECLARE @raw TABLE
+    -- a temporary table (not a table variable): the dynamic step below reads it
+    CREATE TABLE #rules_raw
     (
         seq int IDENTITY(1,1) NOT NULL PRIMARY KEY, entity_type nvarchar(10) NULL, atlas_entity_id int NULL, target_table nvarchar(64) NULL,
         column_name nvarchar(128) NULL, characteristic_name nvarchar(30) NULL, current_value nvarchar(400) NULL, proposed_value nvarchar(400) NULL,
         violation_description nvarchar(400) NULL, note nvarchar(200) NULL, evidence_json nvarchar(4000) NULL, class_name nvarchar(20) NULL,
         change_action nvarchar(16) NULL
     );
-    INSERT INTO @raw (entity_type, atlas_entity_id, target_table, column_name, characteristic_name, current_value, proposed_value,
-                      violation_description, note, evidence_json, class_name, change_action)
+    INSERT INTO #rules_raw (entity_type, atlas_entity_id, target_table, column_name, characteristic_name, current_value, proposed_value,
+                            violation_description, note, evidence_json, class_name, change_action)
     SELECT j.entity_type, j.atlas_entity_id, j.target_table, j.column_name, j.characteristic_name, j.current_value, j.proposed_value,
-           j.violation_description, j.note, j.evidence_json, j.class_name, j.change_action
+           j.violation_description, j.note, j.evidence_json, j.class_name, UPPER(ISNULL(NULLIF(LTRIM(RTRIM(j.change_action)), N''), N'SET'))
     FROM OPENJSON(ISNULL(@json, N'[]'))
          WITH (entity_type nvarchar(10), atlas_entity_id int, target_table nvarchar(64), column_name nvarchar(128),
                characteristic_name nvarchar(30), current_value nvarchar(400), proposed_value nvarchar(400),
                violation_description nvarchar(400), note nvarchar(200), evidence_json nvarchar(4000), class_name nvarchar(20),
                change_action nvarchar(16)) AS j;
 
-    DECLARE @wrong int = (SELECT COUNT(*) FROM @raw AS r
+    DECLARE @wrong int = (SELECT COUNT(*) FROM #rules_raw AS r
                           WHERE r.atlas_entity_id IS NULL OR ISNULL(r.entity_type, N'') <> @entity_type OR r.target_table IS NULL
-                             OR r.violation_description IS NULL);
+                             OR r.violation_description IS NULL OR r.change_action NOT IN (N'SET', N'ADD_CLASS', N'REPLACE_CLASS'));
     IF @wrong > 0
     BEGIN
         SELECT @o_error_kind = N'ROWS',
-               @o_error_message = CAST(@wrong AS nvarchar(12)) + N' row(s) have no ATLAS id, no target table, no violation description, or an entity type other than '
-                                  + @entity_type + N'.';
+               @o_error_message = CAST(@wrong AS nvarchar(12)) + N' row(s) have no ATLAS id, no target table, no violation description, a change_action other '
+                                  + N'than SET, ADD_CLASS or REPLACE_CLASS, or an entity type other than ' + @entity_type + N'.';
+        DROP TABLE #rules_raw;
         RETURN;
     END
 
@@ -365,34 +387,40 @@ BEGIN
                               OR NOT EXISTS (SELECT 1 FROM dev.rules_business_rule_class AS c WHERE c.rule_id = @rule_id AND c.rule_version = @rule_version)
                               OR EXISTS (SELECT 1 FROM dev.rules_business_rule_class AS c WHERE c.rule_id = @rule_id AND c.rule_version = @rule_version AND c.class_code = N'*')
                             THEN 1 ELSE 0 END;
-
-    INSERT INTO #rules_rows (entity_type, atlas_entity_id, target_table, column_name, characteristic_name, current_value, proposed_value,
+    -- the object and class tokens as resolved above (validate mode: the overlay, so the classes after the change count)
+    DECLARE @t_eq nvarchar(128) = (SELECT t.tbl FROM @tok AS t WHERE t.token = N'{EQUIPMENT}'),
+            @t_fl nvarchar(128) = (SELECT t.tbl FROM @tok AS t WHERE t.token = N'{FLOC}'),
+            @t_eqc nvarchar(128) = (SELECT t.tbl FROM @tok AS t WHERE t.token = N'{EQUIPMENT_CLASS}'),
+            @t_flc nvarchar(128) = (SELECT t.tbl FROM @tok AS t WHERE t.token = N'{FLOC_CLASS}');
+    DECLARE @kept int = 0;
+    SET @dyn = N'INSERT INTO #rules_rows (entity_type, atlas_entity_id, target_table, column_name, characteristic_name, current_value, proposed_value,
                              violation_description, note, evidence_json, class_name, change_action, profit_center_name, class_code,
                              class_type, functional_location, result_hash)
     SELECT r.entity_type, r.atlas_entity_id, r.target_table, r.column_name, r.characteristic_name, r.current_value, r.proposed_value,
            r.violation_description, r.note, r.evidence_json, r.class_name, r.change_action,
-           o.profit_center_name, ISNULL(r.class_name, pc.primary_class), o.class_type, o.functional_location,
-           CONVERT(char(64), HASHBYTES('SHA2_256', CONCAT(ISNULL(@rule_id, N''), NCHAR(31), r.entity_type, NCHAR(31), r.atlas_entity_id, NCHAR(31),
-                   r.target_table, NCHAR(31), ISNULL(r.column_name, N''), NCHAR(31), ISNULL(r.characteristic_name, N''), NCHAR(31),
-                   UPPER(LTRIM(RTRIM(ISNULL(r.current_value, N'')))), NCHAR(31), UPPER(LTRIM(RTRIM(ISNULL(r.proposed_value, N'')))))), 2)
-    FROM @raw AS r
-    OUTER APPLY (SELECT e.profit_center_name, e.class_type, e.functional_location FROM dev.gold_equipment AS e
-                 WHERE r.entity_type = N'EQUIPMENT' AND e.atlas_equipment_id = r.atlas_entity_id
-                 UNION ALL
-                 SELECT f.profit_center_name, f.class_type, f.functional_location FROM dev.gold_floc AS f
-                 WHERE r.entity_type = N'FLOC' AND f.atlas_floc_id = r.atlas_entity_id) AS o
-    OUTER APPLY (SELECT TOP (1) x.cls AS primary_class
-                 FROM (SELECT ec.equip_class AS cls, ec.std_class_ind AS std, ec.class_seq AS seq FROM dev.gold_equipment_class AS ec
-                       WHERE r.entity_type = N'EQUIPMENT' AND ec.atlas_equipment_id = r.atlas_entity_id AND ec.equip_class IS NOT NULL
+           o.profit_center_name, o.primary_class, o.class_type, o.functional_location,
+           CONVERT(char(64), HASHBYTES(''SHA2_256'', CONCAT(ISNULL(@rule_id, N''''), NCHAR(31), r.entity_type, NCHAR(31), r.atlas_entity_id, NCHAR(31),
+                   r.target_table, NCHAR(31), ISNULL(r.column_name, N''''), NCHAR(31), ISNULL(r.characteristic_name, N''''), NCHAR(31),
+                   ISNULL(r.class_name, N''''), NCHAR(31), r.change_action, NCHAR(31),
+                   UPPER(LTRIM(RTRIM(ISNULL(r.current_value, N'''')))), NCHAR(31), UPPER(LTRIM(RTRIM(ISNULL(r.proposed_value, N'''')))))), 2)
+    FROM #rules_raw AS r
+    OUTER APPLY (SELECT x.profit_center_name, x.class_type, x.functional_location, x.primary_class
+                 FROM (SELECT e.profit_center_name, e.class_type, e.functional_location, e.primary_equip_class AS primary_class
+                       FROM ' + @t_eq + N' AS e WHERE r.entity_type = N''EQUIPMENT'' AND e.atlas_equipment_id = r.atlas_entity_id
                        UNION ALL
-                       SELECT fc.floc_class, fc.std_class_ind, fc.class_seq FROM dev.gold_floc_class AS fc
-                       WHERE r.entity_type = N'FLOC' AND fc.atlas_floc_id = r.atlas_entity_id AND fc.floc_class IS NOT NULL) AS x
-                 ORDER BY CASE WHEN x.std = N'X' THEN 0 ELSE 1 END, x.seq) AS pc
+                       SELECT f.profit_center_name, f.class_type, f.functional_location, f.primary_floc_class
+                       FROM ' + @t_fl + N' AS f WHERE r.entity_type = N''FLOC'' AND f.atlas_floc_id = r.atlas_entity_id) AS x) AS o
     WHERE @all = 1
        OR EXISTS (SELECT 1 FROM dev.rules_business_rule_class AS c
                   WHERE c.rule_id = @rule_id AND c.rule_version = @rule_version AND c.entity_type = r.entity_type
-                    AND (   (r.entity_type = N'EQUIPMENT' AND EXISTS (SELECT 1 FROM dev.gold_equipment_class AS ec WHERE ec.atlas_equipment_id = r.atlas_entity_id AND ec.equip_class = c.class_code))
-                         OR (r.entity_type = N'FLOC' AND EXISTS (SELECT 1 FROM dev.gold_floc_class AS fc WHERE fc.atlas_floc_id = r.atlas_entity_id AND fc.floc_class = c.class_code))))
+                    AND (   (r.entity_type = N''EQUIPMENT'' AND EXISTS (SELECT 1 FROM ' + @t_eqc + N' AS ec
+                                                                       WHERE ec.atlas_equipment_id = r.atlas_entity_id AND ec.equip_class = c.class_code))
+                         OR (r.entity_type = N''FLOC'' AND EXISTS (SELECT 1 FROM ' + @t_flc + N' AS fc
+                                                                  WHERE fc.atlas_floc_id = r.atlas_entity_id AND fc.floc_class = c.class_code))))
     ORDER BY r.seq;
-    SET @o_row_count = @@ROWCOUNT;
+    SET @kept = @@ROWCOUNT;';
+    EXEC sys.sp_executesql @dyn, N'@all bit, @rule_id nvarchar(64), @rule_version int, @kept int OUTPUT',
+         @all = @all, @rule_id = @rule_id, @rule_version = @rule_version, @kept = @kept OUTPUT;
+    DROP TABLE #rules_raw;
+    SET @o_row_count = @kept;
 END

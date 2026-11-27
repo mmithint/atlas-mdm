@@ -3,7 +3,8 @@
  *
  * Reads: `getRequestDetail` (the request, its events, related requests, route, golden values, the six live
  * checks and what THIS person may do, in one call, read path C / D-17) and `getRequestEvidence` (the evidence
- * snapshot, a long JSON text kept apart). Writes: `decideRequest`, `cancelRequest` and (admins) `retryApply`. Every business rule is a
+ * snapshot, a long JSON text kept apart). Writes: `decideRequest`, `cancelRequest`, `resubmitRequest` (Resubmit and Provide
+ * value, REQ-07) and (admins) `retryApply`. Every business rule is a
  * stored procedure behind them; nothing here decides who may do what.
  *
  * The functions answer with an envelope and carry their failures inside it (the platform hides the message of a
@@ -14,6 +15,11 @@ import type { AppFunctionsSchema } from '@rayfin-app/functions/types';
 
 import { ActError, errorText, unwrapAct } from '@/lib/act-answer';
 import { getRayfinClient } from '@/lib/rayfin-client';
+
+import { fetchFormOptions, type TargetValue } from '../equipment/change-request-api';
+import { buildTargetChoices, type TargetChoice } from '../equipment/request-dialog-model';
+
+import { findTarget } from './resubmit-model';
 
 type DetailAnswer = AppFunctionsSchema['getRequestDetail']['output'];
 
@@ -28,6 +34,7 @@ export type ReturnCandidate = DetailAnswer['returnCandidates'][number];
 export type DecideAnswer = AppFunctionsSchema['decideRequest']['output'];
 export type WithdrawAnswer = AppFunctionsSchema['cancelRequest']['output'];
 export type RetryApplyAnswer = AppFunctionsSchema['retryApply']['output'];
+export type ResubmitAnswer = AppFunctionsSchema['resubmitRequest']['output'];
 
 export type Decision = 'APPROVE' | 'REJECT' | 'RETURN';
 
@@ -66,6 +73,7 @@ const UNKNOWN_VIEWER: Viewer = {
   canProvideValue: false,
   canCancel: false,
   canRetryApply: false,
+  retryApplyBlockedReason: null,
   returnToType: null,
   returnTo: null,
   returnToLabel: null,
@@ -149,4 +157,41 @@ export async function withdraw(requestId: number, comment: string): Promise<With
 export async function retryApply(requestId: number): Promise<RetryApplyAnswer> {
   const client = await getRayfinClient();
   return unwrapAct(await client.functions.retryApply.invoke({ requestId }));
+}
+
+/**
+ * REQ-07 (D-76): the person a request is held by sends it back to the responsible stage. A RETURNED request may carry a
+ * corrected value (empty keeps the proposed one); a NEEDS_VALUE request must carry the value. A corrected reason
+ * replaces the request's reason (empty keeps it). The comment goes into the history. `app.usp_request_resubmit` checks
+ * who may, and the value (app.fn_value_check).
+ */
+export async function resubmit(requestId: number, newValue: string, comment: string, reason = ''): Promise<ResubmitAnswer> {
+  const client = await getRayfinClient();
+  return unwrapAct(await client.functions.resubmitRequest.invoke({ requestId, newValue, comment, reason }));
+}
+
+/** How the value of a resubmission is entered: the request dialog's rules for the request's own target, when known. */
+export interface ValueRules {
+  /** The target as the request dialog knows it (type, length, list), or null: free text, checked by the server. */
+  target: TargetChoice | null;
+  /** The drop-down values of that target. */
+  values: TargetValue[];
+  /** Why the rules could not be read (the person may still type a value); null when they were. */
+  problem: string | null;
+}
+
+/**
+ * The value rules of the request's target, from the same server answer the request dialog uses
+ * (`getRequestFormOptions` for the request's object). Never throws: without them the value is free text.
+ */
+export async function fetchValueRules(request: DetailRow): Promise<ValueRules> {
+  const entityType = request.entityType === 'EQUIPMENT' || request.entityType === 'FLOC' ? request.entityType : null;
+  if (entityType === null || request.atlasEntityId === null) return { target: null, values: [], problem: null };
+  try {
+    const options = await fetchFormOptions({ entityType, atlasEntityId: request.atlasEntityId });
+    const target = findTarget(request, buildTargetChoices(options.targets, []));
+    return { target, values: target === null ? [] : options.values.filter((v) => v.targetCode === target.targetCode), problem: null };
+  } catch (error) {
+    return { target: null, values: [], problem: errorText(error) };
+  }
 }

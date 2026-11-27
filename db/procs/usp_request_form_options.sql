@@ -20,7 +20,7 @@
      2  values    target_code, value, description, sort_order: the drop-down values of every target of set 1 whose
                   list_source is DOMAIN (ref.domain_value: active, allowed_in_template, under the object's parent code),
                   CLASS_CHARACTERISTIC (ref.class_characteristic_value of its class) or CLASS (classes of the object's
-                  class type not yet assigned)
+                  class type not yet assigned: for an F:..CLASS row and for every R:<class> row, "replace with", MIG-9)
      3  one row   can_submit, is_admin
    @only_set (testing aid, NULL = all): only that numbered set, so a test can read each with INSERT ... EXEC.
 
@@ -111,7 +111,7 @@ BEGIN
         UNION ALL
         SELECT t.target_code, CAST(k.class_name AS nvarchar(70)), CAST(cd.class_description AS nvarchar(100)), 0
         FROM @t AS t
-        JOIN @k AS k ON t.list_source = N'CLASS' AND t.class_name IS NULL
+        JOIN @k AS k ON t.list_source = N'CLASS' AND (t.class_name IS NULL OR t.change_action = N'REPLACE_CLASS')
         OUTER APPLY (SELECT TOP (1) d.class_description FROM app.vw_ref_class_characteristic_def AS d
                      WHERE d.class_type = t.class_type_code AND d.class = k.class_name) AS cd
     ) AS x

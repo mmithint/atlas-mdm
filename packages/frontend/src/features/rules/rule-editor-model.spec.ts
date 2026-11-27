@@ -21,8 +21,8 @@ const FORM: DraftForm = {
   queryText: 'SELECT 1',
   ownerGroup: 'DataQualityOwner',
   classes: 'heater_treater, HEATER',
-  badIds: '-45, -90',
-  goodIds: '-1',
+  badIds: '45, 90',
+  goodIds: '1',
   changeReason: 'First version',
 };
 
@@ -40,10 +40,11 @@ describe('rule editor model', () => {
     expect(parseIds('')).toEqual([]);
     expect(parseIds('-45, abc')).toBeNull();
     expect(fixturesJson([], [])).toBe('');
-    expect(JSON.parse(fixturesJson([-45], [-1]))).toEqual([
-      { atlas_entity_id: -45, expect: 'BAD' },
-      { atlas_entity_id: -1, expect: 'GOOD' },
+    expect(JSON.parse(fixturesJson([45], [1]))).toEqual([
+      { entity_type: 'EQUIPMENT', atlas_entity_id: 45, expected_outcome: 'VIOLATES', note: null },
+      { entity_type: 'EQUIPMENT', atlas_entity_id: 1, expected_outcome: 'PASSES', note: null },
     ]);
+    expect(JSON.parse(fixturesJson([7], [], 'FLOC'))).toEqual([{ entity_type: 'FLOC', atlas_entity_id: 7, expected_outcome: 'VIOLATES', note: null }]);
   });
 
   it('names the first thing that stops a save, and builds the save arguments', () => {

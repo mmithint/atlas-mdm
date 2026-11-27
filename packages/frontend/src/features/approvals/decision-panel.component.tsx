@@ -1,4 +1,4 @@
-import { Check, CornerUpLeft, RotateCw, Undo2, X } from 'lucide-react';
+import { Check, CornerUpLeft, PenLine, RotateCw, Send, Undo2, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 
 import { Modal } from '@/components/modal.component';
@@ -7,6 +7,8 @@ import { errorText } from '@/lib/act-answer';
 
 import { decide, retryApply, withdraw, type CheckRow, type DetailRow, type ReturnCandidate, type Viewer } from './request-api';
 import { approvalBlockers, candidateText, decisionBanner, retryBanner, returnTarget, valueText, withdrawBanner, type ResultBanner } from './request-model';
+import { ResubmitDialog } from './resubmit-dialog.component';
+import type { ResubmitMode } from './resubmit-model';
 
 type Action = 'APPROVE' | 'REJECT' | 'RETURN' | 'WITHDRAW';
 
@@ -32,7 +34,8 @@ export interface DecisionPanelProps {
 }
 
 /**
- * The decision panel of S-3: Approve, Reject, Return and (for the requester) Withdraw.
+ * The decision panel of S-3: Approve, Reject, Return, (for the requester) Withdraw, and (REQ-07, D-76) Resubmit for a
+ * returned request or Provide value for a "Needs a value" one, shown to the person the request is held by.
  *
  * What a person may do comes from the server (`viewer`, worked out by T-SQL from the same rules the decision
  * procedure enforces); this component only shows it. A button that is off always says why, next to the buttons,
@@ -41,13 +44,18 @@ export interface DecisionPanelProps {
  * kept apart so a future rule can split them again).
  *
  * Return has a recipient picker (client, 18 Nov 2026): the default recipient first, then the server's candidates.
+ *
+ * Retry apply (admins): on while a build is connected; greyed out with the server's reason while it is not (D-95,
+ * `retryApplyBlockedReason`); hidden otherwise.
  */
 export function DecisionPanel({ request, viewer, checks, returnCandidates = [], onDone }: DecisionPanelProps) {
   const reasonId = useId();
   const approveReasonId = useId();
   const commentId = useId();
   const recipientId = useId();
+  const retryReasonId = useId();
   const [action, setAction] = useState<Action | null>(null);
+  const [resubmitMode, setResubmitMode] = useState<ResubmitMode | null>(null);
   const [comment, setComment] = useState('');
   const [returnTo, setReturnTo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -61,6 +69,10 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
       ? `A failed approval check blocks approval: ${blockers.join(', ')}.`
       : null;
   const sameReason = approveReason !== null && approveReason === rejectReason;
+  const retryBlocked = viewer.canRetryApply ? null : (viewer.retryApplyBlockedReason ?? null);
+  const showRetry = viewer.canRetryApply || retryBlocked !== null;
+  // can_provide_value is can_resubmit on a NEEDS_VALUE request (app.fn_request_actions): one button, never both.
+  const resubmitChoice: ResubmitMode | null = viewer.canProvideValue ? 'PROVIDE' : viewer.canResubmit ? 'RESUBMIT' : null;
 
   const open = (next: Action) => {
     setAction(next);
@@ -155,8 +167,21 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
           <CornerUpLeft aria-hidden="true" className="icon-size-200" />
           Return for correction
         </button>
-        {viewer.canRetryApply ? (
-          <button type="button" className={`${button.secondary} ml-auto`} disabled={busy} onClick={() => void retry()}>
+        {resubmitChoice !== null ? (
+          <button type="button" className={button.primary} onClick={() => setResubmitMode(resubmitChoice)}>
+            {resubmitChoice === 'PROVIDE' ? <PenLine aria-hidden="true" className="icon-size-200" /> : <Send aria-hidden="true" className="icon-size-200" />}
+            {resubmitChoice === 'PROVIDE' ? 'Provide value' : 'Resubmit'}
+          </button>
+        ) : null}
+        {showRetry ? (
+          <button
+            type="button"
+            className={`${button.secondary} ml-auto`}
+            disabled={busy || retryBlocked !== null}
+            aria-describedby={retryBlocked === null ? undefined : retryReasonId}
+            title={retryBlocked ?? undefined}
+            onClick={() => void retry()}
+          >
             <RotateCw aria-hidden="true" className="icon-size-200" />
             {busy ? 'Applying…' : 'Retry apply in gold'}
           </button>
@@ -172,6 +197,12 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
       {action === null && error !== null ? (
         <p role="alert" className="mt-200 text-300 text-destructive">
           The change was not applied: {error}
+        </p>
+      ) : null}
+
+      {retryBlocked !== null ? (
+        <p id={retryReasonId} className="mt-200 text-300 text-muted-foreground">
+          <span className="font-medium text-foreground">Retry apply is off:</span> {retryBlocked}
         </p>
       ) : null}
 
@@ -200,6 +231,18 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
           ) : null}
         </>
       )}
+
+      {resubmitMode !== null ? (
+        <ResubmitDialog
+          request={request}
+          mode={resubmitMode}
+          onClose={() => setResubmitMode(null)}
+          onDone={(banner) => {
+            setResubmitMode(null);
+            onDone(banner);
+          }}
+        />
+      ) : null}
 
       {action !== null ? (
         <Modal
@@ -319,7 +362,7 @@ function explain(action: Action, stage: string | null, accountableGroup: string,
   switch (action) {
     case 'APPROVE':
       return stage === 'ACCOUNTABLE'
-        ? 'This is the final approval. The request becomes Approved and the golden record is updated with the proposed value.'
+        ? "This is the final approval. The request becomes Approved and the proposed value goes to the golden record; while the data engineer's build is not connected, it waits for it."
         : `You are approving at the responsible stage. The request then goes to ${accountableGroup} for the second approval.`;
     case 'REJECT':
       return 'Rejecting closes the request. Nothing changes in the golden record, and the requester sees your comment.';

@@ -10,14 +10,16 @@
                   now, the EVOLVE line)
      2  events    the history, oldest first, decisions and gold events (APPLIED, SUBMITTED, SAP_VERIFIED, ...; with the
                   build run and gold event id), plus decided_as, same_person_both_stages, returned_to read from the JSON
-     3  related   other requests on the same object (and, for an equipment, on its FLOC), open first, at most 50
+     3  related   other requests on the same object (and, for an equipment, on its FLOC), open first, at most 50; with
+                  change_action, old_value, new_value (MIG-9: "Replace class: old -> new")
      4  route     the approval route that was applied (0 rows when none matched)
      5  gold      the object now: entity_type, atlas_entity_id, equipment_number, description, Tech ID, functional_location,
                   profit centre, primary class, sap_sync_status, and the target now: target_current_value (golden), unit,
                   sap_value_current (gold.applied_change: the SAP value beside the approved value)
      6  checks    the six live approval checks (app.fn_request_checks)
      7  viewer    what the person may do (app.fn_request_actions): can_decide, decide_blocked_reason, can_approve,
-                  approve_blocked_reason, can_resubmit, can_provide_value, can_cancel, can_retry_apply, return_to_type,
+                  approve_blocked_reason, can_resubmit, can_provide_value, can_cancel, can_retry_apply,
+                  retry_apply_blocked_reason (MIG-9, D-95: greyed out while no build is connected), return_to_type,
                   return_to, return_to_label, stage, decided_as
      8  return_to who the person may pick in the Return dialog (empty unless they may decide now)
    @only_set (testing aid, NULL = all). Refusal (THROW): 50301 no such request.
@@ -33,8 +35,10 @@ BEGIN
     DECLARE @actor nvarchar(256) = LOWER(LTRIM(RTRIM(@actor_email)));
     DECLARE @etype nvarchar(10), @aid int, @field nvarchar(64), @tt nvarchar(64), @col nvarchar(128), @cls nvarchar(20),
             @chr nvarchar(30), @act nvarchar(16), @floc int = NULL;
+    DECLARE @tcls nvarchar(20);   -- the class the target is found by: for REPLACE_CLASS the class replaced (old_value), MIG-9
     SELECT @etype = r.entity_type, @aid = r.atlas_entity_id, @field = r.field_code, @tt = r.target_table, @col = r.column_name,
-           @cls = r.class_name, @chr = r.characteristic_name, @act = r.change_action
+           @cls = r.class_name, @chr = r.characteristic_name, @act = r.change_action,
+           @tcls = CASE WHEN r.change_action = N'REPLACE_CLASS' THEN CAST(r.old_value AS nvarchar(20)) ELSE r.class_name END
     FROM app.change_request AS r
     WHERE r.request_id = @request_id;
     IF @etype IS NULL
@@ -62,8 +66,10 @@ BEGIN
     IF @only_set IS NULL OR @only_set = 3
     SELECT TOP (50)
         q.request_id, q.request_ref, q.request_status, q.is_open, q.entity_type, q.atlas_entity_id, q.functional_location,
-        q.field_code, q.target_label, q.target_key, q.source_label, q.requested_at_utc, q.other_open_requests_same_target
+        q.field_code, q.target_label, q.target_key, q.source_label, q.requested_at_utc, q.other_open_requests_same_target,
+        cr.change_action, cr.old_value, cr.new_value
     FROM app.vw_equipment_request AS q
+    JOIN app.change_request AS cr ON cr.request_id = q.request_id
     WHERE q.request_id <> @request_id
       AND (   (q.entity_type = @etype AND q.atlas_entity_id = @aid)
            OR (@floc IS NOT NULL AND q.entity_type = N'FLOC' AND q.atlas_entity_id = @floc))
@@ -91,7 +97,7 @@ BEGIN
     LEFT JOIN app.vw_gold_floc AS f ON @etype = N'FLOC' AND f.atlas_floc_id = @aid
     LEFT JOIN app.vw_primary_class AS pc ON pc.entity_type = @etype AND pc.atlas_entity_id = @aid
     LEFT JOIN app.vw_gold_applied_change AS ac ON ac.change_request_id = @request_id
-    OUTER APPLY app.fn_target_current_value(@etype, @aid, @field, @tt, @col, @cls, @chr, @act) AS tv
+    OUTER APPLY app.fn_target_current_value(@etype, @aid, @field, @tt, @col, @tcls, @chr, @act) AS tv
     WHERE @aid IS NOT NULL;
 
     /* 6 */
@@ -104,7 +110,7 @@ BEGIN
     IF @only_set IS NULL OR @only_set = 7
     SELECT
         a.can_decide, a.decide_blocked_reason, a.can_approve, a.approve_blocked_reason, a.can_resubmit, a.can_provide_value,
-        a.can_cancel, a.can_retry_apply, a.return_to_type, a.return_to,
+        a.can_cancel, a.can_retry_apply, a.retry_apply_blocked_reason, a.return_to_type, a.return_to,
         CAST(CASE WHEN a.return_to_type = N'USER' THEN ISNULL(i.display_name, a.return_to)
                   WHEN a.return_to_type = N'GROUP' THEN ISNULL(g.display_name, a.return_to)
                   ELSE a.return_to END AS nvarchar(256)) AS return_to_label,

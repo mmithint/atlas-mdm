@@ -3,8 +3,8 @@ import type { RouteDef } from './routes';
 import { badge, button, card } from '@/components/ui';
 
 /**
- * A screen a later phase builds. It says what the screen is for and when it arrives, and
- * never shows invented figures (design rule: the shell stays honest).
+ * A screen a later phase builds. It says what the screen is for and that it is coming later (plain words, never our
+ * internal phase codes, D-76), and never shows invented figures (design rule: the shell stays honest).
  */
 export function Placeholder({ route }: { route: RouteDef }) {
   return (
@@ -16,7 +16,7 @@ export function Placeholder({ route }: { route: RouteDef }) {
       <section className={`${card} max-w-2xl p-600`} aria-label="Not built yet">
         <p className="text-400">{route.summary}</p>
         <p className="mt-300 text-300 text-muted-foreground">
-          This screen is not built yet. It arrives in <strong>{route.builtIn}</strong>.
+          This screen is not built yet. It is coming later.
         </p>
         <a className={`${button.secondary} mt-400`} href={hrefFor('/equipment')}>
           Find a heater meanwhile

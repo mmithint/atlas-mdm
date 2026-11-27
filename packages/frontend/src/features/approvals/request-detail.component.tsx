@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleCheck, TriangleAlert, X } from 'lucide-react';
+import { ArrowLeft, CircleCheck, Clock, TriangleAlert, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 
 import { hrefFor } from '@/app/router';
@@ -9,7 +9,7 @@ import { errorText } from '@/lib/act-answer';
 
 import { DecisionPanel } from './decision-panel.component';
 import { fetchRequest, refreshChecks, type CheckRow, type RequestView } from './request-api';
-import { ageText, isClosed, requestTitle, stageLabel, type ResultBanner } from './request-model';
+import { APPROVED_WAITING_NOTE, ageText, isClosed, requestTitle, stageLabel, waitsForGold, type ResultBanner } from './request-model';
 import { RequestTabs, StatusBadge } from './request-tabs.component';
 
 /**
@@ -123,6 +123,14 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
           </p>
         ) : null}
       </header>
+
+      {/* D-95: approved, waiting for the data engineer's build. Not repeated while the decision banner says it. */}
+      {waitsForGold(request) && banner === null ? (
+        <p role="note" className="flex items-start gap-300 rounded-lg bg-success px-400 py-300 text-300 text-success-foreground">
+          <Clock aria-hidden="true" className="icon-size-300 mt-100 shrink-0" />
+          <span>{APPROVED_WAITING_NOTE}</span>
+        </p>
+      ) : null}
 
       <DecisionPanel request={request} viewer={view.viewer} checks={checks} returnCandidates={view.returnCandidates} onDone={onDone} />
 

@@ -1,33 +1,40 @@
 /* =====================================================================
-   dev.usp_rules_validate_change   MIG-7: rules stand-in of rules.usp_validate_change (handoff 5.3, 7.1 VALIDATE;
-                                   DA-27; FINAL_PLAN_2.0/03 sections 4.5 "As built" and 4.6). Called by
+   dev.usp_rules_validate_change   MIG-7, MIG-9: rules stand-in of rules.usp_validate_change, with HIS parameters
+                                   (handoff v0.3 5.3, 7.3; DA-27; PLAN_3.0/03 sections 4.5 and 4.6). Called by
                                    app.usp_request_validate (the advisory check on submit). Tests: db/tests/t_rules_standin.sql
    Single statement per file; CREATE OR ALTER, safe to run again. Needs dev.usp_rules_exec.
 
    Runs every rule in force against the submitted changes and returns what they would find on the changed objects.
-   Nothing is stored: everything happens inside a transaction (a savepoint inside the caller's) that is rolled back.
+   Nothing is stored: everything happens inside a transaction (a savepoint inside the caller's) that is rolled back;
+   his tables are only read (through the first-level views).
      1  @changes_json: a JSON array of {entity_type, atlas_entity_id, target_table, column_name, class_name,
         characteristic_name, change_action, new_value} (handoff 5.3), 1 to 50 changes (50745)
-     2  copies ONLY the changed objects (DA-27) into dev.rules_vo_<session>_gold_<table> for the object tables of their
-        entity type (equipment: equipment, equipment_class, equipment_characteristic; FLOC likewise), then overlays:
+     2  copies ONLY the changed objects (DA-27) from the first-level views into scratch tables
+        dev.rules_vo_<session>_t_<gold_table> (equipment: gold_equipment, _class, _characteristic; FLOC likewise), then
+        overlays the changes on the copies:
           SET of a header column      the column takes the new value (converted to its type; a value that does not
                                       convert becomes NULL, as the entry checks refuse it anyway)
           SET of a characteristic     the value changes (under class_name, or under every class that has it); when the
-                                      object has none, a row is added under the object's primary class
+                                      object has none, a row is added under the object's first class
           ADD_CLASS                   a class row is added (class_name, else the new value)
-          anything else (CREATE_EQUIPMENT: DA-41)   not overlaid [INFERRED: APP-7b decides]
-     3  each rule in force for that entity type runs with the copies as {EQUIPMENT} ... {FLOC_CHAR}; the other tokens
-        read the mirror. A rule that compares objects with each other (duplicates) sees only the changed objects.
-        A rule that fails is left out. Only rows about the changed objects are kept.
-   Result: rows (rule_id, rule_version, severity, the 8 contract columns) when @emit_result = 1; always
-   @o_results_json (the same rows, at most 500) and @o_rule_count (rules that ran).
+          REPLACE_CLASS               the assigned class class_name becomes the new value (D-75) [INFERRED: its
+                                      characteristic rows stay under the old class]
+          CREATE_EQUIPMENT (no ATLAS id)   not overlaid: the stand-in has no virtual row (handoff 7.3, DA-41) [INFERRED]
+        and makes for each copied table the view dev.rules_vo_<session>_<gold_table> = his rows minus the changed
+        objects, plus their copies (handoff 7.3: set-wide rules such as uniqueness still see the whole population)
+     3  each rule in force for a changed entity type runs with those views as {EQUIPMENT} ... {FLOC_CHAR} (the other
+        tokens read his tables as always); the rule's classes are checked against the classes after the change. A rule
+        that fails is left out. Only rows about the changed objects are kept.
+   OUTPUT (his names): @o_violation_count (the rows found), @o_results_json (the same rows, at most 500: rule_id,
+   rule_version, severity, the 8 contract columns, note, evidence_json, class_name, change_action). Result set: the
+   same rows when @emit_result = 1.
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dev.usp_rules_validate_change
-    @changes_json   nvarchar(max),
-    @actor          nvarchar(256),
-    @emit_result    bit           = 1,
-    @o_results_json nvarchar(max) = NULL OUTPUT,
-    @o_rule_count   int           = NULL OUTPUT
+    @changes_json      nvarchar(max),
+    @actor             nvarchar(256),
+    @emit_result       bit           = 1,
+    @o_violation_count int           = NULL OUTPUT,
+    @o_results_json    nvarchar(max) = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -69,42 +76,55 @@ BEGIN
     );
     DECLARE @res TABLE
     (
+        seq int IDENTITY(1,1) NOT NULL PRIMARY KEY,
         rule_id nvarchar(64) NOT NULL, rule_version int NOT NULL, severity nvarchar(5) NOT NULL, entity_type nvarchar(10) NULL,
         atlas_entity_id int NULL, target_table nvarchar(64) NULL, column_name nvarchar(128) NULL, characteristic_name nvarchar(30) NULL,
-        current_value nvarchar(400) NULL, proposed_value nvarchar(400) NULL, violation_description nvarchar(400) NULL
+        current_value nvarchar(400) NULL, proposed_value nvarchar(400) NULL, violation_description nvarchar(400) NULL,
+        note nvarchar(200) NULL, evidence_json nvarchar(4000) NULL, class_name nvarchar(20) NULL, change_action nvarchar(16) NULL
     );
 
     DECLARE @now datetime2(3) = SYSUTCDATETIME();
     DECLARE @overlay nvarchar(20) = CAST(@@SPID AS nvarchar(12));
     DECLARE @p nvarchar(128) = N'dev.rules_vo_' + @overlay + N'_';
-    DECLARE @own bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END, @ran int = 0;
+    DECLARE @own bit = CASE WHEN @@TRANCOUNT = 0 THEN 1 ELSE 0 END;
     DECLARE @sql nvarchar(max), @k int, @kn int;
 
     IF EXISTS (SELECT 1 FROM #v_ids)
     BEGIN
         IF @own = 1 BEGIN TRANSACTION; ELSE SAVE TRANSACTION rules_validate;
         BEGIN TRY
-            /* ---- 2 copies of the changed objects ------------------------------------------------------------ */
-            IF EXISTS (SELECT 1 FROM #v_ids WHERE entity_type = N'EQUIPMENT')
+            /* ---- 2 copies of the changed objects, and the overlay views ------------------------------------- */
+            SET @sql = N'DROP TABLE IF EXISTS ' + @p + N'ids; SELECT v.entity_type, v.atlas_entity_id INTO ' + @p + N'ids FROM #v_ids AS v;';
+            EXEC sys.sp_executesql @sql;
+
+            DECLARE @objs TABLE (k int NOT NULL PRIMARY KEY, entity_type nvarchar(10) NOT NULL, name sysname NOT NULL, idcol sysname NOT NULL);
+            INSERT INTO @objs (k, entity_type, name, idcol) VALUES
+                (1, N'EQUIPMENT', N'gold_equipment', N'atlas_equipment_id'),
+                (2, N'EQUIPMENT', N'gold_equipment_class', N'atlas_equipment_id'),
+                (3, N'EQUIPMENT', N'gold_equipment_characteristic', N'atlas_equipment_id'),
+                (4, N'FLOC', N'gold_floc', N'atlas_floc_id'),
+                (5, N'FLOC', N'gold_floc_class', N'atlas_floc_id'),
+                (6, N'FLOC', N'gold_floc_characteristic', N'atlas_floc_id');
+            DECLARE @oet nvarchar(10), @oname sysname, @oid sysname;
+            SET @k = 1;
+            WHILE @k <= 6
             BEGIN
-                SET @sql = N'DROP TABLE IF EXISTS ' + @p + N'gold_equipment; DROP TABLE IF EXISTS ' + @p + N'gold_equipment_class; DROP TABLE IF EXISTS ' + @p + N'gold_equipment_characteristic;'
-                         + N' SELECT t.* INTO ' + @p + N'gold_equipment FROM dev.gold_equipment AS t WHERE t.atlas_equipment_id IN (SELECT v.atlas_entity_id FROM #v_ids AS v WHERE v.entity_type = N''EQUIPMENT'');'
-                         + N' SELECT t.* INTO ' + @p + N'gold_equipment_class FROM dev.gold_equipment_class AS t WHERE t.atlas_equipment_id IN (SELECT v.atlas_entity_id FROM #v_ids AS v WHERE v.entity_type = N''EQUIPMENT'');'
-                         + N' SELECT t.* INTO ' + @p + N'gold_equipment_characteristic FROM dev.gold_equipment_characteristic AS t WHERE t.atlas_equipment_id IN (SELECT v.atlas_entity_id FROM #v_ids AS v WHERE v.entity_type = N''EQUIPMENT'');';
+                SELECT @oet = o.entity_type, @oname = o.name, @oid = o.idcol FROM @objs AS o WHERE o.k = @k;
+                SET @k += 1;
+                IF NOT EXISTS (SELECT 1 FROM #v_ids WHERE entity_type = @oet) CONTINUE;
+                SET @sql = N'DROP VIEW IF EXISTS ' + @p + @oname + N'; DROP TABLE IF EXISTS ' + @p + N't_' + @oname + N';'
+                         + N' SELECT t.* INTO ' + @p + N't_' + @oname + N' FROM app.vw_' + @oname + N' AS t'
+                         + N' WHERE t.' + QUOTENAME(@oid) + N' IN (SELECT v.atlas_entity_id FROM #v_ids AS v WHERE v.entity_type = N''' + @oet + N''');';
                 EXEC sys.sp_executesql @sql;
-            END
-            IF EXISTS (SELECT 1 FROM #v_ids WHERE entity_type = N'FLOC')
-            BEGIN
-                SET @sql = N'DROP TABLE IF EXISTS ' + @p + N'gold_floc; DROP TABLE IF EXISTS ' + @p + N'gold_floc_class; DROP TABLE IF EXISTS ' + @p + N'gold_floc_characteristic;'
-                         + N' SELECT t.* INTO ' + @p + N'gold_floc FROM dev.gold_floc AS t WHERE t.atlas_floc_id IN (SELECT v.atlas_entity_id FROM #v_ids AS v WHERE v.entity_type = N''FLOC'');'
-                         + N' SELECT t.* INTO ' + @p + N'gold_floc_class FROM dev.gold_floc_class AS t WHERE t.atlas_floc_id IN (SELECT v.atlas_entity_id FROM #v_ids AS v WHERE v.entity_type = N''FLOC'');'
-                         + N' SELECT t.* INTO ' + @p + N'gold_floc_characteristic FROM dev.gold_floc_characteristic AS t WHERE t.atlas_floc_id IN (SELECT v.atlas_entity_id FROM #v_ids AS v WHERE v.entity_type = N''FLOC'');';
+                SET @sql = N'CREATE VIEW ' + @p + @oname + N' AS SELECT t.* FROM app.vw_' + @oname + N' AS t'
+                         + N' WHERE NOT EXISTS (SELECT 1 FROM ' + @p + N'ids AS v WHERE v.entity_type = N''' + @oet + N''' AND v.atlas_entity_id = t.' + QUOTENAME(@oid) + N')'
+                         + N' UNION ALL SELECT o.* FROM ' + @p + N't_' + @oname + N' AS o';
                 EXEC sys.sp_executesql @sql;
             END
 
             /* ---- the overlays, one change at a time ---------------------------------------------------------- */
             DECLARE @et nvarchar(10), @aid int, @tt nvarchar(64), @col nvarchar(128), @cls nvarchar(20), @chr nvarchar(30), @act nvarchar(16),
-                    @val nvarchar(400), @base nvarchar(20), @idcol sysname, @typ nvarchar(60), @clscol sysname;
+                    @val nvarchar(400), @base nvarchar(20), @idcol sysname, @typ nvarchar(60), @clscol sysname, @t nvarchar(200);
             SELECT @k = 1, @kn = MAX(k) FROM @chg;
             WHILE @k <= @kn
             BEGIN
@@ -116,6 +136,7 @@ BEGIN
                 SELECT @base = CASE @et WHEN N'EQUIPMENT' THEN N'equipment' ELSE N'floc' END,
                        @idcol = CASE @et WHEN N'EQUIPMENT' THEN N'atlas_equipment_id' ELSE N'atlas_floc_id' END,
                        @clscol = CASE @et WHEN N'EQUIPMENT' THEN N'equip_class' ELSE N'floc_class' END;
+                SET @t = @p + N't_gold_' + @base;
 
                 IF @act = N'SET' AND @tt = @base AND @col IS NOT NULL
                 BEGIN
@@ -125,35 +146,45 @@ BEGIN
                                                  WHEN ty.name IN (N'decimal', N'numeric') THEN N'(' + CAST(c.precision AS nvarchar(4)) + N',' + CAST(c.scale AS nvarchar(4)) + N')'
                                                  ELSE N'' END
                     FROM sys.columns AS c JOIN sys.types AS ty ON ty.user_type_id = c.user_type_id
-                    WHERE c.object_id = OBJECT_ID(N'dev.gold_' + @base) AND c.name = @col AND c.name <> @idcol AND LEFT(c.name, 1) <> N'_';
+                    WHERE c.object_id = OBJECT_ID(N'app.vw_gold_' + @base) AND c.name = @col AND c.name <> @idcol AND LEFT(c.name, 1) <> N'_'
+                      AND c.name NOT IN (N'record_origin', N'sap_sync_status');
                     IF @typ IS NOT NULL
                     BEGIN
-                        SET @sql = N'UPDATE ' + @p + N'gold_' + @base + N' SET ' + QUOTENAME(@col) + N' = TRY_CONVERT(' + @typ + N', @v) WHERE ' + QUOTENAME(@idcol) + N' = @id;';
+                        SET @sql = N'UPDATE ' + @t + N' SET ' + QUOTENAME(@col) + N' = TRY_CONVERT(' + @typ + N', @v) WHERE ' + QUOTENAME(@idcol) + N' = @id;';
                         EXEC sys.sp_executesql @sql, N'@v nvarchar(400), @id int', @v = @val, @id = @aid;
                     END
                 END
                 ELSE IF @act = N'SET' AND @tt = @base + N'_characteristic' AND @chr IS NOT NULL
                 BEGIN
-                    SET @sql = N'UPDATE ' + @p + N'gold_' + @base + N'_characteristic SET characteristic_value = @v, value_normalized = UPPER(LTRIM(RTRIM(@v)))'
+                    SET @sql = N'UPDATE ' + @t + N'_characteristic SET characteristic_value = @v, value_normalized = UPPER(LTRIM(RTRIM(@v)))'
                              + N' WHERE ' + QUOTENAME(@idcol) + N' = @id AND characteristic = @chr AND (@cls IS NULL OR ' + QUOTENAME(@clscol) + N' = @cls);'
                              + N' IF @@ROWCOUNT = 0'
-                             + N' INSERT INTO ' + @p + N'gold_' + @base + N'_characteristic (' + QUOTENAME(@idcol) + N', ' + QUOTENAME(@clscol)
+                             + N' INSERT INTO ' + @t + N'_characteristic (' + QUOTENAME(@idcol) + N', ' + QUOTENAME(@clscol)
                              + N', characteristic, value_seq, characteristic_value, value_normalized, sap_sync_status, _sap_batch_id, _rebuilt_at_utc)'
-                             + N' SELECT @id, ISNULL(@cls, (SELECT TOP (1) x.' + QUOTENAME(@clscol) + N' FROM ' + @p + N'gold_' + @base + N'_class AS x'
-                             + N' WHERE x.' + QUOTENAME(@idcol) + N' = @id AND x.' + QUOTENAME(@clscol) + N' IS NOT NULL ORDER BY CASE WHEN x.std_class_ind = N''X'' THEN 0 ELSE 1 END, x.class_seq)),'
-                             + N' @chr, 1, @v, UPPER(LTRIM(RTRIM(@v))), N''AtlasOnly'', NULL, @now'
-                             + N' WHERE ISNULL(@cls, (SELECT TOP (1) x.' + QUOTENAME(@clscol) + N' FROM ' + @p + N'gold_' + @base + N'_class AS x WHERE x.' + QUOTENAME(@idcol) + N' = @id AND x.' + QUOTENAME(@clscol) + N' IS NOT NULL)) IS NOT NULL;';
+                             + N' SELECT @id, x.cls, @chr, 1, @v, UPPER(LTRIM(RTRIM(@v))), N''AtlasOnly'', NULL, @now'
+                             + N' FROM (SELECT ISNULL(@cls, (SELECT TOP (1) c.' + QUOTENAME(@clscol) + N' FROM ' + @t + N'_class AS c'
+                             + N' WHERE c.' + QUOTENAME(@idcol) + N' = @id AND c.' + QUOTENAME(@clscol) + N' IS NOT NULL'
+                             + N' ORDER BY CASE WHEN c.std_class_ind = N''X'' THEN 0 ELSE 1 END, c.class_seq)) AS cls) AS x'
+                             + N' WHERE x.cls IS NOT NULL;';
                     EXEC sys.sp_executesql @sql, N'@v nvarchar(400), @id int, @chr nvarchar(30), @cls nvarchar(20), @now datetime2(3)',
                          @v = @val, @id = @aid, @chr = @chr, @cls = @cls, @now = @now;
                 END
                 ELSE IF @act = N'ADD_CLASS' AND ISNULL(@cls, @val) IS NOT NULL
                 BEGIN
                     SET @cls = LEFT(ISNULL(@cls, @val), 20);
-                    SET @sql = N'IF NOT EXISTS (SELECT 1 FROM ' + @p + N'gold_' + @base + N'_class WHERE ' + QUOTENAME(@idcol) + N' = @id AND ' + QUOTENAME(@clscol) + N' = @cls)'
-                             + N' INSERT INTO ' + @p + N'gold_' + @base + N'_class (' + QUOTENAME(@idcol) + N', class_seq, ' + QUOTENAME(@clscol)
+                    SET @sql = N'IF NOT EXISTS (SELECT 1 FROM ' + @t + N'_class WHERE ' + QUOTENAME(@idcol) + N' = @id AND ' + QUOTENAME(@clscol) + N' = @cls)'
+                             + N' INSERT INTO ' + @t + N'_class (' + QUOTENAME(@idcol) + N', class_seq, ' + QUOTENAME(@clscol)
                              + N', std_class_ind, class_item_no, sap_sync_status, _sap_batch_id, _rebuilt_at_utc)'
-                             + N' SELECT @id, ISNULL(MAX(x.class_seq), 0) + 1, @cls, NULL, NULL, N''AtlasOnly'', NULL, @now FROM ' + @p + N'gold_' + @base + N'_class AS x WHERE x.' + QUOTENAME(@idcol) + N' = @id;';
+                             + N' SELECT @id, ISNULL(MAX(x.class_seq), 0) + 1, @cls, NULL, NULL, N''AtlasOnly'', NULL, @now FROM ' + @t + N'_class AS x WHERE x.' + QUOTENAME(@idcol) + N' = @id;';
                     EXEC sys.sp_executesql @sql, N'@id int, @cls nvarchar(20), @now datetime2(3)', @id = @aid, @cls = @cls, @now = @now;
+                END
+                ELSE IF @act = N'REPLACE_CLASS' AND @cls IS NOT NULL AND @val IS NOT NULL
+                BEGIN
+                    SET @sql = N'IF NOT EXISTS (SELECT 1 FROM ' + @t + N'_class WHERE ' + QUOTENAME(@idcol) + N' = @id AND ' + QUOTENAME(@clscol) + N' = @new)'
+                             + N' UPDATE ' + @t + N'_class SET ' + QUOTENAME(@clscol) + N' = @new, sap_sync_status = N''AtlasOnly'', _rebuilt_at_utc = @now'
+                             + N' WHERE ' + QUOTENAME(@idcol) + N' = @id AND ' + QUOTENAME(@clscol) + N' = @cls;';
+                    EXEC sys.sp_executesql @sql, N'@id int, @cls nvarchar(20), @new nvarchar(20), @now datetime2(3)',
+                         @id = @aid, @cls = @cls, @new = @val, @now = @now;
                 END
             END
 
@@ -181,15 +212,13 @@ BEGIN
                 EXEC dev.usp_rules_exec @query_text = @q, @entity_type = @rtype, @rule_id = @rid, @rule_version = @ver, @overlay = @overlay,
                      @o_row_count = @rows OUTPUT, @o_error_kind = @kind OUTPUT, @o_error_message = @err OUTPUT, @o_duration_ms = @ms OUTPUT;
                 IF @kind IS NULL
-                BEGIN
-                    SET @ran += 1;
                     INSERT INTO @res (rule_id, rule_version, severity, entity_type, atlas_entity_id, target_table, column_name, characteristic_name,
-                                      current_value, proposed_value, violation_description)
+                                      current_value, proposed_value, violation_description, note, evidence_json, class_name, change_action)
                     SELECT @rid, @ver, @sev, r.entity_type, r.atlas_entity_id, r.target_table, r.column_name, r.characteristic_name, r.current_value,
-                           r.proposed_value, r.violation_description
+                           r.proposed_value, r.violation_description, r.note, r.evidence_json, r.class_name, r.change_action
                     FROM #rules_rows AS r
-                    WHERE EXISTS (SELECT 1 FROM #v_ids AS v WHERE v.entity_type = r.entity_type AND v.atlas_entity_id = r.atlas_entity_id);
-                END
+                    WHERE EXISTS (SELECT 1 FROM #v_ids AS v WHERE v.entity_type = r.entity_type AND v.atlas_entity_id = r.atlas_entity_id)
+                    ORDER BY r.seq;
             END
 
             IF @own = 1 ROLLBACK TRANSACTION; ELSE ROLLBACK TRANSACTION rules_validate;
@@ -205,13 +234,14 @@ BEGIN
         END CATCH;
     END
 
-    SELECT @o_rule_count = @ran,
+    SELECT @o_violation_count = (SELECT COUNT(*) FROM @res),
            @o_results_json = ISNULL((SELECT TOP (500) r.rule_id, r.rule_version, r.severity, r.entity_type, r.atlas_entity_id, r.target_table,
-                                            r.column_name, r.characteristic_name, r.current_value, r.proposed_value, r.violation_description
-                                     FROM @res AS r ORDER BY CASE r.severity WHEN N'ERROR' THEN 0 ELSE 1 END, r.rule_id
+                                            r.column_name, r.characteristic_name, r.current_value, r.proposed_value, r.violation_description,
+                                            r.note, r.evidence_json, r.class_name, r.change_action
+                                     FROM @res AS r ORDER BY CASE r.severity WHEN N'ERROR' THEN 0 ELSE 1 END, r.rule_id, r.seq
                                      FOR JSON PATH, INCLUDE_NULL_VALUES), N'[]');
     IF @emit_result = 1
         SELECT r.rule_id, r.rule_version, r.severity, r.entity_type, r.atlas_entity_id, r.target_table, r.column_name, r.characteristic_name,
-               r.current_value, r.proposed_value, r.violation_description
-        FROM @res AS r ORDER BY CASE r.severity WHEN N'ERROR' THEN 0 ELSE 1 END, r.rule_id;
+               r.current_value, r.proposed_value, r.violation_description, r.note, r.evidence_json, r.class_name, r.change_action
+        FROM @res AS r ORDER BY CASE r.severity WHEN N'ERROR' THEN 0 ELSE 1 END, r.rule_id, r.seq;
 END

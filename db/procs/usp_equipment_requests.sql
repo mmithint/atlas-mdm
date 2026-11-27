@@ -12,7 +12,8 @@
      1  one row: total_count
      2  the newest 100 rows: request_id, request_ref, request_status, status_group, is_open, entity_type, atlas_entity_id,
         functional_location, field_code, target_label, target_key, source_label, sap_status, requested_at_utc,
-        other_open_requests_same_target
+        other_open_requests_same_target, change_action, old_value, new_value (MIG-9: a REPLACE_CLASS row shows as
+        "Replace class: old -> new")
    @only_set (testing aid, NULL = all). An unknown object gives a count of 0 and no rows, not an error.
    Refusal: 50341 entity type not EQUIPMENT / FLOC.
    ===================================================================== */
@@ -45,7 +46,7 @@ BEGIN
     SELECT TOP (100)
         q.request_id, q.request_ref, q.request_status, rq.status_group, q.is_open, q.entity_type, q.atlas_entity_id,
         q.functional_location, q.field_code, q.target_label, q.target_key, q.source_label, rq.sap_status, q.requested_at_utc,
-        q.other_open_requests_same_target
+        q.other_open_requests_same_target, rq.change_action, rq.old_value, rq.new_value
     FROM @ids AS i
     JOIN app.vw_equipment_request AS q ON q.request_id = i.request_id
     JOIN app.vw_request_queue AS rq ON rq.request_id = i.request_id
