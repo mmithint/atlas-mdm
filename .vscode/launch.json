@@ -5,7 +5,7 @@
       "type": "node",
       "request": "attach",
       "name": "Functions: Attach",
-      "port": 9230,
+      "port": 9229,
       "restart": true,
       "skipFiles": [
         "<node_internals>/**"

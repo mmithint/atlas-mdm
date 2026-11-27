@@ -17,7 +17,7 @@ export function EquipmentRequests({ entity, reloadKey }: { entity: EntityRef; re
   const noun = entity.entityType === 'FLOC' ? 'location' : 'equipment';
 
   return (
-    <section aria-labelledby="requests-title" className={card}>
+    <section aria-labelledby="requests-title" className={`${card} overflow-hidden`}>
       <div className="border-b border-border px-400 py-300">
         <h2 id="requests-title" className="text-400 font-semibold">
           Requests on this {noun}
@@ -46,7 +46,7 @@ function RequestsTable({ rows, totalCount, entity }: { rows: readonly RelatedReq
   return (
     <>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-max border-collapse text-300">
+        <table className="w-full min-w-max border-collapse text-250 leading-250">
           <caption className="sr-only">Change requests</caption>
           <thead>
             <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -63,9 +63,9 @@ function RequestsTable({ rows, totalCount, entity }: { rows: readonly RelatedReq
               const status = statusBadge(r.requestStatus);
               const onLocation = entity.entityType === 'EQUIPMENT' && r.entityType === 'FLOC';
               return (
-                <tr key={r.requestId} className="border-t border-border align-top">
+                <tr key={r.requestId} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                   <th scope="row" className="px-300 py-200 text-left font-medium">
-                    <a className="id-plate text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/requests/${r.requestId}`)}>
+                    <a className="id-plate underline-offset-2 hover:underline" href={hrefFor(`/requests/${r.requestId}`)}>
                       {r.requestRef}
                     </a>
                   </th>

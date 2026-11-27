@@ -98,9 +98,10 @@ function Equipment({ detail }: { detail: Detail }) {
 
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-300">
+      {/* Look of the mock-up kit (UI-1, D-104): the header is a card, the summary cards have a grey title bar. */}
+      <header className={`${card} flex flex-col gap-300 p-400 sm:px-600 lg:flex-row lg:items-start lg:justify-between`}>
         <div className="min-w-0">
-          <h1 className="break-words text-600 font-semibold">{title}</h1>
+          <h1 className="break-words text-600 font-semibold leading-600">{title}</h1>
           <p className="mt-100 text-300 text-muted-foreground">{orBlank(e.equipmentDescription)}</p>
           <p className="mt-200 flex flex-wrap items-center gap-200">
             {e.equipmentNumberText ? <span className="id-plate">{e.equipmentNumberText}</span> : null}
@@ -111,7 +112,7 @@ function Equipment({ detail }: { detail: Detail }) {
         </div>
         <button
           type="button"
-          className={button.primary}
+          className={`${button.primary} w-full shrink-0 lg:w-auto`}
           disabled={blockReason !== null}
           title={blockReason ?? 'Propose a change to this equipment'}
           onClick={() => setDialog({ targetCode: null })}
@@ -134,7 +135,7 @@ function Equipment({ detail }: { detail: Detail }) {
           <Item label="FLOC description" value={floc?.flocDescription ?? e.flocDescription} />
           <Item label="Facility (parent FLOC)">
             {facility ? (
-              <a className="id-plate text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/equipment', { facility })} title="List everything at this facility">
+              <a className="id-plate underline-offset-2 hover:underline" href={hrefFor('/equipment', { facility })} title="List everything at this facility">
                 {facility}
               </a>
             ) : (
@@ -224,9 +225,9 @@ function Equipment({ detail }: { detail: Detail }) {
 
 function SummaryCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={`${card} p-400`} aria-label={title}>
-      <h2 className="text-200 font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2>
-      <dl className="mt-300 space-y-300">{children}</dl>
+    <section className={`${card} overflow-hidden`} aria-label={title}>
+      <h2 className="border-b border-border bg-muted px-400 py-300 text-300 font-semibold">{title}</h2>
+      <dl className="space-y-300 p-400">{children}</dl>
     </section>
   );
 }
@@ -238,8 +239,8 @@ function Item({ label, value, plate, children }: { label: string; value?: string
   else body = orBlank(value);
   return (
     <div>
-      <dt className="text-200 text-muted-foreground">{label}</dt>
-      <dd className="mt-100 break-words text-300">{body}</dd>
+      <dt className="text-200 font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-100 break-words text-300 font-medium text-foreground">{body}</dd>
     </div>
   );
 }
@@ -278,7 +279,7 @@ function FieldsTable({
     { title: 'Additional details', rows: additional },
   ];
   return (
-    <section aria-labelledby="fields-title" className={card}>
+    <section aria-labelledby="fields-title" className={`${card} overflow-hidden`}>
       <div className="border-b border-border px-400 py-300">
         <h2 id="fields-title" className="text-400 font-semibold">
           Fields
@@ -286,7 +287,7 @@ function FieldsTable({
         <p className="mt-100 text-200 text-muted-foreground">The golden value of each field and who answers first and signs off second when someone proposes a change.</p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-max border-collapse text-300">
+        <table className="w-full min-w-max border-collapse text-250 leading-250">
           <caption className="sr-only">The fields of this equipment</caption>
           <thead>
             <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -303,12 +304,12 @@ function FieldsTable({
             .map((g) => (
               <tbody key={g.title}>
                 <tr>
-                  <th scope="rowgroup" colSpan={4} className="bg-accent px-400 py-100 text-left text-200 font-semibold text-accent-foreground">
+                  <th scope="rowgroup" colSpan={4} className="border-t border-border bg-muted px-400 py-200 text-left text-200 font-semibold uppercase tracking-wide text-muted-foreground">
                     {g.title}
                   </th>
                 </tr>
                 {g.rows.map((f) => (
-                  <tr key={f.targetCode} className="border-t border-border align-top">
+                  <tr key={f.targetCode} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                     <th scope="row" className="px-400 py-300 text-left font-medium">
                       {f.label}
                       {f.isKeyField ? <span className="ml-200 text-200 font-normal text-muted-foreground">counts toward verification</span> : null}
@@ -349,7 +350,7 @@ function CharacteristicsTable({
   onRequest: (targetCode: string) => void;
 }) {
   return (
-    <section aria-labelledby="chars-title" className={card}>
+    <section aria-labelledby="chars-title" className={`${card} overflow-hidden`}>
       <div className="border-b border-border px-400 py-300">
         <h2 id="chars-title" className="text-400 font-semibold">
           Characteristics
@@ -362,7 +363,7 @@ function CharacteristicsTable({
         <p className="px-400 py-300 text-300 text-muted-foreground">No characteristic: the equipment has no class with characteristics.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-300">
+          <table className="w-full min-w-max border-collapse text-250 leading-250">
             <caption className="sr-only">The characteristics of this equipment</caption>
             <thead>
               <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -377,7 +378,7 @@ function CharacteristicsTable({
             </thead>
             <tbody>
               {lines.map((c) => (
-                <tr key={`${c.className}|${c.characteristic}`} className="border-t border-border align-top">
+                <tr key={`${c.className}|${c.characteristic}`} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                   <th scope="row" className="px-400 py-300 text-left font-medium">
                     {c.label}
                     <span className="ml-200 text-200 font-normal text-muted-foreground">{c.characteristic}</span>
@@ -411,7 +412,7 @@ function CharacteristicsTable({
 /** A placeholder card. Plain words, never our internal phase codes (D-76). */
 function Later({ title, text }: { title: string; text: string }) {
   return (
-    <section className="rounded-lg border border-dashed border-border bg-card p-400" aria-label={`${title}, not built yet`}>
+    <section className="rounded-lg border border-dashed border-border bg-card p-400 shadow-sm" aria-label={`${title}, not built yet`}>
       <div className="flex items-center justify-between gap-200">
         <h3 className="text-300 font-semibold">{title}</h3>
         <span className={badge.neutral}>Coming later</span>

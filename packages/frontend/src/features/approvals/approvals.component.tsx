@@ -108,7 +108,8 @@ export function Approvals() {
         </p>
       </header>
 
-      <section aria-label="Requests" className={card}>
+      {/* Look of the mock-up kit (UI-1, D-104): the table edge to edge in the card, the pager in a footer bar. */}
+      <section aria-label="Requests" className={`${card} overflow-hidden`}>
         <TabStrip active={tab} counts={known?.counts ?? null} onSelect={select} />
 
         <div role="tabpanel" id={PANEL_ID} aria-labelledby={`tab-${tab.id}`}>
@@ -152,13 +153,21 @@ export function Approvals() {
             </div>
           </div>
 
-          <div className="p-400">
-            {state.status === 'loading' ? <LoadingState rows={8} label="Loading requests" /> : null}
+          <div>
+            {state.status === 'loading' ? (
+              <div className="p-400">
+                <LoadingState rows={8} label="Loading requests" />
+              </div>
+            ) : null}
             {state.status === 'error' ? (
-              <ErrorState title="The requests could not be loaded" message={state.message} onRetry={state.retry} />
+              <div className="p-400">
+                <ErrorState title="The requests could not be loaded" message={state.message} onRetry={state.retry} />
+              </div>
             ) : null}
             {state.status === 'ready' && state.data.rows.length === 0 ? (
-              <NothingHere tab={tab} filtered={hasFilters(criteria)} onClear={() => go(withoutFilters(criteria))} />
+              <div className="p-400">
+                <NothingHere tab={tab} filtered={hasFilters(criteria)} onClear={() => go(withoutFilters(criteria))} />
+              </div>
             ) : null}
             {state.status === 'ready' && state.data.rows.length > 0 ? (
               <>
@@ -239,7 +248,7 @@ function TabStrip({
             onClick={() => onSelect(t.id)}
             className={
               isActive
-                ? '-mb-px inline-flex items-center gap-200 border-b-2 border-primary px-300 py-200 text-300 font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                ? '-mb-px inline-flex items-center gap-200 border-b-2 border-ring px-300 py-200 text-300 font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
                 : 'inline-flex items-center gap-200 border-b-2 border-transparent px-300 py-200 text-300 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
             }
           >
@@ -351,7 +360,7 @@ function RequestTable({
   const approvable = selectableIds(rows).length;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-max border-collapse text-300">
+      <table className="w-full min-w-max border-collapse text-250 leading-250">
         <caption className="sr-only">Change requests in this tab</caption>
         <thead>
           <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -422,7 +431,7 @@ function Line({
   const isFloc = row.entityType === 'FLOC';
 
   return (
-    <tr className="border-t border-border align-top hover:bg-hover">
+    <tr className="border-t border-divider align-top transition-colors hover:bg-row-hover">
       {selectable ? (
         <td className="px-300 py-300">
           <input
@@ -437,7 +446,7 @@ function Line({
       ) : null}
 
       <td className="whitespace-nowrap px-200 py-300">
-        <a className="id-plate font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/requests/${row.requestId}`)}>
+        <a className="id-plate underline-offset-2 hover:underline" href={hrefFor(`/requests/${row.requestId}`)}>
           {row.requestRef}
         </a>
         <div className="mt-100">
@@ -523,7 +532,7 @@ function Pager({
   onNext: () => void;
 }) {
   return (
-    <nav aria-label="Pages" className="mt-400 flex items-center justify-between gap-300">
+    <nav aria-label="Pages" className="flex items-center justify-between gap-300 border-t border-border px-400 py-300">
       <button type="button" className={button.secondary} onClick={onPrevious} disabled={!hasPrevious}>
         <ChevronLeft aria-hidden="true" className="icon-size-200" />
         Previous

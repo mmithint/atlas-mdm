@@ -85,11 +85,27 @@
           "isFabricParameter": false
         },
         {
+          "name": "population",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 8,
+          "isFabricParameter": false
+        },
+        {
+          "name": "filtersJson",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 9,
+          "isFabricParameter": false
+        },
+        {
           "name": "ctx",
           "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
           "optional": false,
           "hasDefault": false,
-          "position": 8,
+          "position": 10,
           "isFabricParameter": false
         }
       ],
@@ -101,7 +117,31 @@
       "functionName": "getEquipmentDetail",
       "delegateParameters": [
         {
-          "name": "equipmentId",
+          "name": "atlasEquipmentId",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "getFlocDetail",
+      "delegateParameters": [
+        {
+          "name": "atlasFlocId",
           "type": "number",
           "optional": false,
           "hasDefault": false,
@@ -141,7 +181,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "equipmentId",
+          "name": "atlasEntityId",
           "type": "number",
           "optional": false,
           "hasDefault": false,
@@ -149,7 +189,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "functionalLocation",
+          "name": "targetCode",
           "type": "string",
           "optional": false,
           "hasDefault": false,
@@ -157,7 +197,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "fieldCode",
+          "name": "oldValue",
           "type": "string",
           "optional": false,
           "hasDefault": false,
@@ -165,7 +205,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "oldValue",
+          "name": "newValue",
           "type": "string",
           "optional": false,
           "hasDefault": false,
@@ -173,7 +213,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "newValue",
+          "name": "reason",
           "type": "string",
           "optional": false,
           "hasDefault": false,
@@ -181,7 +221,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "reason",
+          "name": "comment",
           "type": "string",
           "optional": false,
           "hasDefault": false,
@@ -189,7 +229,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "comment",
+          "name": "evidenceJson",
           "type": "string",
           "optional": false,
           "hasDefault": false,
@@ -197,19 +237,11 @@
           "isFabricParameter": false
         },
         {
-          "name": "evidenceJson",
-          "type": "string",
-          "optional": false,
-          "hasDefault": false,
-          "position": 9,
-          "isFabricParameter": false
-        },
-        {
           "name": "ctx",
           "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
           "optional": false,
           "hasDefault": false,
-          "position": 10,
+          "position": 9,
           "isFabricParameter": false
         }
       ],
@@ -333,11 +365,19 @@
           "isFabricParameter": false
         },
         {
+          "name": "reason",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 3,
+          "isFabricParameter": false
+        },
+        {
           "name": "ctx",
           "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
           "optional": false,
           "hasDefault": false,
-          "position": 3,
+          "position": 4,
           "isFabricParameter": false
         }
       ],
@@ -445,7 +485,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "fieldCode",
+          "name": "target",
           "type": "string",
           "optional": false,
           "hasDefault": false,
@@ -461,23 +501,23 @@
           "isFabricParameter": false
         },
         {
-          "name": "minAgeHours",
-          "type": "number",
+          "name": "sapStatus",
+          "type": "string",
           "optional": false,
           "hasDefault": false,
           "position": 4,
           "isFabricParameter": false
         },
         {
-          "name": "noteOnly",
-          "type": "number",
+          "name": "population",
+          "type": "string",
           "optional": false,
           "hasDefault": false,
           "position": 5,
           "isFabricParameter": false
         },
         {
-          "name": "offset",
+          "name": "minAgeHours",
           "type": "number",
           "optional": false,
           "hasDefault": false,
@@ -485,7 +525,7 @@
           "isFabricParameter": false
         },
         {
-          "name": "pageSize",
+          "name": "noteOnly",
           "type": "number",
           "optional": false,
           "hasDefault": false,
@@ -493,11 +533,27 @@
           "isFabricParameter": false
         },
         {
+          "name": "offset",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 8,
+          "isFabricParameter": false
+        },
+        {
+          "name": "pageSize",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 9,
+          "isFabricParameter": false
+        },
+        {
           "name": "ctx",
           "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
           "optional": false,
           "hasDefault": false,
-          "position": 8,
+          "position": 10,
           "isFabricParameter": false
         }
       ],
@@ -557,6 +613,118 @@
       "functionName": "getRequestFormOptions",
       "delegateParameters": [
         {
+          "name": "entityType",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "atlasEntityId",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "getEquipmentRequests",
+      "delegateParameters": [
+        {
+          "name": "entityType",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "atlasEntityId",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "refreshGoldStatus",
+      "delegateParameters": [
+        {
+          "name": "maxEvents",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "retryApply",
+      "delegateParameters": [
+        {
+          "name": "requestId",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "getGoldStatus",
+      "delegateParameters": [
+        {
           "name": "ctx",
           "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
           "optional": false,
@@ -570,11 +738,387 @@
       ]
     },
     {
-      "functionName": "getEquipmentRequests",
+      "functionName": "listRules",
       "delegateParameters": [
         {
-          "name": "equipmentId",
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "getRuleDefinition",
+      "delegateParameters": [
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ruleVersion",
           "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "getRuleResults",
+      "delegateParameters": [
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "runId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "population",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        },
+        {
+          "name": "offset",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 3,
+          "isFabricParameter": false
+        },
+        {
+          "name": "pageSize",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 4,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 5,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "saveRuleDraft",
+      "delegateParameters": [
+        {
+          "name": "isNew",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ruleName",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 3,
+          "isFabricParameter": false
+        },
+        {
+          "name": "entityType",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 4,
+          "isFabricParameter": false
+        },
+        {
+          "name": "severity",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 5,
+          "isFabricParameter": false
+        },
+        {
+          "name": "requestMode",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 6,
+          "isFabricParameter": false
+        },
+        {
+          "name": "queryText",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 7,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ownerGroup",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 8,
+          "isFabricParameter": false
+        },
+        {
+          "name": "resolutionGroup",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 9,
+          "isFabricParameter": false
+        },
+        {
+          "name": "classesJson",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 10,
+          "isFabricParameter": false
+        },
+        {
+          "name": "changeReason",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 11,
+          "isFabricParameter": false
+        },
+        {
+          "name": "fixturesJson",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 12,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 13,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "testRule",
+      "delegateParameters": [
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ruleVersion",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "previewRule",
+      "delegateParameters": [
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ruleVersion",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "publishRule",
+      "delegateParameters": [
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ruleVersion",
+          "type": "number",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "retireRule",
+      "delegateParameters": [
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "changeReason",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 2,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "runRulesNow",
+      "delegateParameters": [
+        {
+          "name": "ruleId",
+          "type": "string",
+          "optional": false,
+          "hasDefault": false,
+          "position": 0,
+          "isFabricParameter": false
+        },
+        {
+          "name": "ctx",
+          "type": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+          "optional": false,
+          "hasDefault": false,
+          "position": 1,
+          "isFabricParameter": false
+        }
+      ],
+      "contextAudiences": [
+        "Sql"
+      ]
+    },
+    {
+      "functionName": "validateChanges",
+      "delegateParameters": [
+        {
+          "name": "changesJson",
+          "type": "string",
           "optional": false,
           "hasDefault": false,
           "position": 0,

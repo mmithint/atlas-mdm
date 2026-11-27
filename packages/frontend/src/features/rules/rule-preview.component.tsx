@@ -21,7 +21,7 @@ export function PreviewPanel({ answer }: { answer: PreviewAnswer }) {
     ['Errors', answer.errors],
   ];
   return (
-    <section aria-label="Preview" className={card}>
+    <section aria-label="Preview" className={`${card} overflow-hidden`}>
       <div className="space-y-200 border-b border-border px-400 py-300">
         <h2 className="text-400 font-semibold">Preview: what version {answer.ruleVersion ?? '?'} would do now</h2>
         <p className="text-300">
@@ -48,7 +48,7 @@ export function PreviewPanel({ answer }: { answer: PreviewAnswer }) {
         <p className="px-400 py-300 text-300 text-muted-foreground">The rule finds nothing now.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-300">
+          <table className="w-full min-w-max border-collapse text-250 leading-250">
             <caption className="sr-only">What each finding would become</caption>
             <thead>
               <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -61,7 +61,7 @@ export function PreviewPanel({ answer }: { answer: PreviewAnswer }) {
             </thead>
             <tbody>
               {answer.rows.map((r, i) => (
-                <tr key={`${r.atlasEntityId}|${i}`} className="border-t border-border align-top">
+                <tr key={`${r.atlasEntityId}|${i}`} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                   <th scope="row" className="px-400 py-300 text-left font-normal">
                     {r.entityType === 'EQUIPMENT' ? (
                       <a className="text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/equipment/${r.atlasEntityId}`)}>

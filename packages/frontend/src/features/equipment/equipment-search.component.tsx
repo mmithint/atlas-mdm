@@ -59,13 +59,30 @@ export function EquipmentSearch() {
       direction: criteria.sort === column && criteria.direction === 'asc' ? 'desc' : 'asc',
     });
 
+  // Layout of the mock-up kit (UI-1, D-104): the title and the toolbar above the table card, the table edge to edge
+  // inside it, and a footer bar with the count and the pager.
   return (
     <div className="space-y-400">
-      <header>
-        <h1 className="text-600 font-semibold">Equipment</h1>
-        <p className="mt-100 text-300 text-muted-foreground">
-          Type in the boxes under the column headers, then press the search icon: equipment is listed only when every filled box matches. Or click a facility to list everything there.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-300">
+        <div className="min-w-0 max-w-3xl">
+          <h1 className="text-600 font-semibold">Equipment</h1>
+          <p className="mt-100 text-300 text-muted-foreground">
+            Type in the boxes under the column headers, then press the search icon: equipment is listed only when every filled box matches. Or click a facility to list everything there.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-300">
+          <PopulationSwitch value={criteria.population} onChange={(population) => go({ population })} />
+          {anyFilter ? (
+            <button type="button" className={button.small} onClick={clear}>
+              <X aria-hidden="true" className="icon-size-200" />
+              Clear filters
+            </button>
+          ) : null}
+          <button type="button" className={button.small} onClick={search} aria-label="Search with the column filters" title="Search with the column filters">
+            <Search aria-hidden="true" className="icon-size-200" />
+          </button>
+          <ColumnChooser visible={visible} onChange={setVisible} values={values} onValue={setValue} applied={filtered} onApply={search} />
+        </div>
       </header>
 
       {criteria.facility ? (
@@ -83,21 +100,35 @@ export function EquipmentSearch() {
         </div>
       ) : null}
 
-      <section aria-label="Search results" className={card}>
-        <div className="flex flex-wrap items-center justify-between gap-300 border-b border-border px-400 py-300">
-          <Summary view={view} filtered={criteria.filters.length > 0} population={criteria.population} />
-          <div className="flex flex-wrap items-center gap-300">
-            <PopulationSwitch value={criteria.population} onChange={(population) => go({ population })} />
-            {anyFilter ? (
-              <button type="button" className={button.small} onClick={clear}>
-                <X aria-hidden="true" className="icon-size-200" />
-                Clear filters
-              </button>
-            ) : null}
-            <button type="button" className={button.small} onClick={search} aria-label="Search with the column filters" title="Search with the column filters">
-              <Search aria-hidden="true" className="icon-size-200" />
-            </button>
-            <ColumnChooser visible={visible} onChange={setVisible} values={values} onValue={setValue} applied={filtered} onApply={search} />
+      <section aria-label="Search results" className={`${card} overflow-hidden`}>
+        {/* The header and the filter boxes stay on screen while loading, on an error and when nothing matches, so a filter can always be changed. */}
+        <ResultTable
+          rows={view.status === 'ready' ? view.rows : []}
+          columns={columns}
+          criteria={criteria}
+          onSort={onSort}
+          values={values}
+          onValue={setValue}
+        />
+        {view.status === 'loading' ? (
+          <div className="border-t border-border p-400">
+            <LoadingState rows={6} label="Searching" />
+          </div>
+        ) : null}
+        {view.status === 'error' ? (
+          <div className="border-t border-border p-400">
+            <ErrorState title="The search failed" message={view.message} onRetry={view.retry} />
+          </div>
+        ) : null}
+        {view.status === 'ready' && view.rows.length === 0 ? (
+          <div className="border-t border-border p-400">
+            <NothingFound criteria={criteria} />
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-300 border-t border-border px-400 py-300">
+          <div className="flex flex-wrap items-center gap-400">
+            <Summary view={view} filtered={criteria.filters.length > 0} population={criteria.population} />
             <label className="flex items-center gap-200 whitespace-nowrap text-200 text-muted-foreground">
               Rows per page
               <select
@@ -113,33 +144,6 @@ export function EquipmentSearch() {
               </select>
             </label>
           </div>
-        </div>
-
-        <div className="p-400">
-          {/* The header and the filter boxes stay on screen while loading, on an error and when nothing matches, so a filter can always be changed. */}
-          <ResultTable
-            rows={view.status === 'ready' ? view.rows : []}
-            columns={columns}
-            criteria={criteria}
-            onSort={onSort}
-            values={values}
-            onValue={setValue}
-          />
-          {view.status === 'loading' ? (
-            <div className="mt-400">
-              <LoadingState rows={6} label="Searching" />
-            </div>
-          ) : null}
-          {view.status === 'error' ? (
-            <div className="mt-400">
-              <ErrorState title="The search failed" message={view.message} onRetry={view.retry} />
-            </div>
-          ) : null}
-          {view.status === 'ready' && view.rows.length === 0 ? (
-            <div className="mt-400">
-              <NothingFound criteria={criteria} />
-            </div>
-          ) : null}
           {view.status === 'ready' && view.rows.length > 0 ? (
             <Pager
               page={view.page}
@@ -162,14 +166,14 @@ export function EquipmentSearch() {
  */
 function PopulationSwitch({ value, onChange }: { value: Population; onChange: (next: Population) => void }) {
   return (
-    <div role="group" aria-label="Which equipment" className="inline-flex overflow-hidden rounded-md border border-border">
+    <div role="group" aria-label="Which equipment" className="inline-flex h-700 overflow-hidden rounded-md border border-secondary-border">
       {(['POV_HEATER', 'ALL'] as const).map((p) => (
         <button
           key={p}
           type="button"
           aria-pressed={value === p}
           onClick={() => onChange(p)}
-          className={`px-300 py-100 text-200 ${value === p ? 'bg-primary text-primary-foreground' : 'bg-card text-foreground hover:bg-hover'}`}
+          className={`px-300 text-200 font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${value === p ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground hover:text-secondary-hover-text'}`}
         >
           {p === 'POV_HEATER' ? 'Heaters' : 'All ORCM'}
         </button>
@@ -256,15 +260,16 @@ function ColumnChooser({
       </summary>
       <form
         onSubmit={apply}
-        className="absolute right-0 z-10 mt-100 w-96 rounded-md border border-border bg-popover text-popover-foreground shadow-lg"
+        className="absolute right-0 z-10 mt-100 w-96 rounded-lg border border-border bg-popover text-popover-foreground shadow-elevated"
       >
-        <fieldset className="max-h-96 overflow-auto p-300">
+        <fieldset className="max-h-96 space-y-100 overflow-auto p-200">
           <legend className="sr-only">Columns to show and filter</legend>
           {COLUMNS.map((c) => (
-            <div key={c.column} className="flex items-center justify-between gap-200 py-100">
-              <label className="flex min-w-0 items-center gap-200 text-300">
+            <div key={c.column} className="flex items-center justify-between gap-200 rounded-lg px-200 py-100 hover:bg-hover focus-within:bg-hover">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-200 text-300">
                 <input
                   type="checkbox"
+                  className="icon-size-200 shrink-0 accent-primary"
                   checked={visible.includes(c.column)}
                   disabled={visible.length === 1 && visible.includes(c.column)}
                   onChange={(e) => toggle(c.column, e.target.checked)}
@@ -289,7 +294,7 @@ function ColumnChooser({
             </div>
           ))}
         </fieldset>
-        <div className="flex justify-end border-t border-border px-300 py-200">
+        <div className="flex justify-end border-t border-border bg-muted/50 px-300 py-200">
           <button type="submit" className={button.primary}>
             Apply filters
           </button>
@@ -317,9 +322,9 @@ function ResultTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-max border-collapse text-300">
+      <table className="w-full min-w-max border-collapse text-250 leading-250">
         <caption className="sr-only">Equipment that matches the search</caption>
-        <thead>
+        <thead className="sticky top-0 z-[1] bg-card">
           <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
             {columns.map((c) => {
               const active = criteria.sort === c.column;
@@ -339,7 +344,7 @@ function ResultTable({
               );
             })}
           </tr>
-          <tr className="bg-muted/50">
+          <tr className="bg-muted">
             {columns.map((c) => (
               <td key={c.column} className="px-200 pb-200 align-middle">
                 {isFilterColumn(c.column) ? (
@@ -360,7 +365,7 @@ function ResultTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.atlasEquipmentId} className="border-t border-border hover:bg-hover">
+            <tr key={row.atlasEquipmentId} className="border-t border-divider hover:bg-row-hover">
               {columns.map((c) => (
                 <td key={c.column} className="whitespace-nowrap px-200 py-200 align-middle">
                   <Cell column={c} row={row} />
@@ -381,7 +386,7 @@ function Cell({ column, row }: { column: ColumnDef; row: SearchRow }): ReactNode
       return isBlank(value) ? (
         <span className="text-muted-foreground">{BLANK}</span>
       ) : (
-        <a className="id-plate font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/equipment/${row.atlasEquipmentId}`)}>
+        <a className="id-plate underline-offset-2 hover:underline" href={hrefFor(`/equipment/${row.atlasEquipmentId}`)}>
           {String(value)}
         </a>
       );
@@ -391,7 +396,7 @@ function Cell({ column, row }: { column: ColumnDef; row: SearchRow }): ReactNode
       return isBlank(value) ? (
         <span className="text-muted-foreground">{BLANK}</span>
       ) : (
-        <a className="id-plate text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/equipment', { facility: String(value) })} title="List everything at this facility">
+        <a className="id-plate underline-offset-2 hover:underline" href={hrefFor('/equipment', { facility: String(value) })} title="List everything at this facility">
           {String(value)}
         </a>
       );
@@ -425,7 +430,7 @@ function Pager({
   onNext: () => void;
 }) {
   return (
-    <nav aria-label="Pages" className="mt-400 flex items-center justify-between gap-300">
+    <nav aria-label="Pages" className="flex items-center gap-300">
       <button type="button" className={button.secondary} onClick={onPrevious} disabled={!hasPrevious}>
         <ChevronLeft aria-hidden="true" className="icon-size-200" />
         Previous

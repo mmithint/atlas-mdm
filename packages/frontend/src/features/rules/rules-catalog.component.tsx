@@ -117,7 +117,7 @@ function Toolbar({ canEdit, canRun, onRan }: { canEdit: boolean; canRun: boolean
         ) : null}
       </div>
       {error !== null ? (
-        <p role="alert" className="rounded-md border border-destructive bg-card px-300 py-200 text-300">
+        <p role="alert" className="rounded-md border border-danger-border bg-danger-bg px-300 py-200 text-300 text-danger-text">
           {error}
         </p>
       ) : null}
@@ -139,12 +139,12 @@ export function SourceNotice({ rulesSource }: { rulesSource: string | null }) {
 
 function CatalogTable({ rules }: { rules: readonly CatalogRule[] }) {
   return (
-    <section aria-labelledby="catalog-title" className={card}>
+    <section aria-labelledby="catalog-title" className={`${card} overflow-hidden`}>
       <h2 id="catalog-title" className="sr-only">
         All rules
       </h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-max border-collapse text-300">
+        <table className="w-full min-w-max border-collapse text-250 leading-250">
           <caption className="sr-only">Every business rule, its status and its last run</caption>
           <thead>
             <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -160,7 +160,7 @@ function CatalogTable({ rules }: { rules: readonly CatalogRule[] }) {
           </thead>
           <tbody>
             {rules.map((r) => (
-              <tr key={r.ruleId} className="border-t border-border align-top">
+              <tr key={r.ruleId} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                 <th scope="row" className="px-400 py-300 text-left font-medium">
                   <a className="text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/rules/${encodeURIComponent(r.ruleId)}`)}>
                     {r.ruleName ?? r.ruleId}

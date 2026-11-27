@@ -16,7 +16,7 @@ export function ProfileNotice() {
 
   if (state.status === 'error') {
     return (
-      <div role="alert" className="border-b border-border bg-warning px-400 py-200 text-300 text-warning-foreground">
+      <div role="alert" className="border-b border-warning-border bg-warning px-400 py-200 text-300 text-warning-foreground">
         Your roles could not be loaded, so the menu may be incomplete. {state.message}{' '}
         <button type="button" onClick={reload} className="font-medium underline underline-offset-2">
           Try again
@@ -37,7 +37,7 @@ export function ProfileNotice() {
       }
     };
     return (
-      <div role="status" className="border-b border-border bg-info px-400 py-200 text-300 text-info-foreground">
+      <div role="status" className="border-b border-info-border bg-info px-400 py-200 text-300 text-info-foreground">
         <p>
           You are signed in, but an administrator has not linked your account to ATLAS yet. You can search and view heaters; you cannot raise or approve requests until then.
         </p>
@@ -59,7 +59,7 @@ export function ProfileNotice() {
 
   if (state.status === 'ready' && state.profile.status === 'NOT_AUTHENTICATED') {
     return (
-      <div role="alert" className="border-b border-border bg-warning px-400 py-200 text-300 text-warning-foreground">
+      <div role="alert" className="border-b border-warning-border bg-warning px-400 py-200 text-300 text-warning-foreground">
         The server could not tell who you are. Sign out and in again, then reload the page.
       </div>
     );

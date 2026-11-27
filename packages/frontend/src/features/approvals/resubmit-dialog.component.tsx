@@ -188,7 +188,7 @@ export function ResubmitDialog({ request, mode, onClose, onDone }: ResubmitDialo
         </div>
 
         {error !== null ? (
-          <p role="alert" className="rounded-md border border-destructive px-300 py-200 text-300">
+          <p role="alert" className="rounded-md border border-danger-border bg-danger-bg px-300 py-200 text-300 text-danger-text">
             <span className="font-medium">It was not sent.</span> {error}
           </p>
         ) : null}

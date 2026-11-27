@@ -1,11 +1,11 @@
-import { Flame, Menu, Moon, Sun, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 
+import oxyLogo from '@/assets/oxy-logo.png';
 import { NotificationBell } from '@/features/notifications/notification-bell.component';
 import { useAuth } from '@/hooks/auth.context';
 import { useHashRoute } from '@/hooks/use-hash-route';
-import { useTheme } from '@/hooks/theme.context';
 
 import { Nav } from './nav.component';
 import { ProfileNotice } from './profile-notice.component';
@@ -15,15 +15,15 @@ import { Screen } from './screens';
 const MAX_ROLES_SHOWN = 3;
 
 /**
- * The frame around every screen: the navigation rail (dark, like an instrument panel),
- * a header with the signed-in person and their roles, a notice when the profile needs
- * attention, and the current screen. On a phone the rail slides in from the left.
+ * The frame around every screen: the navigation rail (white, with the Oxy logo), a header
+ * with the signed-in person and their roles, a notice when the profile needs attention,
+ * and the current screen. The window never scrolls; the page area does. On a phone the
+ * rail slides in from the left. Look of the mock-up kit, light only (UI-1, D-104).
  */
 export function AppShell() {
   const route = useHashRoute();
   const { state } = useProfile();
   const { session } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const profile = state.status === 'ready' && state.profile.status === 'OK' ? state.profile : null;
@@ -57,27 +57,27 @@ export function AppShell() {
   else roleLine = `${shownRoles}${moreRoles}`;
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
       {menuOpen ? (
         <button
           type="button"
           aria-label="Close the menu"
-          className="fixed inset-0 z-20 bg-foreground/40 md:hidden"
+          className="fixed inset-0 z-20 bg-mask md:hidden"
           onClick={() => setMenuOpen(false)}
         />
       ) : null}
 
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-30 flex w-sidebar flex-col bg-sidebar text-sidebar-foreground transition-transform md:sticky md:top-0 md:h-screen md:translate-x-0',
+          'fixed inset-y-0 left-0 z-30 flex w-sidebar flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform duration-200 motion-reduce:transition-none md:relative md:h-full md:shrink-0 md:translate-x-0',
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
-        <div className="flex items-center gap-300 border-b border-sidebar-border px-400 py-400">
-          <Flame aria-hidden="true" className="icon-size-500 text-sidebar-active" />
+        <div className="flex h-header shrink-0 items-center gap-300 border-b border-sidebar-border px-400">
+          <img src={oxyLogo} alt="Oxy" className="icon-size-600 shrink-0 rounded-full bg-sidebar-logo object-contain" />
           <div className="min-w-0 flex-1">
-            <p className="text-500 font-bold leading-none tracking-wide">ATLAS</p>
-            <p className="mt-200 text-200 text-sidebar-muted">Heater master data</p>
+            <p className="text-400 font-bold leading-400 tracking-wide">ATLAS</p>
+            <p className="text-200 leading-200 text-sidebar-muted">Heater master data</p>
           </div>
           <button
             type="button"
@@ -89,11 +89,11 @@ export function AppShell() {
           </button>
         </div>
         <Nav current={current?.id ?? null} canManageAdmin={canManageAdmin} onNavigate={() => setMenuOpen(false)} />
-        <p className="border-t border-sidebar-border px-400 py-300 text-100 text-sidebar-muted">Proof of value build</p>
+        <p className="shrink-0 border-t border-sidebar-border px-400 py-300 text-200 text-sidebar-muted">Proof of value build</p>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-300 border-b border-border bg-card px-400 py-200">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex h-header shrink-0 items-center gap-300 border-b border-border bg-card px-400 md:px-600">
           <button
             type="button"
             aria-label="Open the menu"
@@ -103,8 +103,8 @@ export function AppShell() {
           >
             <Menu aria-hidden="true" className="icon-size-300" />
           </button>
-          <p className="min-w-0 flex-1 truncate text-300 text-muted-foreground">
-            {current?.screen ? <span className="id-plate mr-200">{current.screen}</span> : null}
+          <p className="min-w-0 flex-1 truncate text-400 font-semibold text-foreground">
+            {current?.screen ? <span className="id-plate mr-200 align-middle">{current.screen}</span> : null}
             {title}
           </p>
           <div className="min-w-0 text-right">
@@ -116,20 +116,15 @@ export function AppShell() {
             </p>
           </div>
           {profile ? <NotificationBell refreshKey={route.path} /> : null}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to the light theme' : 'Switch to the dark theme'}
-            className="rounded-md p-200 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {isDark ? <Sun aria-hidden="true" className="icon-size-300" /> : <Moon aria-hidden="true" className="icon-size-300" />}
-          </button>
         </header>
 
         <ProfileNotice />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-400 md:p-600">
-          <Screen route={route} canManageAdmin={canManageAdmin} />
+        {/* The page area scrolls, not the window, so the header and the menu stay in view. */}
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-7xl p-400 md:p-600">
+            <Screen route={route} canManageAdmin={canManageAdmin} />
+          </div>
         </main>
       </div>
     </div>

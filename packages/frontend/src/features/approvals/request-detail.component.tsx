@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 
 import { hrefFor } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import { button } from '@/components/ui';
+import { button, card } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { errorText } from '@/lib/act-answer';
 
@@ -101,14 +101,15 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
         <ErrorState title="The request could not be refreshed" message={reloadError} onRetry={() => void reload()} />
       ) : null}
 
-      <header className="space-y-200">
+      {/* The header is a card, as on Equipment detail (UI-1, D-104). */}
+      <header className={`${card} space-y-200 p-400 sm:px-600`}>
         <p className="flex flex-wrap items-center gap-200">
           <span className="id-plate">{request.requestRef}</span>
           <StatusBadge status={request.requestStatus} />
           {request.approvalStage ? <span className="text-200 text-muted-foreground">{stageLabel(request.approvalStage)}</span> : null}
           {age !== null ? <span className="text-200 text-muted-foreground">open for {age}</span> : null}
         </p>
-        <h1 className="break-words text-600 font-semibold">{requestTitle(request)}</h1>
+        <h1 className="break-words text-600 font-semibold leading-600">{requestTitle(request)}</h1>
         <p className="flex flex-wrap items-center gap-200">
           {request.equipmentNumber ? <span className="id-plate" title="Equipment number">{request.equipmentNumber}</span> : null}
           {request.equipmentTagNumber ? <span className="id-plate" title="Engineering tag">{request.equipmentTagNumber}</span> : null}
@@ -126,7 +127,7 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
 
       {/* D-95: approved, waiting for the data engineer's build. Not repeated while the decision banner says it. */}
       {waitsForGold(request) && banner === null ? (
-        <p role="note" className="flex items-start gap-300 rounded-lg bg-success px-400 py-300 text-300 text-success-foreground">
+        <p role="note" className="flex items-start gap-300 rounded-lg border border-success-border bg-success px-400 py-300 text-300 text-success-foreground">
           <Clock aria-hidden="true" className="icon-size-300 mt-100 shrink-0" />
           <span>{APPROVED_WAITING_NOTE}</span>
         </p>
@@ -145,7 +146,7 @@ function Banner({ banner, onDismiss }: { banner: ResultBanner; onDismiss: () => 
   return (
     <div
       role="status"
-      className={`flex items-start gap-300 rounded-lg px-400 py-300 text-300 ${warning ? 'bg-warning text-warning-foreground' : 'bg-success text-success-foreground'}`}
+      className={`flex items-start gap-300 rounded-lg border px-400 py-300 text-300 ${warning ? 'border-warning-border bg-warning text-warning-foreground' : 'border-success-border bg-success text-success-foreground'}`}
     >
       <Icon aria-hidden="true" className="icon-size-300 mt-100 shrink-0" />
       <div className="min-w-0 flex-1">
@@ -156,7 +157,7 @@ function Banner({ banner, onDismiss }: { banner: ResultBanner; onDismiss: () => 
         type="button"
         aria-label="Dismiss this message"
         onClick={onDismiss}
-        className="rounded-md p-100 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-md p-100 hover:bg-hover-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <X aria-hidden="true" className="icon-size-200" />
       </button>

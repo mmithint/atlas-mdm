@@ -131,8 +131,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function Item({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-200 text-muted-foreground">{label}</dt>
-      <dd className="mt-100 break-words text-300">{children}</dd>
+      <dt className="text-200 font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-100 break-words text-300 font-medium text-foreground">{children}</dd>
     </div>
   );
 }
@@ -251,7 +251,7 @@ function RelatedTable({ rows }: { rows: readonly RelatedRow[] }) {
         <p className="text-300 text-muted-foreground">No other request on this heater or location.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-300">
+          <table className="w-full min-w-max border-collapse text-250 leading-250">
             <caption className="sr-only">Related requests</caption>
             <thead>
               <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -265,9 +265,9 @@ function RelatedTable({ rows }: { rows: readonly RelatedRow[] }) {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.requestId} className="border-t border-border align-top">
+                <tr key={row.requestId} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                   <th scope="row" className="px-300 py-200 text-left font-medium">
-                    <a className="id-plate text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/requests/${row.requestId}`)}>
+                    <a className="id-plate underline-offset-2 hover:underline" href={hrefFor(`/requests/${row.requestId}`)}>
                       {row.requestRef}
                     </a>
                   </th>
@@ -386,7 +386,7 @@ function ChecksTable({ checks, onRecheck }: { checks: readonly CheckRow[]; onRec
         <p className="mt-300 text-300 text-muted-foreground">No checks were returned for this request.</p>
       ) : (
         <div className="mt-300 overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-300">
+          <table className="w-full min-w-max border-collapse text-250 leading-250">
             <caption className="sr-only">Approval checks</caption>
             <thead>
               <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -400,7 +400,7 @@ function ChecksTable({ checks, onRecheck }: { checks: readonly CheckRow[]; onRec
               {rows.map((row) => {
                 const result = checkBadge(row.checkStatus);
                 return (
-                  <tr key={row.code} className="border-t border-border align-top">
+                  <tr key={row.code} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                     <th scope="row" className="px-300 py-200 text-left font-medium">
                       {checkLabel(row.code)}
                       <span className="mt-100 block">

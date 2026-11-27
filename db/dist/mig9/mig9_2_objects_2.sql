@@ -211,12 +211,13 @@ BEGIN
     END CATCH;
 
     SELECT @o_run_id = @run, @o_status = @run_status, @o_row_count = CASE WHEN @kind IS NULL THEN @rows END,
-           @o_check_status = @chk_status, @o_check_message = CASE WHEN @pv = 1 THEN @err ELSE @chk_msg END,
+           @o_check_status = CASE WHEN @pv = 1 THEN NULL WHEN @chk_status = N''PASSED'' AND @fix_status = N''FAILED'' THEN N''FAILED'' ELSE @chk_status END,   -- checks AND fixtures (header)
+           @o_check_message = CASE WHEN @pv = 1 THEN @err ELSE @chk_msg END,
            @o_results_json = ISNULL(@json, N''[]'');
     IF @emit_result = 1
     BEGIN
         IF @pv = 0
-            SELECT @run AS run_id, @run_status AS status, @o_row_count AS row_count, @chk_status AS check_status, @o_check_message AS check_message;
+            SELECT @run AS run_id, @run_status AS status, @o_row_count AS row_count, @o_check_status AS check_status, @o_check_message AS check_message;
         SELECT TOP (@cap) r.entity_type, r.atlas_entity_id, r.target_table, r.column_name, r.characteristic_name, r.current_value,
                r.proposed_value, r.violation_description, r.note, r.evidence_json, r.class_name, r.change_action, r.result_hash,
                r.class_code, r.class_type, r.profit_center_name, r.functional_location

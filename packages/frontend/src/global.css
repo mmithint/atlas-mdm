@@ -2,78 +2,340 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* =====================================================================
+   OXY COLOUR PRIMITIVES (Layer 1), copied verbatim from oxy-tokens.css.
+   Raw ramps: NEVER use these in components or class names. Only the ATLAS
+   tokens below (--color-*) point at them, once for light and once in .dark.
+   ===================================================================== */
+:root {
+  /* blue — Brand primary. Anchor #005096 = 600. 750/800 are desaturated navy steps used for selected surfaces today. */
+  --oxy-blue-50: #EEF6FF;
+  --oxy-blue-100: #D6EAFF;
+  --oxy-blue-200: #ADD4FF;
+  --oxy-blue-300: #79B8FF;
+  --oxy-blue-400: #4895DB;
+  --oxy-blue-500: #1B6BAD;
+  --oxy-blue-600: #005096;
+  --oxy-blue-700: #003D73;
+  --oxy-blue-750: #253F66;
+  --oxy-blue-800: #1F3A5F;
+  --oxy-blue-900: #172D4A;
+  --oxy-blue-950: #0F1F33;
+
+  /* red — Danger only. Anchor #AF111A = 600. Never used as a brand accent. */
+  --oxy-red-50: #FEF2F2;
+  --oxy-red-100: #FDE4E6;
+  --oxy-red-200: #FFC7CE;
+  --oxy-red-300: #F9A0A6;
+  --oxy-red-400: #F87171;
+  --oxy-red-500: #D6343B;
+  --oxy-red-600: #AF111A;
+  --oxy-red-700: #8B1A1A;
+  --oxy-red-800: #6B1116;
+  --oxy-red-900: #521A1E;
+  --oxy-red-950: #3F1F1F;
+
+  /* slate — Cool blue-slate neutral (hue ~215–222°). Extra 7xx–9xx half-steps preserve every current dark surface exactly. */
+  --oxy-slate-0: #FFFFFF;
+  --oxy-slate-50: #F5F7FA;
+  --oxy-slate-100: #EDF0F4;
+  --oxy-slate-150: #E5E7EB;
+  --oxy-slate-200: #D8DDE5;
+  --oxy-slate-300: #B9C1CD;
+  --oxy-slate-400: #9CA3AF;
+  --oxy-slate-450: #8F97A3;
+  --oxy-slate-500: #6B7280;
+  --oxy-slate-550: #5A6270;
+  --oxy-slate-600: #4A5568;
+  --oxy-slate-700: #2A3441;
+  --oxy-slate-750: #232B3A;
+  --oxy-slate-775: #1F2937;
+  --oxy-slate-800: #1F2537;
+  --oxy-slate-825: #1A2332;
+  --oxy-slate-850: #1A1F2E;
+  --oxy-slate-900: #141A26;
+  --oxy-slate-950: #0F1620;
+
+  /* green — Success. */
+  --oxy-green-50: #EDFBF0;
+  --oxy-green-100: #C6EFCE;
+  --oxy-green-200: #A7E8B4;
+  --oxy-green-300: #6FD383;
+  --oxy-green-400: #3FB950;
+  --oxy-green-500: #2EA043;
+  --oxy-green-600: #238636;
+  --oxy-green-700: #1A7234;
+  --oxy-green-800: #065F2F;
+  --oxy-green-900: #1E3A23;
+  --oxy-green-950: #0F2415;
+
+  /* amber — Warning. */
+  --oxy-amber-50: #FFFBEB;
+  --oxy-amber-100: #FEF3C7;
+  --oxy-amber-200: #FFEB9C;
+  --oxy-amber-300: #FCD34D;
+  --oxy-amber-400: #FBBF24;
+  --oxy-amber-500: #F59E0B;
+  --oxy-amber-600: #D97706;
+  --oxy-amber-700: #B45309;
+  --oxy-amber-800: #92400E;
+  --oxy-amber-900: #78350F;
+  --oxy-amber-950: #3F2E0A;
+
+  /* indigo — Category hue (tags, labels, groupings) */
+  --oxy-indigo-100: #E0E7FF;
+  --oxy-indigo-200: #C7D2FE;
+  --oxy-indigo-300: #A5B4FC;
+  --oxy-indigo-700: #4338CA;
+  --oxy-indigo-800: #3730A3;
+  --oxy-indigo-900: #1E1B4B;
+
+  /* purple — Category hue */
+  --oxy-purple-100: #F3E8FF;
+  --oxy-purple-200: #E9D5FF;
+  --oxy-purple-300: #D8B4FE;
+  --oxy-purple-700: #7E22CE;
+  --oxy-purple-800: #6B21A8;
+  --oxy-purple-900: #2E1650;
+
+  /* magenta — Category hue */
+  --oxy-magenta-100: #FCE7F3;
+  --oxy-magenta-200: #FBCFE8;
+  --oxy-magenta-300: #F9A8D4;
+  --oxy-magenta-700: #BE185D;
+  --oxy-magenta-800: #9D174D;
+  --oxy-magenta-900: #3D0F2A;
+
+  /* teal — Category hue */
+  --oxy-teal-100: #CCFBF1;
+  --oxy-teal-200: #99F6E4;
+  --oxy-teal-300: #5EEAD4;
+  --oxy-teal-700: #0F766E;
+  --oxy-teal-800: #115E59;
+  --oxy-teal-900: #0F2E2C;
+
+  /* orange — Category hue */
+  --oxy-orange-100: #FFEDD5;
+  --oxy-orange-200: #FED7AA;
+  --oxy-orange-300: #FDBA74;
+  --oxy-orange-700: #C2410C;
+  --oxy-orange-800: #9A3412;
+  --oxy-orange-900: #3A1C0B;
+
+  /* black — Shadows / masks only */
+  --oxy-black: #000000;
+
+  /* channel triplets (for alpha) */
+  --oxy-slate-0-rgb: 255 255 255;
+  --oxy-slate-50-rgb: 245 247 250;
+  --oxy-slate-950-rgb: 15 22 32;
+  --oxy-slate-825-rgb: 26 35 50;
+  --oxy-blue-600-rgb: 0 80 150;
+  --oxy-black-rgb: 0 0 0;
+}
+
 /* Bridged tokens — kept in `@theme static` so the CSS vars are always
    emitted, not tree-shaken when no Tailwind utility consumes them.
    Required because <VegaVisual> and <DataGrid> read these at runtime via
    `useCssTheme()` and project them into a JS theme object (Vega's SVG output
    cannot resolve `var()` references). */
 @theme static {
-  --color-brand: #0b5c8a; /* bar/area fills, button-like brand surfaces */
-  --color-brand-foreground: #0b5c8a; /* line/point marks, branded text & emphasis */
-  --color-hover: #eef1f4; /* row/cell hover surface in DataGrid + visuals */
+  --color-brand: var(--oxy-blue-600); /* Oxy primary: bar/area fills, button-like brand surfaces */
+  --color-brand-foreground: var(--oxy-blue-600); /* Oxy text-link: line/point marks, ID-plate links */
+  --color-hover: var(--oxy-slate-100); /* Oxy bg-hover: row/cell hover surface */
+  --color-row-hover: rgb(var(--oxy-blue-600-rgb) / 0.08); /* Oxy bg-row-highlight: a table row under the pointer; a blue tint, so it never matches the grey table header (bg-muted) */
 }
 
 @theme {
-  /* Color tokens — light theme
+  /* Color tokens — light theme (Oxy palette)
      Usage: bg-*, text-*, border-* (e.g. bg-primary text-primary-foreground)
-     Each token has a -foreground pair for text on that surface. */
-  --color-background: #f5f6f8; /* page background: cool light grey */
-  --color-foreground: #1b2430; /* default text: ink */
+     Each token has a -foreground pair for text on that surface. The Oxy role
+     each one plays is noted after it.
 
-  --color-card: #ffffff; /* card surfaces */
-  --color-card-foreground: #1b2430;
+     NAMING RULE
+     1. Screens and components use ATLAS names (background, card, muted, primary, …) and the
+        short aliases below. Never --oxy-* primitives, never raw hex.
+     2. An Oxy role name (--color-bg-*, --color-text-*, --color-border-*, …) is added only when
+        ATLAS has no token for that role; it holds the value for each theme.
+     3. When an Oxy name would give a doubled class (bg-bg-mask, text-text-link), add a short
+        ATLAS-style alias that points at it and use the alias in class names.
+     4. Values change here and in .dark only; aliases never hold a value of their own. */
+  --color-background: var(--oxy-slate-50); /* bg-app: page background */
+  --color-foreground: var(--oxy-slate-900); /* text-primary: default text */
 
-  --color-popover: #ffffff; /* popover/dropdown surfaces */
-  --color-popover-foreground: #1b2430;
+  --color-card: var(--oxy-slate-0); /* bg-container: cards and panels */
+  --color-card-foreground: var(--oxy-slate-900);
 
-  --color-primary: #0b5c8a; /* primary actions & buttons: steel blue */
-  --color-primary-foreground: #ffffff;
+  --color-popover: var(--oxy-slate-0); /* bg-elevated: popovers and dropdowns */
+  --color-popover-foreground: var(--oxy-slate-900);
 
-  --color-secondary: #eef1f4; /* secondary actions */
-  --color-secondary-foreground: #1b2430;
+  --color-primary: var(--oxy-blue-600); /* primary: Oxy brand blue #005096 */
+  --color-primary-foreground: var(--oxy-slate-0); /* text-on-primary */
 
-  --color-muted: #e9edf1; /* subtle backgrounds */
-  --color-muted-foreground: #566271; /* subdued text */
+  --color-secondary: var(--oxy-slate-0); /* secondary-bg */
+  --color-secondary-foreground: var(--oxy-slate-900); /* secondary-text */
 
-  --color-accent: #e3eaf1; /* accent highlights */
-  --color-accent-foreground: #1b2430;
+  --color-muted: var(--oxy-slate-100); /* bg-nested: table headers, subtle blocks */
+  --color-muted-foreground: var(--oxy-slate-600); /* text-secondary: subdued text */
 
-  --color-destructive: #c50f1f; /* errors & destructive actions */
-  --color-destructive-foreground: #ffffff;
+  --color-accent: var(--oxy-slate-100); /* bg-hover: hover on buttons and menus */
+  --color-accent-foreground: var(--oxy-slate-900);
 
-  --color-border: #d5dbe2; /* default border */
-  --color-input: #c3ccd6; /* input field borders */
-  --color-ring: #0b5c8a; /* focus rings */
+  --color-destructive: var(--oxy-red-600); /* danger-text: error text and borders; solid fills use danger-solid */
+  --color-destructive-foreground: var(--oxy-slate-0); /* text-on-danger */
 
-  /* ATLAS additions. Attention (amber) is for "needs a person": an invalid rule, an open
+  --color-border: var(--oxy-slate-200); /* border-default: decorative borders, dividers */
+  --color-input: var(--oxy-slate-450); /* border-control, one step lighter by request: input and segmented outlines (about 2.9:1 on white) */
+  --color-ring: var(--oxy-blue-600); /* border-focus: focus rings */
+
+  /* ATLAS status tints. Attention (amber) is for "needs a person": an invalid rule, an open
      request. Success is for "done and verified". Each has a -foreground pair for text on it. */
-  --color-warning: #fff1d6;
-  --color-warning-foreground: #7a4500;
-  --color-success: #dff3e6;
-  --color-success-foreground: #17643a;
-  --color-info: #e1eefa;
-  --color-info-foreground: #0b4a70;
+  --color-warning: var(--oxy-amber-50); /* warning-bg */
+  --color-warning-foreground: var(--oxy-amber-800); /* warning-text */
+  --color-success: var(--oxy-green-50); /* success-bg */
+  --color-success-foreground: var(--oxy-green-700); /* success-text */
+  --color-info: var(--oxy-blue-50); /* info-bg */
+  --color-info-foreground: var(--oxy-blue-700); /* info-text */
 
-  /* Navigation rail: dark slate in both themes, like an instrument panel. */
-  --color-sidebar: #17212b;
-  --color-sidebar-foreground: #dde5ec;
-  --color-sidebar-muted: #8a99a8;
-  --color-sidebar-accent: #25333f;
-  --color-sidebar-border: #2c3b48;
-  --color-sidebar-active: #f2a93b; /* safety amber: the current page */
+  /* Navigation rail: Oxy chrome (white in light, slate in dark). */
+  --color-sidebar: var(--oxy-slate-0); /* bg-chrome */
+  --color-sidebar-foreground: var(--oxy-slate-900); /* text-primary */
+  --color-sidebar-muted: var(--oxy-slate-600); /* text-secondary */
+  --color-sidebar-accent: var(--oxy-slate-100); /* bg-menu-hover */
+  --color-sidebar-border: var(--oxy-slate-200); /* border-default */
+  --color-sidebar-active: var(--oxy-blue-600); /* border-selected: the current page's edge bar */
+  --color-sidebar-selected: var(--oxy-blue-100); /* bg-selected: the current page */
+  --color-sidebar-selected-foreground: var(--oxy-blue-700); /* text-selected */
+  --color-sidebar-logo: var(--oxy-slate-0); /* white disc behind the logo, in both themes: the mark is drawn for white */
+
+  /* A selected metric card (the Equipment cards): a dark shade of the primary blue, so the chosen filter
+     stands out. Light: navy (primary-hover); dark: the selected navy. Text on it is white and a light blue. */
+  --color-card-selected: var(--oxy-blue-700);
+  --color-card-selected-foreground: var(--oxy-slate-0);
+  --color-card-selected-muted: var(--oxy-blue-200);
+  --color-card-selected-border: var(--oxy-blue-700); /* the edge that marks it out (3:1 against a card) */
+
+  /* Scrollbars: a thin pill on no track (Oxy border-strong, darker on hover). */
+  --color-scrollbar: var(--oxy-slate-300);
+  --color-scrollbar-hover: var(--oxy-slate-450);
+
+  /* ---- Oxy roles ATLAS had no token for, under their Oxy names (light) ---- */
+  /* Surfaces and text */
+  --color-bg-hover-overlay: rgb(var(--oxy-slate-950-rgb) / 0.05);
+  --color-bg-selected: var(--oxy-blue-100);
+  --color-bg-selected-hover: var(--oxy-blue-200);
+  --color-bg-mask: rgb(var(--oxy-slate-950-rgb) / 0.45);
+  --color-text-tertiary: var(--oxy-slate-550);
+  --color-text-disabled: var(--oxy-slate-400);
+  --color-text-selected: var(--oxy-blue-700);
+  --color-text-link: var(--oxy-blue-600);
+  --color-text-link-hover: var(--oxy-blue-700);
+  --color-text-on-primary: var(--oxy-slate-0);
+  --color-text-on-danger: var(--oxy-slate-0);
+  --color-text-on-warning: var(--oxy-slate-950);
+  --color-text-on-success: var(--oxy-slate-0);
+
+  /* Borders, focus and actions */
+  --color-border-subtle: var(--oxy-slate-100);
+  --color-border-control: var(--oxy-slate-500);
+  --color-border-control-hover: var(--oxy-blue-600);
+  --color-border-focus: var(--oxy-blue-600);
+  --color-border-selected: var(--oxy-blue-600);
+  --color-primary-hover: var(--oxy-blue-700);
+  --color-primary-active: var(--oxy-blue-800);
+  --color-primary-subtle-bg: var(--oxy-blue-50);
+  --color-primary-subtle-border: var(--oxy-blue-200);
+  --color-focus-ring: rgb(var(--oxy-blue-600-rgb) / 0.25);
+  --color-secondary-bg: var(--oxy-slate-0);
+  --color-secondary-border: var(--oxy-slate-300);
+  --color-secondary-text: var(--oxy-slate-900);
+  --color-secondary-hover-text: var(--oxy-blue-600);
+
+  /* Status: solid fill, tint background, border, text */
+  --color-success-solid: var(--oxy-green-600);
+  --color-success-solid-hover: var(--oxy-green-700);
+  --color-success-bg: var(--oxy-green-50);
+  --color-success-border: var(--oxy-green-200);
+  --color-success-text: var(--oxy-green-700);
+  --color-warning-solid: var(--oxy-amber-500);
+  --color-warning-solid-hover: var(--oxy-amber-600);
+  --color-warning-bg: var(--oxy-amber-50);
+  --color-warning-border: var(--oxy-amber-300);
+  --color-warning-text: var(--oxy-amber-800);
+  --color-danger-solid: var(--oxy-red-600);
+  --color-danger-solid-hover: var(--oxy-red-700);
+  --color-danger-bg: var(--oxy-red-50);
+  --color-danger-border: var(--oxy-red-300);
+  --color-danger-text: var(--oxy-red-600);
+  --color-info-solid: var(--oxy-blue-600);
+  --color-info-solid-hover: var(--oxy-blue-700);
+  --color-info-bg: var(--oxy-blue-50);
+  --color-info-border: var(--oxy-blue-200);
+  --color-info-text: var(--oxy-blue-700);
+
+  /* Categories (tags, labels, groupings); the label always stays visible */
+  --color-category-1-bg: var(--oxy-blue-50);
+  --color-category-1-border: var(--oxy-blue-200);
+  --color-category-1-text: var(--oxy-blue-700);
+  --color-category-2-bg: var(--oxy-indigo-100);
+  --color-category-2-border: var(--oxy-indigo-200);
+  --color-category-2-text: var(--oxy-indigo-700);
+  --color-category-3-bg: var(--oxy-purple-100);
+  --color-category-3-border: var(--oxy-purple-200);
+  --color-category-3-text: var(--oxy-purple-700);
+  --color-category-4-bg: var(--oxy-magenta-100);
+  --color-category-4-border: var(--oxy-magenta-200);
+  --color-category-4-text: var(--oxy-magenta-700);
+  --color-category-5-bg: var(--oxy-green-50);
+  --color-category-5-border: var(--oxy-green-200);
+  --color-category-5-text: var(--oxy-green-700);
+  --color-category-6-bg: var(--oxy-teal-100);
+  --color-category-6-border: var(--oxy-teal-200);
+  --color-category-6-text: var(--oxy-teal-700);
+  --color-category-7-bg: var(--oxy-orange-100);
+  --color-category-7-border: var(--oxy-orange-200);
+  --color-category-7-text: var(--oxy-orange-700);
+  --color-category-8-bg: var(--oxy-slate-100);
+  --color-category-8-border: var(--oxy-slate-200);
+  --color-category-8-text: var(--oxy-slate-600);
+
+  /* Short aliases for Oxy roles whose class names would double up (naming rule 3).
+     They point at the Oxy token, so .dark needs no copy of them. */
+  --color-mask: var(--color-bg-mask); /* bg-mask: behind dialogs and the phone menu */
+  --color-hover-overlay: var(--color-bg-hover-overlay); /* bg-hover-overlay */
+  --color-selected: var(--color-bg-selected); /* bg-selected */
+  --color-selected-foreground: var(--color-text-selected); /* text-selected-foreground */
+  --color-link: var(--color-text-link); /* text-link */
+  --color-link-hover: var(--color-text-link-hover); /* hover:text-link-hover */
+  --color-subtle-foreground: var(--color-text-tertiary); /* text-subtle-foreground: placeholders, hints */
+  --color-disabled-foreground: var(--color-text-disabled); /* text-disabled-foreground */
+  --color-on-danger: var(--color-text-on-danger); /* text-on-danger */
+  --color-on-warning: var(--color-text-on-warning); /* text-on-warning */
+  --color-on-success: var(--color-text-on-success); /* text-on-success */
+  --color-control: var(--color-border-control); /* border-control: input outlines */
+  --color-control-hover: var(--color-border-control-hover); /* hover:border-control-hover */
+  --color-divider: var(--color-border-subtle); /* border-divider: quiet separators */
+
+  /* Shadows (--shadow-sm replaces Tailwind's default). Tailwind copies a shadow's value into its
+     class, so these only point at the --elevation-* values, which change per theme (below). */
+  --shadow-sm: var(--elevation-sm);
+  --shadow-bar-top: var(--elevation-bar-top);
+  --shadow-elevated: var(--elevation-elevated);
+  --shadow-primary-hover: var(--elevation-primary-hover);
 
   --radius-none: 0;
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-xl: 8px;
-  --radius-2xl: 12px;
-  --radius-3xl: 16px;
-  --radius-4xl: 24px;
-  --radius-5xl: 32px;
-  --radius-6xl: 40px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-badge: 6px; /* the icon badge on the metric cards */
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
+  --radius-5xl: 40px;
+  --radius-6xl: 48px;
   --radius-full: 9999px;
-  --radius: 4px;
+  --radius: 8px;
 
   /* Spacing — 4px grid; use only these tokens, no interpolation. *-nudge = base − 2px.
      Usage: p-*, m-*, gap-* (e.g. p-400 gap-300) */
@@ -89,12 +351,18 @@
   --spacing-600: 24px;
   --spacing-700: 28px;
   --spacing-800: 32px;
+  --spacing-1000: 40px; /* large button height */
   --spacing-sidebar: 248px; /* width of the navigation rail */
+  --spacing-sidebar-rail: 64px; /* width of the collapsed navigation rail (icons only) */
+  --spacing-filter-panel: 360px; /* width of the Filter panel beside the Equipment table */
+  --spacing-facet-list: 240px; /* tallest a Filter panel checkbox list gets before it scrolls */
+  --spacing-header: 56px; /* height of the top bar and of the menu's logo row, so the two line up */
 
   /* Font Sizes — 100-based scale 
      Usage: text-* (e.g. text-300, text-hero-900) */
   --text-100: 10px;
   --text-200: 12px;
+  --text-250: 13px; /* table body text */
   --text-300: 14px;
   --text-400: 16px;
   --text-500: 20px;
@@ -108,6 +376,7 @@
      Usage: leading-* (e.g. leading-300) */
   --leading-100: 14px;
   --leading-200: 16px;
+  --leading-250: 18px;
   --leading-300: 20px;
   --leading-400: 22px;
   --leading-500: 28px;
@@ -127,11 +396,11 @@
   /* Font Families
      Usage: font-* (e.g. font-heading, font-base) */
   --font-heading:
-    'IBM Plex Sans', 'Segoe UI', 'Segoe UI Web (West European)',
+    'Inter', 'Segoe UI', 'Segoe UI Web (West European)',
     /* headings, titles, display text */ -apple-system, BlinkMacSystemFont,
     Roboto, 'Helvetica Neue', sans-serif;
   --font-base:
-    'IBM Plex Sans', 'Segoe UI', 'Segoe UI Web (West European)',
+    'Inter', 'Segoe UI', 'Segoe UI Web (West European)',
     /* body text, labels, UI controls */ -apple-system, BlinkMacSystemFont,
     Roboto, 'Helvetica Neue', sans-serif;
   --font-monospace:
@@ -141,6 +410,7 @@
     'IBM Plex Mono', Bahnschrift, 'Segoe UI',
     /* KPI values, numeric displays */ 'Segoe UI Web (West European)',
     -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif;
+  --font-numeric--font-feature-settings: 'tnum'; /* font-numeric: digits of equal width, so columns line up */
 
   /* Icon Sizes — 100-based scale
      Usage: icon-size-* custom utility (e.g. icon-size-200) */
@@ -159,51 +429,21 @@
 }
 
 @layer base {
-  .dark {
-    /* Color tokens — dark theme */
-    --color-background: #11171e;
-    --color-foreground: #ffffff;
-
-    --color-card: #19222c;
-    --color-card-foreground: #ffffff;
-
-    --color-popover: #19222c;
-    --color-popover-foreground: #ffffff;
-
-    --color-primary: #1e74ad; /* white text on it stays readable (4.6:1) */
-    --color-primary-foreground: #ffffff;
-
-    --color-secondary: #1f2a35;
-    --color-secondary-foreground: #ffffff;
-
-    --color-muted: #141c24;
-    --color-muted-foreground: #9fb0c0;
-
-    --color-accent: #2a3846;
-    --color-accent-foreground: #ffffff;
-
-    --color-destructive: #c50f1f;
-    --color-destructive-foreground: #ffffff;
-
-    --color-border: #34424f;
-    --color-input: #3f4f5e;
-    --color-ring: #5eb1ea;
-
-    --color-brand: #1e74ad;
-    --color-brand-foreground: #5eb1ea;
-    --color-hover: #25313d;
-
-    --color-warning: #3d2c0d;
-    --color-warning-foreground: #f6c971;
-    --color-success: #12301f;
-    --color-success-foreground: #7fd6a2;
-    --color-info: #11293a;
-    --color-info-foreground: #8ccbf0;
-
-    --color-sidebar: #0d1319;
-    --color-sidebar-accent: #1b2732;
-    --color-sidebar-border: #243241;
+  /* Lucide icons: a 1px stroke at every size (its default 2 on a 24 grid scales with the icon). */
+  svg.lucide,
+  svg.lucide * {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1px;
   }
+
+  /* Oxy shadows. Light only (UI-1, D-104): the kit's .dark block is left out. */
+  :root {
+    --elevation-sm: 0 1px 3px rgb(var(--oxy-slate-950-rgb) / 0.08);
+    --elevation-bar-top: 0 -2px 8px rgb(var(--oxy-slate-950-rgb) / 0.08);
+    --elevation-elevated: 0 6px 16px rgb(var(--oxy-slate-950-rgb) / 0.12);
+    --elevation-primary-hover: 0 4px 12px rgb(var(--oxy-blue-600-rgb) / 0.20);
+  }
+
 }
 
 @layer base {
@@ -214,12 +454,53 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-base);
+    /* Oxy base interface text: 14px on a 20px line, for anything without a size class. */
+    font-size: var(--text-300);
+    line-height: var(--leading-300);
+  }
+
+  /* Numbers in a table line up: every digit is the same width (Oxy: tabular figures on number columns). */
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
   }
 
   h1,
   h2,
   h3 {
     font-family: var(--font-heading);
+  }
+
+  /* Modern scrollbars: a thin rounded thumb with no track, darker while hovered. Chromium and
+     Safari draw them from the ::-webkit-scrollbar rules; Firefox, which has no such rules, gets the
+     standard thin scrollbar in the same colours. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-scrollbar) transparent;
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  /* A 2px transparent border inside the 10px gutter leaves a 6px pill. */
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: var(--radius-full);
+    background-clip: padding-box;
+    background-color: var(--color-scrollbar);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-scrollbar-hover);
   }
 
   /* Form controls do not inherit the page font by themselves. */
@@ -229,20 +510,131 @@
   button {
     font-family: inherit;
   }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* One native, accessible dropdown treatment across the app. Supporting browsers render the
+     popup with our tokens; others retain the already-styled select control as a safe fallback. */
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+
+    select::picker-icon {
+      content: '';
+      inline-size: var(--spacing-500);
+      block-size: var(--spacing-500);
+      flex: none;
+      background-color: currentColor;
+      color: var(--color-muted-foreground);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5.5 7.5 4.5 4.5 4.5-4.5' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5.5 7.5 4.5 4.5 4.5-4.5' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+      transition: rotate 150ms ease, color 150ms ease;
+    }
+
+    select:hover::picker-icon {
+      color: var(--color-foreground);
+    }
+
+    select:open::picker-icon {
+      rotate: 180deg;
+    }
+
+    ::picker(select) {
+      max-height: min(320px, 50vh);
+      margin-block: var(--spacing-100);
+      padding: var(--spacing-100);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      background: var(--color-popover);
+      color: var(--color-popover-foreground);
+      box-shadow: var(--shadow-elevated);
+    }
+
+    option,
+    optgroup {
+      padding: var(--spacing-200) var(--spacing-300);
+      border-radius: var(--radius-md);
+      background: transparent;
+      color: var(--color-popover-foreground);
+      font-size: var(--text-300);
+    }
+
+    option:hover,
+    option:focus {
+      background: var(--color-hover);
+    }
+
+    option:checked {
+      background: var(--color-selected);
+      color: var(--color-selected-foreground);
+      font-weight: 600;
+    }
+
+    option::checkmark {
+      color: var(--color-selected-foreground);
+    }
+  }
 }
 
 /* Identifiers (engineering tag, serial number, equipment number, FLOC) are what field
-   people search for, so they are set like an engraved nameplate: monospace, a thin
-   border, a slightly raised surface. Use on a <span> or <a>. */
+   people search for. A static identifier is a neutral grey chip; the same class on a
+   link or button becomes blue so colour communicates that it is actionable. */
 @utility id-plate {
+  display: inline-flex;
+  align-items: center;
   font-family: var(--font-monospace);
   font-size: var(--text-200);
+  font-weight: 500;
+  line-height: var(--leading-200);
   letter-spacing: 0.02em;
-  padding: 1px var(--spacing-200-nudge);
+  padding: var(--spacing-100-nudge) var(--spacing-200-nudge);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
   white-space: nowrap;
+}
+
+/* Keep the interactive override in the utilities layer with id-plate. A lower
+   cascade layer cannot override a utility, even with a more specific selector. */
+@layer utilities {
+  a.id-plate,
+  button.id-plate {
+    cursor: pointer;
+    border-color: var(--color-info-border);
+    background: var(--color-info-bg);
+    color: var(--color-info-text);
+    transition: color 150ms, background-color 150ms, border-color 150ms;
+  }
+
+  a.id-plate:hover,
+  button.id-plate:hover {
+    border-color: var(--color-border-selected);
+    background: var(--color-selected);
+    color: var(--color-selected-foreground);
+  }
+
+  a.id-plate:focus-visible,
+  button.id-plate:focus-visible {
+    outline: var(--spacing-100-nudge) solid var(--color-ring);
+    outline-offset: var(--spacing-100-nudge);
+    box-shadow: 0 0 0 var(--spacing-100) var(--color-focus-ring);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    a.id-plate,
+    button.id-plate {
+      transition: none;
+    }
+  }
 }
 
 html,

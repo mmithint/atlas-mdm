@@ -66,16 +66,16 @@ export function Nav({
                 aria-current={isCurrent ? 'page' : undefined}
                 title={built ? undefined : 'Coming later'}
                 className={[
-                  'flex items-center gap-300 rounded-md border-l-4 px-300 py-200 text-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active',
+                  'flex items-center gap-300 rounded-md border-l-4 px-300 py-200 text-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   isCurrent
-                    ? 'border-sidebar-active bg-sidebar-accent font-medium text-sidebar-foreground'
+                    ? 'border-sidebar-active bg-sidebar-selected font-medium text-sidebar-selected-foreground'
                     : 'border-transparent text-sidebar-foreground hover:bg-sidebar-accent',
                   built ? '' : 'opacity-70',
                 ].join(' ')}
               >
                 {Icon ? <Icon aria-hidden="true" className="icon-size-300 shrink-0" /> : null}
                 <span className="min-w-0 flex-1 truncate">{route.title}</span>
-                {built ? null : <span className="text-100 uppercase tracking-wide text-sidebar-muted">soon</span>}
+                {built ? null : <span className="text-200 uppercase tracking-wide text-sidebar-muted">soon</span>}
               </a>
             </li>
           );

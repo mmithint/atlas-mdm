@@ -39,7 +39,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getMyProfile',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<MyProfile> => loadMyProfile(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getMyProfile',\n  async (\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<MyProfile> => loadMyProfile(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "searchEquipment",
@@ -129,7 +129,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'searchEquipment',\r\n  async (\r\n    mode: string,\r\n    searchColumn: string,\r\n    searchText: string,\r\n    facility: string,\r\n    sortColumn: string,\r\n    sortDirection: string,\r\n    offset: number,\r\n    pageSize: number,\r\n    population: string,\r\n    filtersJson: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<EquipmentSearchResult> =>\r\n    runEquipmentSearch(\r\n      { mode, searchColumn, searchText, facility, sortColumn, sortDirection, offset, pageSize, population, filtersJson },\r\n      await trustedAccessToken(ctx),\r\n      () => ctx.Tokens.Sql\r\n    ),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'searchEquipment',\n  async (\n    mode: string,\n    searchColumn: string,\n    searchText: string,\n    facility: string,\n    sortColumn: string,\n    sortDirection: string,\n    offset: number,\n    pageSize: number,\n    population: string,\n    filtersJson: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<EquipmentSearchResult> =>\n    runEquipmentSearch(\n      { mode, searchColumn, searchText, facility, sortColumn, sortDirection, offset, pageSize, population, filtersJson },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql\n    ),\n  []\n)"
     },
     {
       "name": "getEquipmentDetail",
@@ -174,7 +174,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getEquipmentDetail',\r\n  async (\r\n    atlasEquipmentId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<EquipmentDetailResult> =>\r\n    runEquipmentDetail(atlasEquipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getEquipmentDetail',\n  async (\n    atlasEquipmentId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<EquipmentDetailResult> =>\n    runEquipmentDetail(atlasEquipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getFlocDetail",
@@ -219,7 +219,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getFlocDetail',\r\n  async (\r\n    atlasFlocId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<FlocDetailResult> =>\r\n    runFlocDetail(atlasFlocId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getFlocDetail',\n  async (\n    atlasFlocId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<FlocDetailResult> =>\n    runFlocDetail(atlasFlocId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "createChangeRequest",
@@ -304,7 +304,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'createChangeRequest',\r\n  async (\r\n    source: string,\r\n    entityType: string,\r\n    atlasEntityId: number,\r\n    targetCode: string,\r\n    oldValue: string,\r\n    newValue: string,\r\n    reason: string,\r\n    comment: string,\r\n    evidenceJson: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<CreateRequestResult> =>\r\n    runCreateRequest(\r\n      { source, entityType, atlasEntityId, targetCode, oldValue, newValue, reason, comment, evidenceJson },\r\n      await trustedAccessToken(ctx),\r\n      () => ctx.Tokens.Sql\r\n    ),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'createChangeRequest',\n  async (\n    source: string,\n    entityType: string,\n    atlasEntityId: number,\n    targetCode: string,\n    oldValue: string,\n    newValue: string,\n    reason: string,\n    comment: string,\n    evidenceJson: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<CreateRequestResult> =>\n    runCreateRequest(\n      { source, entityType, atlasEntityId, targetCode, oldValue, newValue, reason, comment, evidenceJson },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql\n    ),\n  []\n)"
     },
     {
       "name": "decideRequest",
@@ -369,7 +369,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'decideRequest',\r\n  async (\r\n    requestId: number,\r\n    decision: string,\r\n    comment: string,\r\n    expectedStatus: string,\r\n    returnTo: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<DecideRequestResult> =>\r\n    runDecideRequest({ requestId, decision, comment, expectedStatus, returnTo }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'decideRequest',\n  async (\n    requestId: number,\n    decision: string,\n    comment: string,\n    expectedStatus: string,\n    returnTo: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<DecideRequestResult> =>\n    runDecideRequest({ requestId, decision, comment, expectedStatus, returnTo }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "bulkApprove",
@@ -419,7 +419,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'bulkApprove',\r\n  async (\r\n    requestIds: string,\r\n    comment: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<BulkApproveResult> =>\r\n    runBulkApprove({ requestIds, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'bulkApprove',\n  async (\n    requestIds: string,\n    comment: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<BulkApproveResult> =>\n    runBulkApprove({ requestIds, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "resubmitRequest",
@@ -468,13 +468,18 @@
             "hasDefaultValue": false
           },
           {
+            "name": "reason",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
             "name": "ctx",
             "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
             "hasDefaultValue": false
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'resubmitRequest',\r\n  async (\r\n    requestId: number,\r\n    newValue: string,\r\n    comment: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<ResubmitRequestResult> =>\r\n    runResubmitRequest({ requestId, newValue, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'resubmitRequest',\n  async (\n    requestId: number,\n    newValue: string,\n    comment: string,\n    reason: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<ResubmitRequestResult> =>\n    runResubmitRequest({ requestId, newValue, comment, reason }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "cancelRequest",
@@ -524,7 +529,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'cancelRequest',\r\n  async (\r\n    requestId: number,\r\n    comment: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<CancelRequestResult> =>\r\n    runCancelRequest({ requestId, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'cancelRequest',\n  async (\n    requestId: number,\n    comment: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<CancelRequestResult> =>\n    runCancelRequest({ requestId, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getRequestChecks",
@@ -569,7 +574,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getRequestChecks',\r\n  async (\r\n    requestId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RequestChecksResult> => runRequestChecks(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getRequestChecks',\n  async (\n    requestId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RequestChecksResult> => runRequestChecks(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getRequestEvidence",
@@ -614,7 +619,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getRequestEvidence',\r\n  async (\r\n    requestId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RequestEvidenceResult> => runRequestEvidence(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getRequestEvidence',\n  async (\n    requestId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RequestEvidenceResult> => runRequestEvidence(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getRequestQueue",
@@ -704,7 +709,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getRequestQueue',\r\n  async (\r\n    tab: string,\r\n    profitCenter: string,\r\n    target: string,\r\n    ruleId: string,\r\n    sapStatus: string,\r\n    population: string,\r\n    minAgeHours: number,\r\n    noteOnly: number,\r\n    offset: number,\r\n    pageSize: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RequestQueueResult> =>\r\n    runRequestQueue(\r\n      { tab, profitCenter, target, ruleId, sapStatus, population, minAgeHours, noteOnly, offset, pageSize },\r\n      await trustedAccessToken(ctx),\r\n      () => ctx.Tokens.Sql\r\n    ),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getRequestQueue',\n  async (\n    tab: string,\n    profitCenter: string,\n    target: string,\n    ruleId: string,\n    sapStatus: string,\n    population: string,\n    minAgeHours: number,\n    noteOnly: number,\n    offset: number,\n    pageSize: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RequestQueueResult> =>\n    runRequestQueue(\n      { tab, profitCenter, target, ruleId, sapStatus, population, minAgeHours, noteOnly, offset, pageSize },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql\n    ),\n  []\n)"
     },
     {
       "name": "getRequestDetail",
@@ -749,7 +754,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getRequestDetail',\r\n  async (\r\n    requestId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RequestDetailResult> => runRequestDetail(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getRequestDetail',\n  async (\n    requestId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RequestDetailResult> => runRequestDetail(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getMyNotifications",
@@ -794,7 +799,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getMyNotifications',\r\n  async (\r\n    limit: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<MyNotificationsResult> => runMyNotifications(limit, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getMyNotifications',\n  async (\n    limit: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<MyNotificationsResult> => runMyNotifications(limit, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getRequestFormOptions",
@@ -844,7 +849,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getRequestFormOptions',\r\n  async (\r\n    entityType: string,\r\n    atlasEntityId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RequestFormOptionsResult> =>\r\n    runRequestFormOptions({ entityType, atlasEntityId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getRequestFormOptions',\n  async (\n    entityType: string,\n    atlasEntityId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RequestFormOptionsResult> =>\n    runRequestFormOptions({ entityType, atlasEntityId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getEquipmentRequests",
@@ -894,7 +899,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getEquipmentRequests',\r\n  async (\r\n    entityType: string,\r\n    atlasEntityId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<EquipmentRequestsResult> =>\r\n    runEquipmentRequests({ entityType, atlasEntityId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getEquipmentRequests',\n  async (\n    entityType: string,\n    atlasEntityId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<EquipmentRequestsResult> =>\n    runEquipmentRequests({ entityType, atlasEntityId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "refreshGoldStatus",
@@ -939,7 +944,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'refreshGoldStatus',\r\n  async (\r\n    maxEvents: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RefreshGoldStatusResult> => runRefreshGoldStatus(maxEvents, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'refreshGoldStatus',\n  async (\n    maxEvents: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RefreshGoldStatusResult> => runRefreshGoldStatus(maxEvents, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "retryApply",
@@ -984,7 +989,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'retryApply',\r\n  async (\r\n    requestId: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RetryApplyResult> => runRetryApply(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'retryApply',\n  async (\n    requestId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RetryApplyResult> => runRetryApply(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getGoldStatus",
@@ -1024,7 +1029,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getGoldStatus',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<GoldStatusResult> => runGoldStatus(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getGoldStatus',\n  async (\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<GoldStatusResult> => runGoldStatus(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "listRules",
@@ -1064,7 +1069,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'listRules',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<ListRulesResult> => runListRules(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'listRules',\n  async (\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<ListRulesResult> => runListRules(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getRuleDefinition",
@@ -1114,7 +1119,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getRuleDefinition',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RuleDefinitionResult> => runRuleDefinition(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getRuleDefinition',\n  async (\n    ruleId: string,\n    ruleVersion: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RuleDefinitionResult> => runRuleDefinition(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "getRuleResults",
@@ -1179,7 +1184,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'getRuleResults',\r\n  async (\r\n    ruleId: string,\r\n    runId: string,\r\n    population: string,\r\n    offset: number,\r\n    pageSize: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RuleResultsResult> =>\r\n    runRuleResults({ ruleId, runId, population, offset, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'getRuleResults',\n  async (\n    ruleId: string,\n    runId: string,\n    population: string,\n    offset: number,\n    pageSize: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RuleResultsResult> =>\n    runRuleResults({ ruleId, runId, population, offset, pageSize }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "saveRuleDraft",
@@ -1284,7 +1289,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'saveRuleDraft',\r\n  async (\r\n    isNew: number,\r\n    ruleId: string,\r\n    ruleName: string,\r\n    description: string,\r\n    entityType: string,\r\n    severity: string,\r\n    requestMode: string,\r\n    queryText: string,\r\n    ownerGroup: string,\r\n    resolutionGroup: string,\r\n    classesJson: string,\r\n    changeReason: string,\r\n    fixturesJson: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<SaveRuleDraftResult> =>\r\n    runSaveRuleDraft(\r\n      { isNew, ruleId, ruleName, description, entityType, severity, requestMode, queryText, ownerGroup, resolutionGroup, classesJson, changeReason, fixturesJson },\r\n      await trustedAccessToken(ctx),\r\n      () => ctx.Tokens.Sql\r\n    ),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'saveRuleDraft',\n  async (\n    isNew: number,\n    ruleId: string,\n    ruleName: string,\n    description: string,\n    entityType: string,\n    severity: string,\n    requestMode: string,\n    queryText: string,\n    ownerGroup: string,\n    resolutionGroup: string,\n    classesJson: string,\n    changeReason: string,\n    fixturesJson: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<SaveRuleDraftResult> =>\n    runSaveRuleDraft(\n      { isNew, ruleId, ruleName, description, entityType, severity, requestMode, queryText, ownerGroup, resolutionGroup, classesJson, changeReason, fixturesJson },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql\n    ),\n  []\n)"
     },
     {
       "name": "testRule",
@@ -1334,7 +1339,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'testRule',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<TestRuleResult> => runTestRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'testRule',\n  async (\n    ruleId: string,\n    ruleVersion: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<TestRuleResult> => runTestRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "previewRule",
@@ -1384,7 +1389,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'previewRule',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<PreviewRuleResult> => runPreviewRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'previewRule',\n  async (\n    ruleId: string,\n    ruleVersion: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<PreviewRuleResult> => runPreviewRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "publishRule",
@@ -1434,7 +1439,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'publishRule',\r\n  async (\r\n    ruleId: string,\r\n    ruleVersion: number,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<PublishRuleResult> => runPublishRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'publishRule',\n  async (\n    ruleId: string,\n    ruleVersion: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<PublishRuleResult> => runPublishRule(ruleId, ruleVersion, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "retireRule",
@@ -1484,7 +1489,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'retireRule',\r\n  async (\r\n    ruleId: string,\r\n    changeReason: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RetireRuleResult> => runRetireRule(ruleId, changeReason, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'retireRule',\n  async (\n    ruleId: string,\n    changeReason: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RetireRuleResult> => runRetireRule(ruleId, changeReason, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "runRulesNow",
@@ -1529,7 +1534,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'runRulesNow',\r\n  async (\r\n    ruleId: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<RunRulesNowResult> => runRulesNow(ruleId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'runRulesNow',\n  async (\n    ruleId: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<RunRulesNowResult> => runRulesNow(ruleId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "validateChanges",
@@ -1574,62 +1579,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'validateChanges',\r\n  async (\r\n    changesJson: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<ValidateChangesResult> => runValidateChanges(changesJson, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
-    },
-    {
-      "name": "simulateGoldEvent",
-      "scriptFile": "src\\function_app.ts",
-      "bindings": [
-        {
-          "name": "req",
-          "type": "httpTrigger",
-          "direction": "in",
-          "authLevel": "anonymous",
-          "methods": [
-            "post"
-          ],
-          "route": "simulateGoldEvent"
-        },
-        {
-          "name": "$return",
-          "type": "http",
-          "direction": "out"
-        },
-        {
-          "name": "__generic_Sql",
-          "direction": "in",
-          "type": "FabricItem",
-          "alias": "",
-          "audienceType": "Sql"
-        }
-      ],
-      "fabricProperties": {
-        "fabricMetadataSchemaVersion": "1.0",
-        "fabricFunctionReturnType": "Promise<SimulateGoldEventResult>",
-        "fabricFunctionParameters": [
-          {
-            "name": "requestId",
-            "dataType": "number",
-            "hasDefaultValue": false
-          },
-          {
-            "name": "eventType",
-            "dataType": "string",
-            "hasDefaultValue": false
-          },
-          {
-            "name": "sapValue",
-            "dataType": "string",
-            "hasDefaultValue": false
-          },
-          {
-            "name": "ctx",
-            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
-            "hasDefaultValue": false
-          }
-        ]
-      },
-      "functionCode": "udf.func(\r\n  'simulateGoldEvent',\r\n  async (\r\n    requestId: number,\r\n    eventType: string,\r\n    sapValue: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<SimulateGoldEventResult> =>\r\n    runSimulateGoldEvent({ requestId, eventType, sapValue }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'validateChanges',\n  async (\n    changesJson: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<ValidateChangesResult> => runValidateChanges(changesJson, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "whoAmI",
@@ -1662,7 +1612,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'whoAmI',\r\n  async (ctx: RayfinContext): Promise<WhoAmIResult> => whoAmI(ctx.accessToken, await tokenCheckReport(ctx)),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'whoAmI',\n  async (ctx: RayfinContext): Promise<WhoAmIResult> => whoAmI(ctx.accessToken, await tokenCheckReport(ctx)),\n  []\n)"
     },
     {
       "name": "sqlPing",
@@ -1702,7 +1652,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'sqlPing',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<SqlPingResult> => sqlPing(() => ctx.Tokens.Sql),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'sqlPing',\n  async (\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<SqlPingResult> => sqlPing(() => ctx.Tokens.Sql),\n  []\n)"
     },
     {
       "name": "storageProbe",
@@ -1742,7 +1692,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'storageProbe',\r\n  async (\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Storage>\r\n  ): Promise<StorageProbeResult> => storageProbe(() => ctx.Tokens.Storage),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'storageProbe',\n  async (\n    ctx: RayfinContext<Record<string, any>, AudienceType.Storage>\n  ): Promise<StorageProbeResult> => storageProbe(() => ctx.Tokens.Storage),\n  []\n)"
     },
     {
       "name": "oxygptProbe",
@@ -1792,7 +1742,7 @@
           }
         ]
       },
-      "functionCode": "udf.func(\r\n  'oxygptProbe',\r\n  async (\r\n    mode: string,\r\n    prompt: string,\r\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\r\n  ): Promise<OxygptProbeResult> =>\r\n    runOxygptProbe(\r\n      { mode, prompt },\r\n      await trustedAccessToken(ctx),\r\n      () => ctx.Tokens.Sql,\r\n      () => (ctx.Secrets as Readonly<Record<string, string>>)[SECRET_API_KEY] ?? '',\r\n      () => (ctx.Secrets as Readonly<Record<string, string>>)[SECRET_MODEL_ID] ?? ''\r\n    ),\r\n  []\r\n)"
+      "functionCode": "udf.func(\n  'oxygptProbe',\n  async (\n    mode: string,\n    prompt: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<OxygptProbeResult> =>\n    runOxygptProbe(\n      { mode, prompt },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql,\n      () => (ctx.Secrets as Readonly<Record<string, string>>)[SECRET_API_KEY] ?? '',\n      () => (ctx.Secrets as Readonly<Record<string, string>>)[SECRET_MODEL_ID] ?? ''\n    ),\n  []\n)"
     }
   ]
 }

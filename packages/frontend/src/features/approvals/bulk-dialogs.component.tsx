@@ -74,7 +74,7 @@ export function BulkConfirmDialog({
           />
         </label>
         {problem ? (
-          <p role="alert" className="rounded-md border border-destructive px-300 py-200 text-destructive">
+          <p role="alert" className="rounded-md border border-danger-border bg-danger-bg px-300 py-200 text-danger-text">
             {problem}
           </p>
         ) : null}

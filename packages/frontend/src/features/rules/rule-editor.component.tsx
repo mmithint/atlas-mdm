@@ -276,7 +276,7 @@ function EditorForm({ definition, myGroups }: { definition: RuleDefinition | nul
           </Field>
 
           {error !== null ? (
-            <p role="alert" className="rounded-md border border-destructive bg-card px-300 py-200 text-300">
+            <p role="alert" className="rounded-md border border-danger-border bg-danger-bg px-300 py-200 text-300 text-danger-text">
               {error}
             </p>
           ) : null}
@@ -331,7 +331,7 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
 function TestPanel({ answer }: { answer: TestAnswer }) {
   const passed = answer.testStatus === 'SUCCEEDED';
   return (
-    <section aria-label="Test result" className={card}>
+    <section aria-label="Test result" className={`${card} overflow-hidden`}>
       <div className="space-y-200 border-b border-border px-400 py-300">
         <h2 className="flex flex-wrap items-center gap-200 text-400 font-semibold">
           Test <span className={passed ? badge.success : badge.warning}>{passed ? 'passed' : 'failed'}</span>
@@ -350,7 +350,7 @@ function TestPanel({ answer }: { answer: TestAnswer }) {
         <p className="px-400 py-300 text-300 text-muted-foreground">No sample rows.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-300">
+          <table className="w-full min-w-max border-collapse text-250 leading-250">
             <caption className="sr-only">Sample rows of the test (up to 200)</caption>
             <thead>
               <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -363,7 +363,7 @@ function TestPanel({ answer }: { answer: TestAnswer }) {
             </thead>
             <tbody>
               {answer.rows.map((r, i) => (
-                <tr key={`${r.atlasEntityId}|${i}`} className="border-t border-border align-top">
+                <tr key={`${r.atlasEntityId}|${i}`} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                   <th scope="row" className="px-400 py-300 text-left font-mono font-normal">
                     {r.atlasEntityId}
                   </th>

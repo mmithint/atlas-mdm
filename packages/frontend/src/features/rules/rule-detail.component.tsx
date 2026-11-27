@@ -189,7 +189,7 @@ function Rule({
         </Card>
       </div>
 
-      <section aria-labelledby={`${ids}-sql`} className={card}>
+      <section aria-labelledby={`${ids}-sql`} className={`${card} overflow-hidden`}>
         <div className="border-b border-border px-400 py-300">
           <h2 id={`${ids}-sql`} className="text-400 font-semibold">
             The rule&apos;s query
@@ -212,7 +212,7 @@ function Rule({
 
 function Runs({ runs }: { runs: readonly RuleRun[] }) {
   return (
-    <section aria-labelledby="runs-title" className={card}>
+    <section aria-labelledby="runs-title" className={`${card} overflow-hidden`}>
       <div className="border-b border-border px-400 py-300">
         <h2 id="runs-title" className="text-400 font-semibold">
           Runs
@@ -223,7 +223,7 @@ function Runs({ runs }: { runs: readonly RuleRun[] }) {
         <p className="px-400 py-300 text-300 text-muted-foreground">The rule has not run yet.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-max border-collapse text-300">
+          <table className="w-full min-w-max border-collapse text-250 leading-250">
             <caption className="sr-only">The rule&apos;s runs</caption>
             <thead>
               <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -237,7 +237,7 @@ function Runs({ runs }: { runs: readonly RuleRun[] }) {
             </thead>
             <tbody>
               {runs.map((r) => (
-                <tr key={r.runId} className="border-t border-border align-top">
+                <tr key={r.runId} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
                   <th scope="row" className="px-400 py-300 text-left font-normal">
                     {formatUtc(r.startedAtUtc)}
                     <span className="block text-200 text-muted-foreground">
@@ -279,7 +279,7 @@ function Findings({ ruleId }: { ruleId: string }) {
   );
 
   return (
-    <section aria-labelledby={`${ids}-findings`} className={card}>
+    <section aria-labelledby={`${ids}-findings`} className={`${card} overflow-hidden`}>
       <div className="flex flex-wrap items-end justify-between gap-300 border-b border-border px-400 py-300">
         <div>
           <h2 id={`${ids}-findings`} className="text-400 font-semibold">
@@ -342,7 +342,7 @@ function Findings({ ruleId }: { ruleId: string }) {
 function FindingsTable({ rows }: { rows: readonly RuleResultRow[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-max border-collapse text-300">
+      <table className="w-full min-w-max border-collapse text-250 leading-250">
         <caption className="sr-only">The findings of the run</caption>
         <thead>
           <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
@@ -356,7 +356,7 @@ function FindingsTable({ rows }: { rows: readonly RuleResultRow[] }) {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.resultId} className="border-t border-border align-top">
+            <tr key={r.resultId} className="border-t border-divider align-top transition-colors hover:bg-row-hover">
               <th scope="row" className="px-400 py-300 text-left font-normal">
                 <ObjectLink row={r} />
                 <span className="block text-200 text-muted-foreground">
@@ -488,7 +488,7 @@ function Actions({ definition, version: v, onChanged }: { definition: RuleDefini
           </button>
         ) : null}
         {canRetire && !retiring ? (
-          <button type="button" className={button.secondary} disabled={busy !== null} onClick={() => setRetiring(true)}>
+          <button type="button" className={button.dangerOutline} disabled={busy !== null} onClick={() => setRetiring(true)}>
             Retire…
           </button>
         ) : null}
@@ -518,7 +518,7 @@ function Actions({ definition, version: v, onChanged }: { definition: RuleDefini
             </label>
             <input id={`${ids}-why`} className={`${input} mt-100`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} />
           </div>
-          <button type="submit" className={button.primary} disabled={reason.trim() === '' || busy !== null}>
+          <button type="submit" className={button.danger} disabled={reason.trim() === '' || busy !== null}>
             {busy === 'retire' ? 'Retiring…' : 'Retire the rule'}
           </button>
           <button type="button" className={button.secondary} disabled={busy !== null} onClick={() => setRetiring(false)}>
@@ -528,7 +528,7 @@ function Actions({ definition, version: v, onChanged }: { definition: RuleDefini
       ) : null}
 
       {error !== null ? (
-        <p role="alert" className="rounded-md border border-destructive bg-card px-300 py-200 text-300">
+        <p role="alert" className="rounded-md border border-danger-border bg-danger-bg px-300 py-200 text-300 text-danger-text">
           {error}
         </p>
       ) : null}
@@ -548,7 +548,7 @@ function VersionDiff({ ruleId, shown, versions }: { ruleId: string; shown: RuleV
   const older = other < shown.ruleVersion;
   const lines = state.status === 'ready' ? (older ? lineDiff(otherText, shown.queryText ?? '') : lineDiff(shown.queryText ?? '', otherText)) : [];
   return (
-    <section aria-labelledby={`${ids}-diff`} className={card}>
+    <section aria-labelledby={`${ids}-diff`} className={`${card} overflow-hidden`}>
       <div className="flex flex-wrap items-end justify-between gap-300 border-b border-border px-400 py-300">
         <div>
           <h2 id={`${ids}-diff`} className="text-400 font-semibold">
