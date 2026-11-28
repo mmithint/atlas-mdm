@@ -18,7 +18,8 @@
      3  the target (F:, H:, C:, K:, or R:<class> = replace that class, MIG-9 / D-75): never the functional location
         (F-03); the code must be in the object's list now; a characteristic
         that two of the object's classes define needs the class in the code (50117); an admin-only target
-        (ADMIN_ONLY_TARGETS) needs can_manage_admin from a person
+        (ADMIN_ONLY_TARGETS) needs can_manage_admin from a person, except the field form's class corrections inside a
+        field visit (@field_submission_id of the requester's own visit, source FIELD; APP-7a, D-108)
      4  the value: app.fn_value_check accepts it and it differs from the old value (the value the requester saw; when
         not given, the current golden value). Only a rule may leave the new value empty: the request is then
         NEEDS_VALUE, held by the rule's resolution group (handoff G-08)
@@ -70,6 +71,7 @@ CREATE OR ALTER PROCEDURE app.usp_request_create
     @evidence_json       nvarchar(4000) = NULL,
     @notify              bit            = 1,
     @emit_result         bit            = 1,
+    @field_submission_id uniqueidentifier = NULL,
     @o_request_id        bigint         = NULL OUTPUT,
     @o_request_ref       nvarchar(12)   = NULL OUTPUT,
     @o_outcome           nvarchar(24)   = NULL OUTPUT,
@@ -177,7 +179,16 @@ BEGIN
         SET @msg = N'Two or more classes of this object define ' + ISNULL(@t_char, N'that characteristic') + N': name the class (C:<class>:' + ISNULL(@t_char, N'') + N').';
         THROW 50117, @msg, 1;
     END
-    IF @is_system = 0 AND @is_admin = 0 AND @t_admin = 1
+    /* D-108 (APP-7a): a field visit may request the form's class corrections (FLOC class, equipment class: add or replace;
+       class type) for any person with the submit right. Only through app.usp_field_verification_submit: the visit must
+       exist, be this person's, and the source FIELD. Every other caller keeps the admin-only rule. */
+    DECLARE @field_class_ok bit = 0;
+    IF @source_type = N'FIELD' AND @field_submission_id IS NOT NULL
+       AND (@t_action IN (N'ADD_CLASS', N'REPLACE_CLASS') OR (@t_table = N'equipment' AND @t_col = N'class_type'))
+       AND EXISTS (SELECT 1 FROM app.field_submission AS s
+                   WHERE s.submission_id = @field_submission_id AND LOWER(s.submitted_by) = @by)
+        SET @field_class_ok = 1;
+    IF @is_system = 0 AND @is_admin = 0 AND @t_admin = 1 AND @field_class_ok = 0
         THROW 50113, N'Only an admin may ask to change this by hand (a rule or the data engineer''s import may propose it).', 1;
 
     /* ---- 4 the value ------------------------------------------------------------------ */

@@ -582,6 +582,49 @@ APP9A_STAGES.update(split_stage(
      "db/tests/t_request_approval_rules.sql"],
 ))
 
+# APP-9a's SQL ran in Fabric on 27 Nov (PLAN_3.0/08): frozen from APP-7a on, because APP-7a edits files they list.
+APP9A_FROZEN = True
+
+# APP-7a Field view (27-29 Nov). Run app7a_0 (counts, any time) -> app7a_1 -> app7a_2 -> app7a_3
+# (PLAN_3.0/your_steps/APP-7a.md).
+APP7A_DIST = DIST / "app7a"
+APP7A_STAGES: dict[str, tuple[str, list[str]]] = {
+    "app7a_0_counts": (
+        "APP-7a step 0: count K8, the Field view location cascade (D-107, DA-47); aggregates only, reads only",
+        ["db/checks/app7a_cascade_counts.sql"],
+    ),
+    "app7a_1_schema": (
+        "APP-7a stage 1: migration 0016 (field catalogue INTEGER / ATTRIBUTE / form_label; visit search mode and checks; "
+        "VALUE_ENTERED and request_outcome; indexes), seed 0117 (the field form's catalogue rows, FIELD_CASCADE_LEVELS)",
+        ["db/migrations/0016_field_view.sql", "db/seed/0117_field_catalog_v3.sql"],
+    ),
+    "app7a_1b_setting": (
+        "APP-7a stage 1b: seed 0118, the Field view's sub asset is the profit centre (D-111, counts K8 and K9)",
+        ["db/seed/0118_field_cascade_pc.sql"],
+    ),
+}
+APP7A_STAGES.update(split_stage(
+    "app7a_2_objects",
+    "APP-7a stage 2: the cascade function, ATLAS attribute targets, the field-visit exception in request create, the "
+    "verification % view and Equipment search, the Field view procedures and the photo index; a refresh at the end",
+    ["db/procs/fn_field_cascade_levels.sql", "db/procs/fn_request_targets.sql",
+     "db/views/vw_verification_score.sql", "db/views/vw_equipment_search.sql",
+     "db/procs/usp_request_create.sql", "db/procs/usp_field_locations.sql", "db/procs/usp_field_nearest.sql",
+     "db/procs/usp_field_equipment.sql", "db/procs/usp_field_form.sql", "db/procs/usp_field_form_lists.sql",
+     "db/procs/usp_field_submission_read.sql", "db/procs/usp_field_verification_submit.sql",
+     "db/procs/usp_file_register.sql", "db/procs/usp_file_list.sql", "db/procs/usp_file_get.sql",
+     "db/procs/usp_equipment_verification.sql"],
+    tail=["db/maintenance/refresh_app_modules.sql"],
+))
+APP7A_STAGES.update(split_stage(
+    "app7a_3_tests",
+    "APP-7a stage 3: tests on the seed (rolled back; PASS / FAIL / SKIP and counts only): the schema, the three Field view "
+    "tests, and the earlier tests whose objects changed (targets, request lifecycle, Equipment search)",
+    ["db/tests/t_app_schema.sql", "db/tests/t_field_submission.sql", "db/tests/t_verification_score.sql",
+     "db/tests/t_file_register.sql", "db/tests/t_request_targets.sql", "db/tests/t_request_lifecycle.sql",
+     "db/tests/t_equipment_search.sql"],
+))
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -780,8 +823,14 @@ def main() -> int:
         else:
             outputs += [(MIG9_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                         for stage, (title, sources) in MIG9_STAGES.items()]
-        outputs += [(APP9A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
-                    for stage, (title, sources) in APP9A_STAGES.items()]
+        if APP9A_FROZEN:
+            if not any(APP9A_DIST.glob("app9a_*.sql")):
+                raise ValueError("APP-9a is frozen but db/dist/app9a/ holds no bundle; restore it from git")
+        else:
+            outputs += [(APP9A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                        for stage, (title, sources) in APP9A_STAGES.items()]
+        outputs += [(APP7A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in APP7A_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

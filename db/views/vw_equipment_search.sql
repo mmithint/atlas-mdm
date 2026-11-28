@@ -20,7 +20,8 @@
      invalid_rule_count         APP-5: the rules in force (app.vw_rule_current) whose latest successful run has a result
                                 for the equipment; NULL while no rule in force has run (not computed, shown as a dash,
                                 never as zero). The same count as the INVALID rows of app.vw_equipment_rule_status
-     verification_pct           NULL until APP-9a (app.vw_verification_score)
+     verification_pct           APP-7a: app.vw_verification_score (D-84): the heater population and any equipment with a
+                                field mark; NULL for other equipment
      rebuilt_at_utc             his technical column _rebuilt_at_utc, renamed here (first-level views keep his names, D-89)
    ===================================================================== */
 CREATE OR ALTER VIEW app.vw_equipment_search
@@ -60,7 +61,7 @@ SELECT
     CAST(ISNULL(oc.n, 0) AS int)                                      AS open_request_count,
     CAST(ISNULL(ps.n, 0) AS int)                                      AS pending_sap_count,
     CAST(CASE WHEN rr.any_run = 1 THEN ISNULL(ir.n, 0) END AS int)   AS invalid_rule_count,
-    CAST(NULL AS decimal(5,2))                                        AS verification_pct,
+    vs.verification_pct                                               AS verification_pct,
     e._rebuilt_at_utc                                                 AS rebuilt_at_utc
 FROM app.vw_gold_equipment AS e
 LEFT JOIN app.vw_gold_floc AS f ON f.atlas_floc_id = e.atlas_floc_id
@@ -72,6 +73,7 @@ LEFT JOIN app.vw_gold_population_member AS pm
       AND pm.population_code = ISNULL((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'HEATER_POPULATION_CODE'), N'POV_HEATER')
 LEFT JOIN app.vw_equipment_attribute AS fu ON fu.atlas_equipment_id = e.atlas_equipment_id AND fu.attribute_code = N'FIRED_UNFIRED'
 LEFT JOIN app.vw_equipment_attribute AS hd ON hd.atlas_equipment_id = e.atlas_equipment_id AND hd.attribute_code = N'HEAT_DUTY'
+LEFT JOIN app.vw_verification_score AS vs ON vs.atlas_equipment_id = e.atlas_equipment_id
 OUTER APPLY (SELECT COUNT(*) AS n
              FROM app.change_request AS r
              WHERE r.request_status IN (N'NEEDS_VALUE', N'PENDING_RESPONSIBLE', N'PENDING_ACCOUNTABLE', N'RETURNED')

@@ -11,6 +11,9 @@ const { fetchEquipment, fetchFormOptions, fetchEquipmentRequests, submitChangeRe
 }));
 vi.mock('./equipment-api', () => ({ fetchEquipment }));
 vi.mock('./change-request-api', () => ({ fetchFormOptions, fetchEquipmentRequests, submitChangeRequest, checkAgainstRules: vi.fn().mockResolvedValue([]) }));
+// APP-7a: the Verification and Evidence cards read through the Field view's calls
+const { loadVerification, loadPhotos } = vi.hoisted(() => ({ loadVerification: vi.fn(), loadPhotos: vi.fn() }));
+vi.mock('@/features/field/field-api', () => ({ loadVerification, loadPhotos, loadPhotoUrl: vi.fn().mockResolvedValue('data:image/jpeg;base64,') }));
 
 import { EquipmentDetail } from './equipment-detail.component';
 import { equipmentDetail, formOptions, requestRow, target } from './test-fixtures';
@@ -46,6 +49,8 @@ function renderDetail(idText = '-1', profile: ProfileState = READY) {
 
 describe('S-5 Equipment detail', () => {
   beforeEach(() => {
+    loadVerification.mockReset().mockResolvedValue({ keyFieldsTotal: 9, keyFieldsVerified: 0, verificationPct: 0, lastVerifiedAtUtc: null, visits: 0, lastVisitAtUtc: null, fields: [] });
+    loadPhotos.mockReset().mockResolvedValue([]);
     fetchEquipment.mockReset();
     fetchFormOptions.mockReset();
     fetchEquipmentRequests.mockReset();
@@ -88,13 +93,20 @@ describe('S-5 Equipment detail', () => {
     expect(screen.getByRole('link', { name: 'SYN-FL-AREA-01' })).toHaveAttribute('href', '#/equipment?facility=SYN-FL-AREA-01');
   });
 
-  it('says what is still to come', async () => {
+  it('shows the Verification card (DET-11) and the Evidence card (FV-16), in plain words', async () => {
+    loadVerification.mockResolvedValue({
+      keyFieldsTotal: 9, keyFieldsVerified: 2, verificationPct: 22.22, lastVerifiedAtUtc: null, visits: 1, lastVisitAtUtc: '2026-11-27T10:00:00.000Z',
+      fields: [{ fieldCode: 'MANUFACTURER', formLabel: 'Equipment Manufacturer', mark: 'VERIFIED_CORRECT', verifiedAtUtc: '2026-11-27T10:00:00.000Z', verifiedBy: 'x@example.test', requestRef: null, requestStatus: null, isCounted: true }],
+    });
+    loadPhotos.mockResolvedValue([]);
     renderDetail();
     await screen.findByRole('heading', { level: 1 });
-    for (const name of ['Verification', 'Evidence']) {
-      const card = screen.getByRole('region', { name: `${name}, not built yet` });
-      expect(within(card).getByText('Coming later')).toBeInTheDocument();
-    }
+    const verification = screen.getByRole('region', { name: 'Verification' });
+    expect(await within(verification).findByText('22%')).toBeInTheDocument();
+    expect(within(verification).getByText(/2 of 9 key fields/)).toBeInTheDocument();
+    const evidence = screen.getByRole('region', { name: 'Evidence' });
+    expect(await within(evidence).findByText('No photo of this heater has been taken in the field yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Coming later')).toBeNull();
     // plain words, never our internal phase codes (D-76)
     expect(screen.queryByText(/APP-\d/)).toBeNull();
   });

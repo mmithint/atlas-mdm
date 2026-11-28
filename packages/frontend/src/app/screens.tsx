@@ -6,6 +6,7 @@ import { EquipmentSearch } from '@/features/equipment/equipment-search.component
 import { RuleDetail } from '@/features/rules/rule-detail.component';
 import { RuleEditorScreen } from '@/features/rules/rule-editor.component';
 import { RulesCatalog } from '@/features/rules/rules-catalog.component';
+import { FieldView } from '@/features/field/field-view.component';
 import { Spikes } from '@/features/spikes/spikes.component';
 
 import { NoAccess, NotFound, Placeholder } from './placeholder.component';
@@ -39,6 +40,8 @@ export function Screen({ route, canManageAdmin }: { route: CurrentRoute; canMana
       return <RuleEditorScreen key="new" idText={null} />;
     case 'rule-edit':
       return <RuleEditorScreen key={params['id']} idText={params['id'] ?? ''} />;
+    case 'field':
+      return <FieldView />;
     case 'admin':
       return <Admin />;
     case 'spikes':

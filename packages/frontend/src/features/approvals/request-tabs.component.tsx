@@ -6,6 +6,7 @@ import { badge, button, card } from '@/components/ui';
 import { BLANK, formatUtc, isBlank, orBlank } from '@/lib/format';
 import { errorText } from '@/lib/act-answer';
 import { sapStatusText, targetText } from '@/lib/request-status';
+import { PhotoGallery } from '@/features/field/photo-gallery';
 
 import type { CheckRow, EventRow, RelatedRow, RequestView } from './request-api';
 import {
@@ -425,20 +426,11 @@ function ChecksTable({ checks, onRecheck }: { checks: readonly CheckRow[]; onRec
 
 // ---- tab 3: Evidence ---------------------------------------------------------------
 
+// APP-7a, FV-16 (POC-APP-20): the photos of the request, and of the field visit that created or linked it (D-110).
 function EvidencePanel({ view }: { view: RequestView }) {
-  const count = view.request.photoCount;
   return (
-    <Section title="Photos and drawings" hint="Photos from the field and the P&ID drawings of the site are coming later. This tab shows what is linked to the request so far.">
-      {count === 0 ? (
-        <p className="flex flex-wrap items-center gap-200 text-300">
-          <span className={badge.warning}>Evidence missing</span>
-          <span className="text-muted-foreground">No photo is attached to this request.</span>
-        </p>
-      ) : (
-        <p className="text-300">
-          {count} {count === 1 ? 'photo is' : 'photos are'} linked to this request. The gallery is coming later.
-        </p>
-      )}
+    <Section title="Photos" hint="Photos taken in the field visit that created or linked this request.">
+      <PhotoGallery requestId={view.request.requestId} emptyText="No photo is attached to this request." />
     </Section>
   );
 }

@@ -20,7 +20,8 @@
        row per equipment and attribute, a non-blank value and a known source (MAP, FALLBACK, ATLAS_ONLY)
    E7  open_request_count counts a decision-open request on a seed heater (pending_sap_count 0); once approved it moves to
        pending_sap_count (APPROVED waits for gold)
-   E8  invalid_rule_count is NULL only while no rule in force has run, never negative; verification_pct is NULL (APP-9a)
+   E8  invalid_rule_count is NULL only while no rule in force has run, never negative; verification_pct is set for every
+       population heater and within 0-100 (APP-7a, app.vw_verification_score)
    E9  the rollback left nothing behind
    ===================================================================== */
 SET NOCOUNT ON;
@@ -177,11 +178,13 @@ BEGIN TRY
     SET @checks += 1;
     DECLARE @any_run bit = CASE WHEN EXISTS (SELECT 1 FROM app.vw_rule_current WHERE entity_type = N'EQUIPMENT' AND last_run_id IS NOT NULL) THEN 1 ELSE 0 END;
     SELECT @n = COUNT(*) FROM app.vw_equipment_search
-    WHERE verification_pct IS NOT NULL OR invalid_rule_count < 0
+    -- APP-7a: verification_pct is set for every heater of the population (0 when never visited), within 0-100
+    WHERE (in_heater_population = 1 AND verification_pct IS NULL) OR verification_pct < 0 OR verification_pct > 100
+       OR invalid_rule_count < 0
        OR (@any_run = 1 AND invalid_rule_count IS NULL) OR (@any_run = 0 AND invalid_rule_count IS NOT NULL);
     SELECT @m = COUNT(*) FROM app.vw_equipment_search WHERE in_heater_population = 1 AND invalid_rule_count > 0;
     SET @line = CASE WHEN @any_run = 1 THEN N'a rule in force has run; heaters with an invalid rule: ' + CAST(@m AS nvarchar(12)) ELSE N'no rule in force has run: all NULL' END;
-    IF @n = 0 PRINT 'OK   E8 invalid_rule_count (' + @line + '); verification_pct NULL until APP-9a';
+    IF @n = 0 PRINT 'OK   E8 invalid_rule_count (' + @line + '); verification_pct set for every heater, within 0-100 (APP-7a)';
     ELSE BEGIN SET @fails += 1; PRINT 'FAIL E8 ' + CAST(@n AS varchar(12)) + ' rows have a wrong invalid_rule_count or a verification_pct'; END
 
     ROLLBACK TRANSACTION;

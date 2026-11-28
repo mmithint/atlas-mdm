@@ -208,6 +208,15 @@ BEGIN TRY
                                                      WHERE d2.class_type = N'002' AND d2.class = t.resolved_class AND d2.characteristic = t.characteristic_name))))
                OR (fc.class_rule = N'ATLAS_ONLY' AND (t.is_atlas_only <> 1 OR ISNULL(t.resolved_class, N'~') <> ISNULL(@prim, N'~'))));
         IF @n > 0 SET @txt += N' ' + CAST(@n AS nvarchar(5)) + N' F characteristic row(s) resolve otherwise than the catalogue says;';
+        -- APP-7a: an ATLAS attribute (class rule ATTRIBUTE) names no class, resolves none, and shows app.vw_equipment_attribute's value
+        SELECT @n = COUNT(*)
+        FROM @t AS t
+        JOIN app.field_catalog AS fc ON fc.field_code = t.field_code AND fc.class_rule = N'ATTRIBUTE'
+        LEFT JOIN app.vw_equipment_attribute AS a ON a.atlas_equipment_id = @h AND a.attribute_code = fc.characteristic_name
+        WHERE t.target_kind = N'F'
+          AND (t.class_name IS NOT NULL OR t.resolved_class IS NOT NULL OR ISNULL(t.characteristic_name, N'') <> fc.characteristic_name
+               OR ISNULL(t.current_value, N'~') <> ISNULL(CAST(a.attribute_value AS nvarchar(400)), N'~'));
+        IF @n > 0 SET @txt += N' ' + CAST(@n AS nvarchar(5)) + N' ATTRIBUTE row(s) name a class or do not show the attribute''s value;';
         IF EXISTS (SELECT 1 FROM @t AS t JOIN app.vw_gold_equipment AS e ON e.atlas_equipment_id = @h
                    WHERE t.target_code = N'F:MANUFACTURER' AND ISNULL(t.current_value, N'~') <> ISNULL(CAST(e.manufacturer AS nvarchar(400)), N'~'))
             SET @txt += N' F:MANUFACTURER does not show gold''s value;';

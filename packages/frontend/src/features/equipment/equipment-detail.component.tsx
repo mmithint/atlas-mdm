@@ -8,6 +8,9 @@ import { badge, button, card } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { BLANK, formatUtc, orBlank } from '@/lib/format';
 
+import { PhotoGallery } from '@/features/field/photo-gallery';
+import { VerificationCard } from '@/features/field/verification-card';
+
 import { fetchFormOptions, type EntityRef } from './change-request-api';
 import { characteristicLines, fieldLines, type CharacteristicLine } from './detail-model';
 import { fetchEquipment, type EquipmentDetail as Detail } from './equipment-api';
@@ -196,13 +199,14 @@ function Equipment({ detail }: { detail: Detail }) {
 
       <EquipmentRequests entity={entity} reloadKey={requestsReload} />
 
-      <section aria-labelledby="later-title" className="space-y-300">
-        <h2 id="later-title" className="text-400 font-semibold">
-          Still to come on this page
+      {/* APP-7a: DET-11 and FV-16 (POC-APP-20) */}
+      <VerificationCard atlasEquipmentId={e.atlasEquipmentId} />
+      <section aria-labelledby="evidence-title" className="rounded-lg border border-border bg-card">
+        <h2 id="evidence-title" className="border-b border-border bg-muted px-400 py-300 text-400 font-semibold">
+          Evidence
         </h2>
-        <div className="grid gap-300 md:grid-cols-2">
-          <Later title="Verification" text="How many of the key fields were verified, and when." />
-          <Later title="Evidence" text="Photos from the field and the P&ID drawings for this site." />
+        <div className="px-400 py-300">
+          <PhotoGallery atlasEquipmentId={e.atlasEquipmentId} emptyText="No photo of this heater has been taken in the field yet." />
         </div>
       </section>
 
@@ -409,15 +413,3 @@ function CharacteristicsTable({
   );
 }
 
-/** A placeholder card. Plain words, never our internal phase codes (D-76). */
-function Later({ title, text }: { title: string; text: string }) {
-  return (
-    <section className="rounded-lg border border-dashed border-border bg-card p-400 shadow-sm" aria-label={`${title}, not built yet`}>
-      <div className="flex items-center justify-between gap-200">
-        <h3 className="text-300 font-semibold">{title}</h3>
-        <span className={badge.neutral}>Coming later</span>
-      </div>
-      <p className="mt-200 text-200 text-muted-foreground">{text}</p>
-    </section>
-  );
-}

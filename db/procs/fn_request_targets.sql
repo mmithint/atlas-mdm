@@ -12,7 +12,9 @@
    catalogue's header fields once it has rows (D-88, PLAN_3.0/03 section 3.3).
 
    Target codes (03 section 4.2):
-     F:<field_code>          a catalogued field (app.field_catalog: active, editable, with a target)
+     F:<field_code>          a catalogued field (app.field_catalog: active, editable, with a target). APP-7a: class rule
+                             ATTRIBUTE = the data engineer's ATLAS attribute (equipment only; characteristic_name = his
+                             attribute code, class NULL, his build resolves it; current value from app.vw_equipment_attribute)
      H:<table>.<column>      a header column of the data engineer's field map (cfg.evolve_field_map, sheets of this
                              entity, active, not a key column) that the object's view has; never functional_location (F-03)
      C:<class>:<char>        a characteristic defined by one of the object's assigned classes (ref.class_characteristic_def,
@@ -119,7 +121,7 @@ cat AS
 (
     SELECT fc.field_code, fc.label, fc.data_type, fc.max_length, fc.unit, fc.allowed_values_source, fc.is_key_verification_field,
            fc.display_group, fc.display_order, fc.target_table, fc.column_name, fc.class_rule, fc.class_name, fc.characteristic_name,
-           fc.change_action, fc.domain_name, fc.domain_parent_column
+           fc.change_action, fc.domain_name, fc.domain_parent_column, fc.applies_to
     FROM app.field_catalog AS fc
     CROSS JOIN obj
     WHERE fc.entity_type = obj.entity_type AND fc.is_active = 1 AND fc.is_editable = 1 AND fc.target_table IS NOT NULL
@@ -138,7 +140,7 @@ allt AS
            c.unit, CASE WHEN c.allowed_values_source = N'DOMAIN' THEN N'DOMAIN' ELSE N'NONE' END AS list_source,
            c.domain_name, c.domain_parent_column, CAST(NULL AS nvarchar(20)) AS resolved_class,
            c.is_key_verification_field AS is_key, CAST(0 AS bit) AS is_atlas_only, CAST(0 AS bit) AS is_ambiguous,
-           c.display_group, c.display_order
+           c.display_group, c.display_order, CAST(0 AS bit) AS is_attr
     FROM cat AS c
     CROSS JOIN obj
     JOIN hcols AS h ON h.column_name = c.column_name
@@ -164,7 +166,7 @@ allt AS
                 WHEN c.class_rule = N'ATLAS_ONLY' THEN (SELECT TOP (1) p.primary_class FROM prim AS p) END,
            c.is_key_verification_field, CAST(CASE WHEN c.class_rule = N'ATLAS_ONLY' THEN 1 ELSE 0 END AS bit),
            CAST(CASE WHEN c.class_rule = N'ANY_ASSIGNED' AND nd.n >= 2 THEN 1 ELSE 0 END AS bit),
-           c.display_group, c.display_order
+           c.display_group, c.display_order, CAST(0 AS bit)
     FROM cat AS c
     CROSS JOIN obj
     OUTER APPLY (SELECT COUNT(*) AS n, MIN(d.class_name) AS one_class, MIN(d.char_data_type) AS dt,
@@ -172,14 +174,28 @@ allt AS
                         MIN(d.char_uom) AS uom, MAX(CAST(d.has_value_list AS int)) AS has_list
                  FROM defs AS d
                  WHERE d.characteristic_name = c.characteristic_name AND (c.class_rule <> N'NAMED' OR d.class_name = c.class_name)) AS nd
-    WHERE c.target_table = obj.tbl + N'_characteristic' AND c.change_action = N'SET'
+    WHERE c.target_table = obj.tbl + N'_characteristic' AND c.change_action = N'SET' AND c.class_rule <> N'ATTRIBUTE'
       AND (c.class_rule = N'ATLAS_ONLY' OR nd.n >= 1)
       AND (c.class_rule <> N'ATLAS_ONLY' OR EXISTS (SELECT 1 FROM prim))
+    UNION ALL
+    /* F, ATLAS attribute (class rule ATTRIBUTE; APP-7a, D-80, D-82; handoff v0.3 sections 5.2, 6, 8): the data engineer's
+       logical attribute (characteristic_name = his attribute code, class_name NULL). His build resolves the SAP
+       characteristic through cfg.atlas_characteristic_map, else stores it under #ATLAS; the app does not name a class.
+       Type, length and unit come from the catalogue; the current value from app.vw_equipment_attribute. Equipment only;
+       a row meant for new equipment only (applies_to NEW) is not offered on an existing object. */
+    SELECT N'F', N'F:' + c.field_code, c.field_code, c.label, c.target_table, CAST(NULL AS nvarchar(128)), CAST(NULL AS nvarchar(20)),
+           c.characteristic_name, c.change_action, c.data_type, c.max_length, CAST(NULL AS int), c.unit, N'NONE',
+           CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), CAST(NULL AS nvarchar(20)),
+           c.is_key_verification_field, CAST(0 AS bit), CAST(0 AS bit), c.display_group, c.display_order, CAST(1 AS bit)
+    FROM cat AS c
+    CROSS JOIN obj
+    WHERE obj.entity_type = N'EQUIPMENT' AND c.target_table = N'equipment_characteristic' AND c.change_action = N'SET'
+      AND c.class_rule = N'ATTRIBUTE' AND c.characteristic_name IS NOT NULL AND c.applies_to <> N'NEW'
     UNION ALL
     /* F, class to add (the class is the value) */
     SELECT N'F', N'F:' + c.field_code, c.field_code, c.label, c.target_table, CAST(NULL AS nvarchar(128)), CAST(NULL AS nvarchar(20)),
            CAST(NULL AS nvarchar(30)), c.change_action, N'CLASS', 20, NULL, NULL, N'CLASS', CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)),
-           CAST(NULL AS nvarchar(20)), c.is_key_verification_field, CAST(0 AS bit), CAST(0 AS bit), c.display_group, c.display_order
+           CAST(NULL AS nvarchar(20)), c.is_key_verification_field, CAST(0 AS bit), CAST(0 AS bit), c.display_group, c.display_order, CAST(0 AS bit)
     FROM cat AS c
     CROSS JOIN obj
     WHERE c.target_table = obj.tbl + N'_class' AND c.change_action = N'ADD_CLASS'
@@ -192,7 +208,7 @@ allt AS
                 WHEN h.type_name IN (N'date', N'datetime2') THEN N'DATE' ELSE N'TEXT' END,
            h.max_len, CASE WHEN h.type_name IN (N'decimal', N'numeric') THEN h.num_scale END, CAST(NULL AS nvarchar(20)), N'NONE',
            CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), CAST(NULL AS nvarchar(20)), CAST(0 AS bit), CAST(0 AS bit), CAST(0 AS bit),
-           CAST(N'ADDITIONAL' AS nvarchar(12)), 100 + m.column_order
+           CAST(N'ADDITIONAL' AS nvarchar(12)), 100 + m.column_order, CAST(0 AS bit)
     FROM fmap AS m
     CROSS JOIN obj
     JOIN hcols AS h ON h.column_name = m.column_name
@@ -206,7 +222,7 @@ allt AS
            CAST(d.char_data_length AS int), CAST(d.char_decimal_places AS int), CAST(d.char_uom AS nvarchar(20)),
            CASE WHEN d.has_value_list = 1 THEN N'CLASS_CHARACTERISTIC' ELSE N'NONE' END,
            CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), d.class_name, CAST(0 AS bit), CAST(0 AS bit), CAST(0 AS bit),
-           CAST(N'ADDITIONAL' AS nvarchar(12)), 500
+           CAST(N'ADDITIONAL' AS nvarchar(12)), 500, CAST(0 AS bit)
     FROM defs AS d
     CROSS JOIN obj
     UNION ALL
@@ -220,7 +236,7 @@ allt AS
            CASE WHEN MAX(CAST(d.has_value_list AS int)) = 1 THEN N'CLASS_CHARACTERISTIC' ELSE N'NONE' END,
            CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)),
            CASE WHEN COUNT(*) = 1 THEN MIN(d.class_name) END, CAST(0 AS bit), CAST(0 AS bit),
-           CAST(CASE WHEN COUNT(*) > 1 THEN 1 ELSE 0 END AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 400
+           CAST(CASE WHEN COUNT(*) > 1 THEN 1 ELSE 0 END AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 400, CAST(0 AS bit)
     FROM defs AS d
     CROSS JOIN obj
     GROUP BY d.characteristic_name
@@ -229,7 +245,7 @@ allt AS
     SELECT N'K', N'K:' + k.class, CAST(NULL AS nvarchar(64)), CAST(N'Add class ' + k.class AS nvarchar(100)), obj.tbl + N'_class',
            CAST(NULL AS nvarchar(128)), k.class, CAST(NULL AS nvarchar(30)), CAST(N'ADD_CLASS' AS nvarchar(10)), N'CLASS', 20, NULL,
            CAST(NULL AS nvarchar(20)), N'CLASS', CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), k.class, CAST(0 AS bit),
-           CAST(0 AS bit), CAST(0 AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 900
+           CAST(0 AS bit), CAST(0 AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 900, CAST(0 AS bit)
     FROM (SELECT DISTINCT d.class FROM app.vw_ref_class_characteristic_def AS d CROSS JOIN obj
           WHERE d.class_type = obj.ctype AND ISNULL(d.is_currently_valid, 1) = 1) AS k
     CROSS JOIN obj
@@ -240,7 +256,7 @@ allt AS
     SELECT N'R', N'R:' + a.class_name, CAST(NULL AS nvarchar(64)), CAST(N'Replace class ' + a.class_name AS nvarchar(100)), obj.tbl + N'_class',
            CAST(NULL AS nvarchar(128)), a.class_name, CAST(NULL AS nvarchar(30)), CAST(N'REPLACE_CLASS' AS nvarchar(16)), N'CLASS', 20, NULL,
            CAST(NULL AS nvarchar(20)), N'CLASS', CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), a.class_name, CAST(0 AS bit),
-           CAST(0 AS bit), CAST(0 AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 950
+           CAST(0 AS bit), CAST(0 AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 950, CAST(0 AS bit)
     FROM assigned AS a
     CROSS JOIN obj
 )
@@ -264,7 +280,9 @@ SELECT
     (SELECT TOP (1) o.ctype FROM obj AS o)   AS class_type_code,
     CAST(rc.resolved_class AS nvarchar(20))  AS resolved_class,
     CAST(COALESCE(rc.resolved_class, (SELECT TOP (1) p.primary_class FROM prim AS p)) AS nvarchar(20)) AS routing_class,
-    CAST(CASE WHEN r.change_action = N'REPLACE_CLASS' THEN r.class_name ELSE cv.current_value END AS nvarchar(400)) AS current_value,
+    CAST(CASE WHEN r.change_action = N'REPLACE_CLASS' THEN r.class_name
+              WHEN r.is_attr = 1 THEN av.attribute_value
+              ELSE cv.current_value END AS nvarchar(400)) AS current_value,
     CAST(r.is_key AS bit)                    AS is_key_field,
     CAST(CASE WHEN EXISTS (SELECT 1
                            FROM app.app_setting AS s
@@ -290,6 +308,7 @@ OUTER APPLY (SELECT TOP (1) f.field_code
              ORDER BY f.display_order) AS sh
 /* the class whose value is read: as listed, else the one defining class, else the primary class (ATLAS-only) */
 CROSS APPLY (SELECT CASE WHEN r.change_action IN (N'ADD_CLASS', N'REPLACE_CLASS') THEN r.resolved_class
+                         WHEN r.is_attr = 1 THEN NULL      -- an ATLAS attribute: his build resolves the class
                          WHEN r.characteristic_name IS NULL THEN NULL
                          WHEN r.resolved_class IS NOT NULL THEN r.resolved_class
                          WHEN r.is_ambiguous = 1 THEN NULL
@@ -303,4 +322,8 @@ OUTER APPLY (SELECT TOP (1) v.current_value
                AND (r.characteristic_name IS NULL OR v.class_name = rc.resolved_class)) AS cv
 OUTER APPLY (SELECT TOP (1) v.current_value
              FROM vals AS v
-             WHERE r.domain_parent_column IS NOT NULL AND v.characteristic_name IS NULL AND v.column_name = r.domain_parent_column) AS pv;
+             WHERE r.domain_parent_column IS NOT NULL AND v.characteristic_name IS NULL AND v.column_name = r.domain_parent_column) AS pv
+/* an ATLAS attribute's value: his map, else handoff section 8's list, else #ATLAS (app.vw_equipment_attribute, D-80) */
+OUTER APPLY (SELECT TOP (1) a.attribute_value
+             FROM app.vw_equipment_attribute AS a
+             WHERE r.is_attr = 1 AND a.atlas_equipment_id = @atlas_entity_id AND a.attribute_code = r.characteristic_name) AS av;

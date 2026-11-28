@@ -37,6 +37,29 @@ import {
   type RoleSearchColumnsResult,
 } from './admin.js';
 import {
+  runEquipmentVerification,
+  runFieldEquipment,
+  runFieldForm,
+  runFieldFormLists,
+  runFieldLocations,
+  runFieldSubmission,
+  runGetPhoto,
+  runListPhotos,
+  runNearestLocations,
+  runSubmitFieldVisit,
+  runUploadPhoto,
+  type EquipmentVerificationResult,
+  type FieldEquipmentResult,
+  type FieldFormListsResult,
+  type FieldFormResult,
+  type FieldLocationsResult,
+  type FieldVisitResult,
+  type GetPhotoResult,
+  type NearestLocationsResult,
+  type PhotoListResult,
+  type UploadPhotoResult,
+} from './field.js';
+import {
   runEquipmentDetail,
   runEquipmentSearch,
   runFlocDetail,
@@ -620,6 +643,123 @@ udf.func(
 );
 
 udf.func('getMyAccessRequest', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<MyAccessRequestResult> => runMyAccessRequest(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+// APP-7a Field view (field.ts; PLAN_3.0/11 section 8). Every rule is in the procedures (usp_field_*, usp_file_*);
+// the caller comes from the verified token. Reads only, except submitFieldVisit and uploadPhoto.
+// part: BU, SUB_ASSET, FACILITY or WELL; bu / subAsset '' when not needed; all 1 = also places without heaters (D-111).
+udf.func(
+  'getFieldLocations',
+  async (part: string, bu: string, subAsset: string, all: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldLocationsResult> =>
+    runFieldLocations({ part, bu, subAsset, all }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// The List view of the two geolocation modes (D-109): the nearest facilities or wells, by distance.
+udf.func(
+  'getNearestLocations',
+  async (part: string, latitude: number, longitude: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NearestLocationsResult> =>
+    runNearestLocations({ part, latitude, longitude }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func(
+  'getFieldEquipment',
+  async (atlasFlocId: number, all: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldEquipmentResult> =>
+    runFieldEquipment({ atlasFlocId, all }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func(
+  'getFieldForm',
+  async (atlasEquipmentId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldFormResult> =>
+    runFieldForm(atlasEquipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+udf.func('getFieldFormLists', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldFormListsResult> => runFieldFormLists(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), []);
+
+// One visit, all or nothing; the same submissionId again returns the stored visit (a safe retry). latitude, longitude,
+// deviceEntryUtc: text, '' when unknown. marksJson / valuesJson: JSON lists (usp_field_verification_submit).
+udf.func(
+  'submitFieldVisit',
+  async (
+    submissionId: string,
+    atlasEquipmentId: number,
+    onSite: string,
+    searchMode: string,
+    businessUnit: string,
+    subAsset: string,
+    facility: string,
+    well: string,
+    finalParentAtlasFlocId: number,
+    latitude: string,
+    longitude: string,
+    deviceEntryUtc: string,
+    marksJson: string,
+    valuesJson: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<FieldVisitResult> =>
+    runSubmitFieldVisit(
+      { submissionId, atlasEquipmentId, onSite, searchMode, businessUnit, subAsset, facility, well, finalParentAtlasFlocId, latitude, longitude, deviceEntryUtc, marksJson, valuesJson },
+      await trustedAccessToken(ctx),
+      () => ctx.Tokens.Sql
+    ),
+  []
+);
+
+// The Summary of one visit again (its sender or an admin).
+udf.func(
+  'getFieldSubmission',
+  async (submissionId: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldVisitResult> =>
+    runFieldSubmission(submissionId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// DET-11: the Verification card of Equipment detail.
+udf.func(
+  'getEquipmentVerification',
+  async (atlasEquipmentId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<EquipmentVerificationResult> =>
+    runEquipmentVerification(atlasEquipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// FV-16: the photos of one equipment or of one request (the other id 0).
+udf.func(
+  'listPhotos',
+  async (atlasEquipmentId: number, requestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<PhotoListResult> =>
+    runListPhotos({ atlasEquipmentId, requestId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// FV-12 (D-110): one photo of a sent visit, already shrunk by the browser, as base64. Written to the lakehouse Files
+// area through OneLake (storage token), then registered by app.usp_file_register (SQL token).
+udf.func(
+  'uploadPhoto',
+  async (
+    submissionId: string,
+    photoSlot: string,
+    fileName: string,
+    contentType: string,
+    dataBase64: string,
+    capturedAtUtc: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>
+  ): Promise<UploadPhotoResult> =>
+    runUploadPhoto(
+      { submissionId, photoSlot, fileName, contentType, dataBase64, capturedAtUtc },
+      await trustedAccessToken(ctx),
+      () => ctx.Tokens.Sql,
+      () => ctx.Tokens.Storage
+    ),
+  []
+);
+
+// FV-16: one photo back, as base64; the browser never gets a storage URL or token.
+udf.func(
+  'getPhoto',
+  async (fileId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>): Promise<GetPhotoResult> =>
+    runGetPhoto(fileId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql, () => ctx.Tokens.Storage),
+  []
+);
 
 // APP-0 spikes. Removed in APP-10 together with the `#/spikes` page.
 

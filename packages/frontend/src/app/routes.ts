@@ -46,7 +46,7 @@ export interface RouteDef {
 }
 
 /** Phases whose screens exist; every other route shows a placeholder (and a "soon" mark in the menu). */
-export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6', 'APP-9a'];
+export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6', 'APP-7a', 'APP-9a'];
 
 export const isBuilt = (route: RouteDef): boolean => BUILT_PHASES.includes(route.builtIn);
 
@@ -109,7 +109,7 @@ export const ROUTES: readonly RouteDef[] = [
     pattern: '/field',
     inMenu: true,
     needsAdmin: false,
-    builtIn: 'APP-7',
+    builtIn: 'APP-7a',
   },
   {
     id: 'new-heater',

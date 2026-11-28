@@ -221,4 +221,48 @@ export type AppFunctionsSchema = {
     input: { mode: string; prompt: string };
     output: { ok: boolean; mode: null | 'dns' | 'models' | 'text' | 'agent'; category: null | 'NOT_REGISTERED' | 'NOT_AUTHENTICATED' | 'NOT_ADMIN' | 'BAD_INPUT' | 'NOT_CONFIGURED' | 'NO_SECRET' | 'IDENTITY_ERROR' | 'DNS' | 'NETWORK' | 'TIMEOUT' | 'TLS' | 'REDIRECT' | 'HTTP_401' | 'HTTP_403' | 'HTTP_429' | 'HTTP_OTHER' | 'BAD_RESPONSE' | 'AGENT_NOT_LISTED' | 'AGENT_NO_TASK' | 'AGENT_WAITING' | 'AGENT_FAILED'; host: string; httpStatus: null | number; route: null | string; totalMs: number; dns: null | { addressCount: number; scope: 'PRIVATE' | 'PUBLIC' | 'MIXED' }; models: null | { count: number; ids: string[]; configuredListed: null | false | true }; reply: null | { text: string; truncated: boolean; model: null | string; promptTokens: null | number; completionTokens: null | number }; agent: null | { steps: { step: 'create' | 'delete' | 'models' | 'settings' | 'start' | 'poll' | 'collect'; ok: boolean; httpStatus: null | number; ms: number; count: number }[]; polls: number; config: null | { tools: number; skills: number; filters: number; features: string[]; terminal: boolean; systemPrompt: boolean; approvalMode: null | string }; toolCalls: null | { count: number; names: string[] }; chatDeleted: null | false | true; chatId: null | string }; errorCode: null | string; error: null | string };
   };
+  getFieldLocations: {
+    input: { part: string; bu: string; subAsset: string; all: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { locations: { code: string; label: string; atlasFlocId: null | number; primaryFlocClass: null | string; heaterCount: number; }[]; };
+  };
+  getNearestLocations: {
+    input: { part: string; latitude: number; longitude: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { locations: { buCode: null | string; subAssetCode: null | string; latitude: null | number; longitude: null | number; distanceMiles: null | number; code: string; label: string; atlasFlocId: null | number; primaryFlocClass: null | string; heaterCount: number; }[]; };
+  };
+  getFieldEquipment: {
+    input: { atlasFlocId: number; all: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { equipment: { atlasEquipmentId: number; equipmentNumber: null | string; equipmentTagNumber: null | string; equipmentDescription: null | string; primaryEquipClass: null | string; manufacturer: null | string; functionalLocation: null | string; atlasFlocId: null | number; inHeaterPopulation: boolean; verificationPct: null | number; }[]; };
+  };
+  getFieldForm: {
+    input: { atlasEquipmentId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { equipment: null | { atlasEquipmentId: number; equipmentNumber: null | string; equipmentTagNumber: null | string; equipmentDescription: null | string; functionalLocation: null | string; atlasFlocId: null | number; primaryEquipClass: null | string; primaryFlocClass: null | string; inHeaterPopulation: boolean; verificationPct: null | number; canSubmit: boolean; blockedReason: null | string; }; fields: { fieldCode: string; formLabel: string; formSection: string; entityType: string; dataType: string; maxLength: null | number; unit: null | string; allowsDoesNotExist: boolean; listKind: string; currentValue: null | string; currentLabel: null | string; isOffered: boolean; openRequestRef: null | string; displayOrder: number; }[]; };
+  };
+  getFieldFormLists: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { values: { listKind: string; code: string; label: string; }[]; };
+  };
+  submitFieldVisit: {
+    input: { submissionId: string; atlasEquipmentId: number; onSite: string; searchMode: string; businessUnit: string; subAsset: string; facility: string; well: string; finalParentAtlasFlocId: number; latitude: string; longitude: string; deviceEntryUtc: string; marksJson: string; valuesJson: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { visit: null | { submissionId: string; atlasEquipmentId: null | number; equipmentNumber: null | string; equipmentTagNumber: null | string; equipmentDescription: null | string; onSite: null | string; searchMode: null | string; finalParentLocation: null | string; businessUnit: null | string; subAsset: null | string; facility: null | string; well: null | string; submittedBy: null | string; submittedAtUtc: null | string; markedVerified: number; markedCorrection: number; markedNotVerified: number; valuesEntered: number; requestsCreated: number; requestsLinked: number; }; rows: { fieldCode: string; formLabel: null | string; formSection: null | string; mark: string; valueShown: null | string; observedValue: null | string; requestId: null | number; requestRef: null | string; requestOutcome: null | string; requestStatus: null | string; }[]; photos: { fileId: number; photoSlot: null | string; fileName: string; contentType: string; sizeBytes: number; capturedAtUtc: null | string; uploadedAtUtc: null | string; uploadedBy: null | string; submissionId: null | string; }[]; };
+  };
+  getFieldSubmission: {
+    input: { submissionId: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { visit: null | { submissionId: string; atlasEquipmentId: null | number; equipmentNumber: null | string; equipmentTagNumber: null | string; equipmentDescription: null | string; onSite: null | string; searchMode: null | string; finalParentLocation: null | string; businessUnit: null | string; subAsset: null | string; facility: null | string; well: null | string; submittedBy: null | string; submittedAtUtc: null | string; markedVerified: number; markedCorrection: number; markedNotVerified: number; valuesEntered: number; requestsCreated: number; requestsLinked: number; }; rows: { fieldCode: string; formLabel: null | string; formSection: null | string; mark: string; valueShown: null | string; observedValue: null | string; requestId: null | number; requestRef: null | string; requestOutcome: null | string; requestStatus: null | string; }[]; photos: { fileId: number; photoSlot: null | string; fileName: string; contentType: string; sizeBytes: number; capturedAtUtc: null | string; uploadedAtUtc: null | string; uploadedBy: null | string; submissionId: null | string; }[]; };
+  };
+  getEquipmentVerification: {
+    input: { atlasEquipmentId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { keyFieldsTotal: number; keyFieldsVerified: number; verificationPct: number; lastVerifiedAtUtc: null | string; visits: number; lastVisitAtUtc: null | string; fields: { fieldCode: string; formLabel: string; mark: null | string; verifiedAtUtc: null | string; verifiedBy: null | string; requestRef: null | string; requestStatus: null | string; isCounted: boolean; }[]; };
+  };
+  listPhotos: {
+    input: { atlasEquipmentId: number; requestId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { photos: { fileId: number; photoSlot: null | string; fileName: string; contentType: string; sizeBytes: number; capturedAtUtc: null | string; uploadedAtUtc: null | string; uploadedBy: null | string; submissionId: null | string; }[]; };
+  };
+  uploadPhoto: {
+    input: { submissionId: string; photoSlot: string; fileName: string; contentType: string; dataBase64: string; capturedAtUtc: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { fileId: null | number; photoSlot: null | string; sizeBytes: null | number; };
+  };
+  getPhoto: {
+    input: { fileId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { fileId: null | number; fileName: null | string; contentType: null | string; dataBase64: null | string; };
+  };
 };

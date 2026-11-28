@@ -8,6 +8,9 @@ const { fetchRequest, refreshChecks, decide, withdraw } = vi.hoisted(() => ({
   withdraw: vi.fn(),
 }));
 vi.mock('./request-api', () => ({ fetchRequest, refreshChecks, decide, withdraw }));
+// APP-7a: the Evidence tab's gallery reads through the Field view's calls
+const { loadPhotos } = vi.hoisted(() => ({ loadPhotos: vi.fn() }));
+vi.mock('@/features/field/field-api', () => ({ loadPhotos, loadPhotoUrl: vi.fn().mockResolvedValue('data:image/jpeg;base64,') }));
 
 import { RequestDetail } from './request-detail.component';
 import { checkRows, detailRow, eventRow, goldRow, relatedRow, requestView, viewer } from './request-fixtures';
@@ -23,6 +26,7 @@ async function show(view = requestView()) {
 
 beforeEach(() => {
   for (const mock of [fetchRequest, refreshChecks, decide, withdraw]) mock.mockReset();
+  loadPhotos.mockReset().mockResolvedValue([]);
 });
 
 describe('the page', () => {
@@ -235,19 +239,22 @@ describe('tab "Equipment & FLOC"', () => {
 });
 
 describe('tab "Evidence"', () => {
-  it('says evidence is missing when no photo is attached, and that the gallery is coming later, in plain words (D-76)', async () => {
+  it('says no photo is attached, in plain words (D-76)', async () => {
+    loadPhotos.mockResolvedValue([]);
     await show();
     openTab('Evidence');
-    expect(within(panel()).getByText('Evidence missing')).toBeInTheDocument();
-    expect(within(panel()).getByText(/are coming later/)).toBeInTheDocument();
+    expect(await within(panel()).findByText('No photo is attached to this request.')).toBeInTheDocument();
     expect(within(panel()).queryByText(/APP-\d/)).toBeNull();
   });
 
-  it('counts the photos linked to the request', async () => {
-    await show(requestView({ request: detailRow({ photoCount: 3 }) }));
+  it('shows the photos of the request, from the field visit that created it (FV-16)', async () => {
+    loadPhotos.mockResolvedValue([
+      { fileId: 5, photoSlot: 'VESSEL_NAMEPLATE', fileName: 'plate.jpg', contentType: 'image/jpeg', sizeBytes: 1000, capturedAtUtc: '2026-11-27T10:00:00.000Z', uploadedAtUtc: null, uploadedBy: null, submissionId: null },
+    ]);
+    await show();
     openTab('Evidence');
-    expect(within(panel()).getByText(/3 photos are linked to this request/)).toBeInTheDocument();
-    expect(within(panel()).queryByText('Evidence missing')).toBeNull();
+    expect(await within(panel()).findByText('Vessel Nameplate')).toBeInTheDocument();
+    expect(loadPhotos).toHaveBeenCalledWith({ atlasEquipmentId: undefined, requestId: detailRow().requestId });
   });
 });
 

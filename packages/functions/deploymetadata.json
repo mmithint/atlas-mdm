@@ -2527,6 +2527,635 @@
       "functionCode": "udf.func('getMyAccessRequest', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<MyAccessRequestResult> => runMyAccessRequest(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
     },
     {
+      "name": "getFieldLocations",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getFieldLocations"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<FieldLocationsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "part",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "bu",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "subAsset",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "all",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getFieldLocations',\n  async (part: string, bu: string, subAsset: string, all: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldLocationsResult> =>\n    runFieldLocations({ part, bu, subAsset, all }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getNearestLocations",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getNearestLocations"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<NearestLocationsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "part",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "latitude",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "longitude",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getNearestLocations',\n  async (part: string, latitude: number, longitude: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NearestLocationsResult> =>\n    runNearestLocations({ part, latitude, longitude }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getFieldEquipment",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getFieldEquipment"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<FieldEquipmentResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "atlasFlocId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "all",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getFieldEquipment',\n  async (atlasFlocId: number, all: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldEquipmentResult> =>\n    runFieldEquipment({ atlasFlocId, all }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getFieldForm",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getFieldForm"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<FieldFormResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "atlasEquipmentId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getFieldForm',\n  async (atlasEquipmentId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldFormResult> =>\n    runFieldForm(atlasEquipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getFieldFormLists",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getFieldFormLists"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<FieldFormListsResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func('getFieldFormLists', async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldFormListsResult> => runFieldFormLists(await trustedAccessToken(ctx), () => ctx.Tokens.Sql), [])"
+    },
+    {
+      "name": "submitFieldVisit",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "submitFieldVisit"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<FieldVisitResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "submissionId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "atlasEquipmentId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "onSite",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "searchMode",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "businessUnit",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "subAsset",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "facility",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "well",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "finalParentAtlasFlocId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "latitude",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "longitude",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "deviceEntryUtc",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "marksJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "valuesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'submitFieldVisit',\n  async (\n    submissionId: string,\n    atlasEquipmentId: number,\n    onSite: string,\n    searchMode: string,\n    businessUnit: string,\n    subAsset: string,\n    facility: string,\n    well: string,\n    finalParentAtlasFlocId: number,\n    latitude: string,\n    longitude: string,\n    deviceEntryUtc: string,\n    marksJson: string,\n    valuesJson: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<FieldVisitResult> =>\n    runSubmitFieldVisit(\n      { submissionId, atlasEquipmentId, onSite, searchMode, businessUnit, subAsset, facility, well, finalParentAtlasFlocId, latitude, longitude, deviceEntryUtc, marksJson, valuesJson },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql\n    ),\n  []\n)"
+    },
+    {
+      "name": "getFieldSubmission",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getFieldSubmission"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<FieldVisitResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "submissionId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getFieldSubmission',\n  async (submissionId: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<FieldVisitResult> =>\n    runFieldSubmission(submissionId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getEquipmentVerification",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getEquipmentVerification"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<EquipmentVerificationResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "atlasEquipmentId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getEquipmentVerification',\n  async (atlasEquipmentId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<EquipmentVerificationResult> =>\n    runEquipmentVerification(atlasEquipmentId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "listPhotos",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "listPhotos"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<PhotoListResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "atlasEquipmentId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'listPhotos',\n  async (atlasEquipmentId: number, requestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<PhotoListResult> =>\n    runListPhotos({ atlasEquipmentId, requestId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "uploadPhoto",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "uploadPhoto"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        },
+        {
+          "name": "__generic_Storage",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Storage"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<UploadPhotoResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "submissionId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "photoSlot",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "fileName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "contentType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "dataBase64",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "capturedAtUtc",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'uploadPhoto',\n  async (\n    submissionId: string,\n    photoSlot: string,\n    fileName: string,\n    contentType: string,\n    dataBase64: string,\n    capturedAtUtc: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>\n  ): Promise<UploadPhotoResult> =>\n    runUploadPhoto(\n      { submissionId, photoSlot, fileName, contentType, dataBase64, capturedAtUtc },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql,\n      () => ctx.Tokens.Storage\n    ),\n  []\n)"
+    },
+    {
+      "name": "getPhoto",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getPhoto"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        },
+        {
+          "name": "__generic_Storage",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Storage"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<GetPhotoResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "fileId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getPhoto',\n  async (fileId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>): Promise<GetPhotoResult> =>\n    runGetPhoto(fileId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql, () => ctx.Tokens.Storage),\n  []\n)"
+    },
+    {
       "name": "whoAmI",
       "scriptFile": "src\\function_app.ts",
       "bindings": [
