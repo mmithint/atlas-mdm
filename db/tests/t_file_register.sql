@@ -44,8 +44,8 @@ DECLARE @list TABLE (file_id bigint, photo_slot nvarchar(20), file_name nvarchar
 DECLARE @get TABLE (file_id bigint, file_path nvarchar(400), file_name nvarchar(200), content_type nvarchar(100), size_bytes bigint);
 
 SET @big = ISNULL(TRY_CAST((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'PHOTO_MAX_BYTES') AS bigint), 10485760) + 1;
-SET @path = N'Files/photos/' + CAST(@s1 AS nvarchar(36)) + N'/VESSEL_NAMEPLATE-1.jpg';
-SET @path2 = N'Files/photos/' + CAST(@sx AS nvarchar(36)) + N'/VESSEL_NAMEPLATE-1.jpg';
+SET @path = N'Files/App/images/' + CAST(@s1 AS nvarchar(36)) + N'/VESSEL_NAMEPLATE-1.jpg';
+SET @path2 = N'Files/App/images/' + CAST(@sx AS nvarchar(36)) + N'/VESSEL_NAMEPLATE-1.jpg';
 
 BEGIN TRY
     BEGIN TRANSACTION;
@@ -137,11 +137,11 @@ BEGIN TRY
         SET @i = 1;
         WHILE @i <= 20
         BEGIN
-            SET @path = N'Files/photos/' + CAST(@s1 AS nvarchar(36)) + N'/WIDE_VIEW-' + CAST(@i AS nvarchar(12)) + N'.jpg';
+            SET @path = N'Files/App/images/' + CAST(@s1 AS nvarchar(36)) + N'/WIDE_VIEW-' + CAST(@i AS nvarchar(12)) + N'.jpg';
             SET @err = 0; BEGIN TRY INSERT INTO @reg EXEC app.usp_file_register @uploaded_by = @u, @submission_id = @s1, @photo_slot = N'WIDE_VIEW', @file_path = @path, @file_name = @fname, @content_type = @jpg, @size_bytes = @size; END TRY BEGIN CATCH SET @err = ERROR_NUMBER(); IF XACT_STATE() = -1 THROW; END CATCH;
             SET @i += 1;
         END
-        SET @path = N'Files/photos/' + CAST(@s1 AS nvarchar(36)) + N'/WIDE_VIEW-21.jpg';
+        SET @path = N'Files/App/images/' + CAST(@s1 AS nvarchar(36)) + N'/WIDE_VIEW-21.jpg';
         SET @err = 0; BEGIN TRY INSERT INTO @reg EXEC app.usp_file_register @uploaded_by = @u, @submission_id = @s1, @photo_slot = N'WIDE_VIEW', @file_path = @path, @file_name = @fname, @content_type = @jpg, @size_bytes = @size; END TRY BEGIN CATCH SET @err = ERROR_NUMBER(); IF XACT_STATE() = -1 THROW; END CATCH;
         IF @err <> 50707 SET @txt += N' the 21st photo gave ' + CAST(@err AS nvarchar(12)) + N';';
         SET @n = (SELECT COUNT(*) FROM app.file_index WHERE submission_id = @s1 AND is_active = 1);

@@ -530,7 +530,7 @@ export function Spikes() {
       <SpikeCard
         id="s4"
         title="S4 · OneLake write"
-        question="Can the server, as the app identity, write a tiny test file to the lakehouse Files area (ATLAS_LH, folder photos/_probe), read it back and delete it? Rayfin's own storage is not enabled in Fabric, so photos would go this way (APP-7)."
+        question="Can the server, as the app identity, write a tiny test file to the lakehouse Files area (ATLAS_LH, folder App/images/_probe), read it back and delete it? Rayfin's own storage is not enabled in Fabric, so photos would go this way (APP-7)."
         buttonLabel="Run OneLake test"
         run={runStorageProbe}
       />

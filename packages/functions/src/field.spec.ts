@@ -234,7 +234,7 @@ describe('photos (D-110)', () => {
   const upload = { submissionId: VISIT, photoSlot: 'vessel_nameplate', fileName: 'plate.jpg', contentType: 'image/jpeg', dataBase64: Buffer.from('jpeg-bytes').toString('base64'), capturedAtUtc: '' };
 
   it('the path sits in the visit folder with the slot', () => {
-    expect(photoPath(VISIT, 'WIDE_VIEW', 'image/png', new Date('2026-11-27T10:11:12.345Z'), 'abc123')).toBe(`Files/photos/${VISIT}/WIDE_VIEW-20261127101112345-abc123.png`);
+    expect(photoPath(VISIT, 'WIDE_VIEW', 'image/png', new Date('2026-11-27T10:11:12.345Z'), 'abc123')).toBe(`Files/App/images/${VISIT}/WIDE_VIEW-20261127101112345-abc123.png`);
   });
 
   it('writes the file, then registers it with the caller and the same path', async () => {
@@ -244,7 +244,7 @@ describe('photos (D-110)', () => {
     expect(r.ok).toBe(true);
     expect(r.fileId).toBe(5);
     const written = oneLakeWrite.mock.calls[0];
-    expect(written[1]).toMatch(new RegExp(`^Files/photos/${VISIT}/VESSEL_NAMEPLATE-`));
+    expect(written[1]).toMatch(new RegExp(`^Files/App/images/${VISIT}/VESSEL_NAMEPLATE-`));
     expect(Buffer.from(written[2] as Uint8Array).toString()).toBe('jpeg-bytes');
     expect(business(calls)[0].inputs).toMatchObject({ uploaded_by: EMAIL, file_path: written[1], size_bytes: 10, photo_slot: 'VESSEL_NAMEPLATE' });
     expect(oneLakeDelete).not.toHaveBeenCalled();
@@ -268,10 +268,10 @@ describe('photos (D-110)', () => {
   });
 
   it('getPhoto reads the stored path and returns base64', async () => {
-    makePool({ 'app.usp_file_get': { recordset: [{ file_id: 5, file_path: `Files/photos/${VISIT}/x.jpg`, file_name: 'x.jpg', content_type: 'image/jpeg' }] } });
+    makePool({ 'app.usp_file_get': { recordset: [{ file_id: 5, file_path: `Files/App/images/${VISIT}/x.jpg`, file_name: 'x.jpg', content_type: 'image/jpeg' }] } });
     oneLakeRead.mockResolvedValue(new Uint8Array(Buffer.from('pixels')));
     const r = await runGetPhoto(5, TOKEN, getSqlToken, getStorageToken);
-    expect(oneLakeRead).toHaveBeenCalledWith(getStorageToken, `Files/photos/${VISIT}/x.jpg`);
+    expect(oneLakeRead).toHaveBeenCalledWith(getStorageToken, `Files/App/images/${VISIT}/x.jpg`);
     expect(r).toMatchObject({ ok: true, fileId: 5, contentType: 'image/jpeg', dataBase64: Buffer.from('pixels').toString('base64') });
   });
 });

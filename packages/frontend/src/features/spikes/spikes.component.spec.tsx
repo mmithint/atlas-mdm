@@ -219,7 +219,7 @@ describe('Spikes page', () => {
   });
 
   it('runs the OneLake probe (S4) only when asked and shows its answer', async () => {
-    storageProbeInvoke.mockResolvedValue({ ok: false, step: 'create', path: 'ATLAS/ATLAS_LH.Lakehouse/Files/photos/_probe/x', httpStatus: 403, readBackMatches: null, totalMs: 120, error: 'Forbidden (403).' });
+    storageProbeInvoke.mockResolvedValue({ ok: false, step: 'create', path: 'ATLAS/ATLAS_LH.Lakehouse/Files/App/images/_probe/x', httpStatus: 403, readBackMatches: null, totalMs: 120, error: 'Forbidden (403).' });
     render(<Spikes />);
     fireEvent.click(screen.getByRole('button', { name: 'Run OneLake test' }));
     const result = await screen.findByRole('status');

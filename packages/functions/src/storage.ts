@@ -7,7 +7,7 @@
  * enabled in the Fabric service; this decorator generates configuration that the
  * platform does not yet honor" (`@microsoft/rayfin-core`, `experimental` `blob`), and the
  * installed client has no upload call. The plan's fallback (D-09, `03` APP-2) is writing
- * photos to `ATLAS_LH/Files/photos/` through the OneLake file API with the app identity's
+ * photos to `ATLAS_LH/Files/App/images/` (D-112; `Files/photos/` until 28 Nov) through the OneLake file API with the app identity's
  * `AudienceType.Storage` token. This probe tests exactly that, with a tiny text file.
  *
  * Steps (ADLS Gen2 file API, which OneLake speaks): create, append, flush, read, delete.
@@ -43,7 +43,7 @@ export interface StorageProbeResult {
 }
 
 const HOST = 'https://onelake.dfs.fabric.microsoft.com';
-const FOLDER = 'Files/photos/_probe';
+const FOLDER = 'Files/App/images/_probe';
 const FILE = 'atlas-s4-probe.txt';
 const MAX_ERROR = 300;
 

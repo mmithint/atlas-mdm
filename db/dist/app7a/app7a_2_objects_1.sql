@@ -1706,7 +1706,7 @@ EXEC (N'/* =====================================================================
    visit. The photo belongs to the visit, and through it to the equipment and to every request the visit created
    (app.usp_file_list).
    Checks: the caller may submit; the visit exists and is the caller''s; the slot is one of the form''s four; JPEG or PNG;
-   size 1 byte to PHOTO_MAX_BYTES; the path is the one the function makes, Files/photos/<visit id>/...; at most 20 photos
+   size 1 byte to PHOTO_MAX_BYTES; the path is the one the function makes, Files/App/images/<visit id>/...; at most 20 photos
    per visit; the same path only once.
    Output: one row (file_id, photo_slot, file_name, size_bytes) and @o_file_id.
    Refusals: 50701 may not submit, 50702 unknown visit or another person''s, 50703 slot, 50704 file type, 50705 size,
@@ -1745,7 +1745,7 @@ BEGIN
     DECLARE @max bigint = ISNULL(TRY_CAST((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N''PHOTO_MAX_BYTES'') AS bigint), 10485760);
     IF @size_bytes IS NULL OR @size_bytes < 1 OR @size_bytes > @max
         THROW 50705, N''The photo is empty or larger than the limit (setting PHOTO_MAX_BYTES).'', 1;
-    IF @file_path IS NULL OR @file_path NOT LIKE N''Files/photos/'' + CAST(@submission_id AS nvarchar(36)) + N''/%''
+    IF @file_path IS NULL OR @file_path NOT LIKE N''Files/App/images/'' + CAST(@submission_id AS nvarchar(36)) + N''/%''
        OR @file_path LIKE N''%..%'' OR LEN(@file_path) > 400
         THROW 50706, N''The file path is not the visit''''s photo folder.'', 1;
     IF (SELECT COUNT(*) FROM app.file_index AS f WHERE f.submission_id = @submission_id AND f.is_active = 1) >= 20

@@ -20,7 +20,7 @@ export class OneLakeError extends Error {
   }
 }
 
-/** `Files/photos/...` inside the lakehouse -> the full OneLake URL. */
+/** `Files/App/images/...` inside the lakehouse -> the full OneLake URL. */
 export function oneLakeUrl(filePath: string): string {
   return `${HOST}/${encodeURI(`${ONELAKE_WORKSPACE}/${ONELAKE_LAKEHOUSE_ITEM}/${filePath}`)}`;
 }

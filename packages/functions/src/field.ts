@@ -647,11 +647,11 @@ export interface UploadPhotoInput {
 
 const EMPTY_UPLOAD = { fileId: null as number | null, photoSlot: null as string | null, sizeBytes: null as number | null };
 
-/** The file's place: Files/photos/<visit id>/<slot>-<time>-<random>.<ext> (the procedure checks the folder). */
+/** The file's place: Files/App/images/<visit id>/<slot>-<time>-<random>.<ext> (the procedure checks the folder). */
 export function photoPath(submissionId: string, slot: string, contentType: string, now: Date, random: string): string {
   const ext = contentType === 'image/png' ? 'png' : 'jpg';
   const stamp = now.toISOString().replace(/[-:.TZ]/g, '').slice(0, 17);
-  return `Files/photos/${submissionId}/${slot}-${stamp}-${random}.${ext}`;
+  return `Files/App/images/${submissionId}/${slot}-${stamp}-${random}.${ext}`;
 }
 
 export async function runUploadPhoto(
