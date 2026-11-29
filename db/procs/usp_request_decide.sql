@@ -3,7 +3,7 @@
                                 tests: db/tests/t_request_lifecycle.sql, t_apply_approved.sql, t_request_approval_rules.sql
    Single statement per file; CREATE OR ALTER, safe to run again.
    Needs: app.fn_stage_eligibility, app.fn_request_checks, app.fn_return_candidates, app.usp_notification_enqueue,
-   app.vw_rules_business_rule, app.approved_change (+ _value), app.new_record_value.
+   app.vw_rules_business_rule, app.approved_change (+ _value), app.new_record_value, app.fn_new_record_missing (APP-7b).
 
    One approver decides one request: APPROVE, REJECT or RETURN. All the rules live here (the function only identifies
    the caller). In order; a refusal is a THROW and nothing is written:
@@ -17,6 +17,8 @@
      50142 no role of the person has the stage's flag with a scope that covers the profit centre (an admin is exempt)
      50144 APPROVE blocked by a FAILED approval check (app.fn_request_checks rows 1 to 5; NOT_CHECKED does not block; a
            stale request can still be REJECTED or RETURNED)
+     50145 (APP-7b, D-119) the final approval of a new heater while "Details for SAP" is incomplete
+           (app.fn_new_record_missing); the responsible stage may approve it incomplete
      50137 RETURN to someone who is not allowed (Q-465): @return_recipient is ONE person from app.fn_return_candidates,
            or the default: the submitter of a field or manual request, the rule's resolution group for a rule request,
            the responsible group for another system request
@@ -123,6 +125,18 @@ BEGIN
         BEGIN
             SET @msg = N'Approval is blocked by failed checks: ' + LEFT(@failed, 600) + N'.';
             THROW 50144, @msg, 1;
+        END
+        /* APP-7b (NEW-05, D-119): a new heater's final approval needs "Details for SAP" complete */
+        IF @source = N'NEW_RECORD' AND @stage = N'ACCOUNTABLE'
+        BEGIN
+            DECLARE @missing nvarchar(max) =
+                (SELECT STRING_AGG(CAST(m.label AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY m.display_order)
+                 FROM app.fn_new_record_missing(@request_id) AS m);
+            IF @missing IS NOT NULL
+            BEGIN
+                SET @msg = N'Complete "Details for SAP" before the final approval. Missing: ' + LEFT(@missing, 600) + N'.';
+                THROW 50145, @msg, 1;
+            END
         END
     END
     DECLARE @checks_json nvarchar(max) =
@@ -238,8 +252,12 @@ BEGIN
                        ROW_NUMBER() OVER (ORDER BY CASE WHEN m.target_table = N'equipment' THEN 0 WHEN m.target_table = N'equipment_class' THEN 1 ELSE 2 END, v.field_code),
                        m.target_table, m.column_name, m.class_name, m.characteristic_name, m.change_action, v.value
                 FROM app.new_record_value AS v
-                CROSS APPLY (SELECT CASE WHEN v.field_code LIKE N'H:%' THEN N'equipment' ELSE fc.target_table END AS target_table,
-                                    CASE WHEN v.field_code LIKE N'H:%' THEN SUBSTRING(v.field_code, 3, 128) ELSE fc.column_name END AS column_name,
+                /* H:<table>.<column> (09 section 12.7): table and column split at the dot (D-115; was SUBSTRING from
+                   position 3, which kept "equipment." in column_name) */
+                CROSS APPLY (SELECT CASE WHEN v.field_code LIKE N'H:%.%' THEN SUBSTRING(v.field_code, 3, CHARINDEX(N'.', v.field_code) - 3)
+                                         ELSE fc.target_table END AS target_table,
+                                    CASE WHEN v.field_code LIKE N'H:%.%' THEN SUBSTRING(v.field_code, CHARINDEX(N'.', v.field_code) + 1, 128)
+                                         ELSE fc.column_name END AS column_name,
                                     CASE WHEN fc.change_action = N'ADD_CLASS' THEN v.value WHEN fc.class_rule = N'NAMED' THEN fc.class_name END AS class_name,
                                     fc.characteristic_name,
                                     ISNULL(fc.change_action, N'SET') AS change_action

@@ -265,4 +265,28 @@ export type AppFunctionsSchema = {
     input: { fileId: number; };
     output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { fileId: null | number; fileName: null | string; contentType: null | string; dataBase64: null | string; };
   };
+  searchParentFloc: {
+    input: { q: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { flocs: { atlasFlocId: number; functionalLocation: string; description: null | string; primaryFlocClass: null | string; profitCenterName: null | string; equipmentCount: number; }[]; };
+  };
+  getNewRecordForm: {
+    input: { parentAtlasFlocId: number; equipClass: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { parent: null | { atlasFlocId: number; functionalLocation: string; description: null | string; profitCenterName: null | string; primaryFlocClass: null | string; inSap: boolean; }; fields: { fieldCode: string; section: string; label: string; dataType: string; maxLength: null | number; decimals: null | number; unit: null | string; listKind: string; domainName: null | string; parentFieldCode: null | string; isRequiredSubmit: boolean; isRequiredFinal: boolean; prefillSource: null | string; prefillValue: null | string; displayOrder: number; }[]; lists: { listKind: string; domainName: null | string; parentCode: string; code: string; label: string; }[]; };
+  };
+  findNewRecordCandidates: {
+    input: { parentAtlasFlocId: number; pidTag: string; techId: string; serial: string; includeAtFloc: number; excludeRequestId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { candidates: { source: string; matchOn: string; isBlocking: boolean; atlasEquipmentId: null | number; equipmentNumber: null | string; equipmentDescription: null | string; equipClass: null | string; equipmentTagNumber: null | string; pidTag: null | string; serialNumber: null | string; functionalLocation: null | string; atlasFlocId: null | number; requestId: null | number; requestRef: null | string; requestStatus: null | string; }[]; };
+  };
+  submitNewRecord: {
+    input: { submissionId: string; parentAtlasFlocId: number; valuesJson: string; reason: string; comment: string; searchMode: string; businessUnit: string; subAsset: string; facility: string; well: string; latitude: string; longitude: string; deviceEntryUtc: string; requestId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { requestId: null | number; requestRef: null | string; outcome: null | string; responsibleGroup: null | string; accountableGroup: null | string; };
+  };
+  getNewRecord: {
+    input: { requestId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { header: null | { requestId: number; requestRef: string; requestStatus: string; parentAtlasFlocId: null | number; functionalLocation: null | string; flocDescription: null | string; profitCenterName: null | string; equipClass: null | string; requiredSource: null | string; missingCount: number; canComplete: boolean; atlasEquipmentId: null | number; }; values: { fieldCode: string; section: string; label: string; dataType: string; maxLength: null | number; unit: null | string; listKind: string; domainName: null | string; parentFieldCode: null | string; isRequiredFinal: boolean; prefillSource: null | string; value: null | string; isMissing: boolean; updatedBy: null | string; updatedAtUtc: null | string; }[]; };
+  };
+  completeNewRecord: {
+    input: { requestId: number; valuesJson: string; expectedStatus: string; comment: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { changedCount: number; missingCount: number; };
+  };
 };

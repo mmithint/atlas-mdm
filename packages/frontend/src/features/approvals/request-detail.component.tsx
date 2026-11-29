@@ -7,6 +7,8 @@ import { button, card } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { errorText } from '@/lib/act-answer';
 
+import { NewRecordPanel } from '../new-heater/new-record-panel';
+
 import { DecisionPanel } from './decision-panel.component';
 import { fetchRequest, refreshChecks, type CheckRow, type RequestView } from './request-api';
 import { APPROVED_WAITING_NOTE, ageText, isClosed, requestTitle, stageLabel, waitsForGold, type ResultBanner } from './request-model';
@@ -64,6 +66,9 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
   const [reloadError, setReloadError] = useState<string | null>(null);
   // "Check again" replaces the checks until the request itself is read again; derived, so no effect is needed.
   const [again, setAgain] = useState<{ base: readonly CheckRow[]; rows: CheckRow[] } | null>(null);
+  // APP-7b: a new heater's "Details for SAP" still empty (NewRecordPanel tells), and a counter to read it again
+  const [missing, setMissing] = useState<string[]>([]);
+  const [panelVersion, setPanelVersion] = useState(0);
   const checks = again !== null && again.base === view.checks ? again.rows : view.checks;
 
   // Reads the request again without blanking the page, so the banner and the person's place survive.
@@ -80,6 +85,7 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
 
   const onDone = (result: ResultBanner) => {
     setBanner(result);
+    setPanelVersion((n) => n + 1);
     void reload();
   };
 
@@ -92,6 +98,7 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
 
   const { request } = view;
   const open = !isClosed(request.requestStatus);
+  const newRecord = request.sourceType === 'NEW_RECORD';
   const age = open ? ageText(request.ageHours) : null;
 
   return (
@@ -133,7 +140,27 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
         </p>
       ) : null}
 
-      <DecisionPanel request={request} viewer={view.viewer} checks={checks} returnCandidates={view.returnCandidates} onDone={onDone} />
+      <DecisionPanel
+        request={request}
+        viewer={view.viewer}
+        checks={checks}
+        returnCandidates={view.returnCandidates}
+        onDone={onDone}
+        approveBlockedNote={newRecord && request.requestStatus === 'PENDING_ACCOUNTABLE' && missing.length > 0 ? `Complete "Details for SAP" first: ${missing.join(', ')}.` : null}
+        resubmitHref={newRecord ? hrefFor('/new-heater', { request: request.requestId }) : null}
+      />
+
+      {newRecord ? (
+        <NewRecordPanel
+          requestId={requestId}
+          version={`${request.requestStatus}|${panelVersion}`}
+          onMissing={setMissing}
+          onSaved={() => {
+            setPanelVersion((n) => n + 1);
+            void reload();
+          }}
+        />
+      ) : null}
 
       <RequestTabs view={view} checks={checks} onRecheck={onRecheck} />
     </>

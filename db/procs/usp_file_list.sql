@@ -4,7 +4,8 @@
    Single statement per file; CREATE OR ALTER, safe to run again. Reads only. Tests: db/tests/t_file_register.sql
 
    The active photos of ONE equipment (@atlas_equipment_id) or of ONE request (@request_id); give exactly one.
-     equipment   every photo indexed on the equipment (from any visit)
+     equipment   every photo indexed on the equipment (from any visit), and the photos of the new heater request that
+                 created it (APP-7b, NEW-08: indexed on the request until gold returned the new ATLAS id)
      request     the photos indexed on the request, and the photos of every field visit that created or linked it
                  (app.field_verification.request_id)
    Each row: file_id, photo_slot, file_name, content_type, size_bytes, captured_at_utc, uploaded_at_utc, uploaded_by,
@@ -26,6 +27,10 @@ BEGIN
     FROM app.file_index AS f
     WHERE f.is_active = 1 AND f.file_type = N'PHOTO'
       AND (   (@atlas_equipment_id IS NOT NULL AND f.atlas_equipment_id = @atlas_equipment_id)
+           -- APP-7b (NEW-08): the photos of the new heater request that created this equipment (its ATLAS id came from gold)
+           OR (@atlas_equipment_id IS NOT NULL AND f.atlas_equipment_id IS NULL
+               AND f.request_id IN (SELECT r.request_id FROM app.change_request AS r
+                                    WHERE r.source_type = N'NEW_RECORD' AND r.atlas_entity_id = @atlas_equipment_id))
            OR (@request_id IS NOT NULL
                AND (   f.request_id = @request_id
                     OR f.submission_id IN (SELECT v.submission_id FROM app.field_verification AS v WHERE v.request_id = @request_id))))

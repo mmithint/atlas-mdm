@@ -60,6 +60,20 @@ import {
   type UploadPhotoResult,
 } from './field.js';
 import {
+  runCompleteNewRecord,
+  runNewRecord,
+  runNewRecordCandidates,
+  runNewRecordForm,
+  runSearchParentFloc,
+  runSubmitNewRecord,
+  type CompleteNewRecordResult,
+  type NewRecordCandidatesResult,
+  type NewRecordFormResult,
+  type NewRecordResult,
+  type ParentSearchResult,
+  type SubmitNewRecordResult,
+} from './new-record.js';
+import {
   runEquipmentDetail,
   runEquipmentSearch,
   runFlocDetail,
@@ -758,6 +772,92 @@ udf.func(
   'getPhoto',
   async (fileId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>): Promise<GetPhotoResult> =>
     runGetPhoto(fileId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql, () => ctx.Tokens.Storage),
+  []
+);
+
+// APP-7b New heater request (new-record.ts; PLAN_3.0/11 section 9). Every rule is in the procedures (usp_new_record_*,
+// fn_new_record_*); the caller comes from the verified token. Writes: submitNewRecord and completeNewRecord. Photos use
+// uploadPhoto with the form's visit id (D-120).
+// NEW-01: the desktop parent FLOC picker (at least 2 characters of the code or description).
+udf.func(
+  'searchParentFloc',
+  async (q: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ParentSearchResult> =>
+    runSearchParentFloc(q, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// The form: the parent FLOC (0 = none yet), the fields with their pre-fill, the lists. equipClass '' = none yet.
+udf.func(
+  'getNewRecordForm',
+  async (parentAtlasFlocId: number, equipClass: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewRecordFormResult> =>
+    runNewRecordForm({ parentAtlasFlocId, equipClass }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// NEW-02 "Is it one of these?": gold equipment and open new heater requests matching the tags typed ('' = not typed).
+udf.func(
+  'findNewRecordCandidates',
+  async (
+    parentAtlasFlocId: number,
+    pidTag: string,
+    techId: string,
+    serial: string,
+    includeAtFloc: number,
+    excludeRequestId: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<NewRecordCandidatesResult> =>
+    runNewRecordCandidates({ parentAtlasFlocId, pidTag, techId, serial, includeAtFloc, excludeRequestId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// NEW-06: submit (requestId 0), or send a returned one again (D-118). valuesJson: [{"field_code","value"}]. The same
+// submissionId again returns the request already made (a safe retry). Field facts '' on the desktop.
+udf.func(
+  'submitNewRecord',
+  async (
+    submissionId: string,
+    parentAtlasFlocId: number,
+    valuesJson: string,
+    reason: string,
+    comment: string,
+    searchMode: string,
+    businessUnit: string,
+    subAsset: string,
+    facility: string,
+    well: string,
+    latitude: string,
+    longitude: string,
+    deviceEntryUtc: string,
+    requestId: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<SubmitNewRecordResult> =>
+    runSubmitNewRecord(
+      { submissionId, parentAtlasFlocId, valuesJson, reason, comment, searchMode, businessUnit, subAsset, facility, well, latitude, longitude, deviceEntryUtc, requestId },
+      await trustedAccessToken(ctx),
+      () => ctx.Tokens.Sql
+    ),
+  []
+);
+
+// NEW-07: the proposed record and "Details for SAP" of one new heater request, with what the caller may do.
+udf.func(
+  'getNewRecord',
+  async (requestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewRecordResult> =>
+    runNewRecord(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// NEW-05, D-119: an approver fills or corrects "Details for SAP" (a blank value clears it).
+udf.func(
+  'completeNewRecord',
+  async (
+    requestId: number,
+    valuesJson: string,
+    expectedStatus: string,
+    comment: string,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<CompleteNewRecordResult> =>
+    runCompleteNewRecord({ requestId, valuesJson, expectedStatus, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 

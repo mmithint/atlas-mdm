@@ -6,6 +6,8 @@ import { ErrorState, LoadingState } from '@/components/states';
 import { badge, button, card, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 
+import { NewHeaterForm } from '../new-heater/new-heater-form';
+
 import { ChecksSection } from './checks-section';
 import {
   loadEquipmentAt,
@@ -192,12 +194,6 @@ export function FieldView() {
                 ))}
               </fieldset>
 
-              {presence === 'NEW' ? (
-                <div className="rounded-md border border-info-border bg-info px-300 py-200 text-300 text-info-foreground">
-                  A heater that is not in the search is a new heater request. That form is coming later; for now, note the heater and tell your
-                  data steward.
-                </div>
-              ) : null}
 
               {presence === 'YES' || presence === 'NO' ? (
                 <div className="flex flex-col gap-200">
@@ -233,6 +229,24 @@ export function FieldView() {
             </section>
           ) : null}
 
+          {/* FV-05, NEW-01 (APP-7b): not found in the search -> the new heater request, parent locked to the picked location */}
+          {pick && presence === 'NEW' ? (
+            <NewHeaterForm
+              key={`${pick.atlasFlocId}`}
+              lockedParent={{ atlasFlocId: pick.atlasFlocId, functionalLocation: pick.placeCode, description: pick.placeLabel === pick.placeCode ? null : pick.placeLabel }}
+              facts={{
+                searchMode: pick.mode,
+                businessUnit: pick.businessUnit,
+                subAsset: pick.subAsset,
+                facility: pick.mode.endsWith('FACILITY') ? pick.placeCode : '',
+                well: pick.mode.endsWith('WELL') ? pick.placeCode : '',
+                latitude: pick.latitude === null ? '' : String(pick.latitude),
+                longitude: pick.longitude === null ? '' : String(pick.longitude),
+              }}
+              onStartOver={startOver}
+            />
+          ) : null}
+
           {equipmentId !== null && form.status === 'loading' ? <LoadingState rows={6} /> : null}
           {form.status === 'error' ? <ErrorState message={form.message} onRetry={() => setAttempt((n) => n + 1)} /> : null}
           {formEquipment ? (
@@ -261,7 +275,7 @@ export function FieldView() {
             </>
           ) : null}
 
-          <div className="flex justify-end">
+          <div className={clsx('flex justify-end', presence === 'NEW' && 'hidden')}>
             <button type="button" className={button.primary} disabled={!canNext || !canSubmit} onClick={() => setStep('photos')}>
               Next
               <ChevronRight className="icon-size-300" aria-hidden />

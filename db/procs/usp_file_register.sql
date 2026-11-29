@@ -6,6 +6,9 @@
    OneLake (spike S4). The visit is sent first; each photo follows on its own (D-110), so a failed photo never loses the
    visit. The photo belongs to the visit, and through it to the equipment and to every request the visit created
    (app.usp_file_list).
+   APP-7b (D-120): a new heater visit (submission_kind NEW_EQUIPMENT, from Field view or the desktop form) has no
+   equipment yet: its photos are linked to the visit's request (request_id) and its parent FLOC (link_basis FLOC), with
+   the P&ID tag or Tech ID the request proposes. When gold creates the heater, the request carries the new ATLAS id.
    Checks: the caller may submit; the visit exists and is the caller's; the slot is one of the form's four; JPEG or PNG;
    size 1 byte to PHOTO_MAX_BYTES; the path is the one the function makes, Files/App/images/<visit id>/...; at most 20 photos
    per visit; the same path only once.
@@ -32,8 +35,10 @@ BEGIN
     IF ISNULL(@reg, 0) = 0 OR ISNULL(@can, 0) = 0
         THROW 50701, N'You are not registered, or your roles do not allow you to send change requests.', 1;
 
-    DECLARE @eq int, @owner nvarchar(256);
-    SELECT @eq = s.atlas_equipment_id, @owner = LOWER(s.submitted_by) FROM app.field_submission AS s WHERE s.submission_id = @submission_id;
+    DECLARE @eq int, @owner nvarchar(256), @kind nvarchar(20), @sub_req bigint, @sub_floc int;
+    SELECT @eq = s.atlas_equipment_id, @owner = LOWER(s.submitted_by), @kind = s.submission_kind, @sub_req = s.request_id,
+           @sub_floc = s.final_parent_atlas_floc_id
+    FROM app.field_submission AS s WHERE s.submission_id = @submission_id;
     IF @owner IS NULL OR @owner <> @by
         THROW 50702, N'Unknown field visit, or the visit is another person''s.', 1;
 
@@ -54,9 +59,17 @@ BEGIN
     IF EXISTS (SELECT 1 FROM app.file_index AS f WHERE f.file_path = @file_path)
         THROW 50708, N'That photo is already registered.', 1;
 
-    DECLARE @floc int, @fl nvarchar(40), @tag nvarchar(25);
+    DECLARE @floc int, @fl nvarchar(40), @tag nvarchar(25), @pid nvarchar(60) = NULL, @entity nvarchar(10) = N'EQUIPMENT',
+            @basis nvarchar(20) = N'EQUIPMENT', @req bigint = NULL;
     SELECT @floc = e.atlas_floc_id, @fl = e.functional_location, @tag = e.equipment_tag_number
     FROM app.vw_gold_equipment AS e WHERE e.atlas_equipment_id = @eq;
+    IF @kind = N'NEW_EQUIPMENT'
+    BEGIN
+        SELECT @floc = f.atlas_floc_id, @fl = f.functional_location FROM app.vw_gold_floc AS f WHERE f.atlas_floc_id = @sub_floc;
+        SELECT @tag = LEFT(v.value, 25) FROM app.new_record_value AS v WHERE v.request_id = @sub_req AND v.field_code = N'EQUIPMENT_TAG_NUMBER';
+        SELECT @pid = LEFT(v.value, 60) FROM app.new_record_value AS v WHERE v.request_id = @sub_req AND v.field_code = N'PID_TAG';
+        SELECT @entity = N'EQUIPMENT', @basis = N'FLOC', @req = @sub_req;
+    END
 
     INSERT INTO app.file_index
         (file_type, photo_slot, storage_area, file_path, file_name, content_type, size_bytes, entity_type, atlas_equipment_id,
@@ -64,8 +77,8 @@ BEGIN
          revision, link_basis, captured_at_utc, uploaded_by, uploaded_at_utc, is_active)
     VALUES
         (N'PHOTO', @photo_slot, N'LAKEHOUSE_FILES', @file_path, LEFT(ISNULL(NULLIF(LTRIM(RTRIM(@file_name)), N''), N'photo'), 200),
-         @content_type, @size_bytes, N'EQUIPMENT', @eq, @floc, @fl, @tag, NULL, NULL, @submission_id, NULL, NULL,
-         NULL, N'EQUIPMENT', @captured_at_utc, @by, SYSUTCDATETIME(), 1);
+         @content_type, @size_bytes, @entity, @eq, @floc, @fl, @tag, @pid, @req, @submission_id, NULL, NULL,
+         NULL, @basis, @captured_at_utc, @by, SYSUTCDATETIME(), 1);
     SET @o_file_id = SCOPE_IDENTITY();
 
     SELECT @o_file_id AS file_id, @photo_slot AS photo_slot, LEFT(ISNULL(NULLIF(LTRIM(RTRIM(@file_name)), N''), N'photo'), 200) AS file_name,

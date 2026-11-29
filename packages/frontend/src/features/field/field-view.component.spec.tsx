@@ -9,6 +9,10 @@ const fns = vi.hoisted(() => ({
   getFieldFormLists: vi.fn(),
   submitFieldVisit: vi.fn(),
   uploadPhoto: vi.fn(),
+  getNewRecordForm: vi.fn(),
+  findNewRecordCandidates: vi.fn(),
+  submitNewRecord: vi.fn(),
+  searchParentFloc: vi.fn(),
 }));
 
 vi.mock('@/lib/rayfin-client', () => ({
@@ -83,6 +87,20 @@ beforeEach(() => {
   fns.submitFieldVisit.mockResolvedValue(VISIT);
 });
 
+const NF = { dataType: 'TEXT', decimals: null, unit: null, listKind: 'NONE', domainName: null, parentFieldCode: null, isRequiredSubmit: false, isRequiredFinal: false, prefillSource: null, prefillValue: null, requiredSource: 'FALLBACK' };
+const NEW_FORM = {
+  ...OK,
+  parent: { atlasFlocId: 7, functionalLocation: 'FAC-1', description: null, profitCenterName: 'PC-1', primaryFlocClass: null, inSap: true },
+  fields: [
+    { ...NF, fieldCode: 'EQUIP_CLASS', section: 'IDENTITY', label: 'Equipment class', listKind: 'CLASS', maxLength: 20, isRequiredSubmit: true, displayOrder: 1 },
+    { ...NF, fieldCode: 'EQUIPMENT_DESCRIPTION', section: 'IDENTITY', label: 'Description', maxLength: 40, isRequiredSubmit: true, displayOrder: 2 },
+    { ...NF, fieldCode: 'PID_TAG', section: 'IDENTITY', label: 'P&ID tag', maxLength: 60, displayOrder: 3 },
+    { ...NF, fieldCode: 'EQUIPMENT_TAG_NUMBER', section: 'IDENTITY', label: 'Tech ID', maxLength: 25, displayOrder: 4 },
+    { ...NF, fieldCode: 'H:equipment.startup_date', section: 'SAP', label: 'Start-up date', dataType: 'DATE', maxLength: null, isRequiredFinal: true, displayOrder: 304 },
+  ],
+  lists: [{ listKind: 'CLASS', domainName: null, parentCode: '', code: 'SYN_CLASS', label: 'Synthetic class' }],
+};
+
 async function pickLocationAndHeater(presence = 'Equipment found in search below & equipment exists on site') {
   render(<FieldView />);
   fireEvent.click(screen.getByRole('button', { name: 'Manual - Facility' }));
@@ -145,10 +163,35 @@ describe('Field view', () => {
     expect(fns.submitFieldVisit.mock.calls[0]![0]).toMatchObject({ onSite: 'NO', marksJson: '[]', valuesJson: '[]' });
   });
 
-  it('"not found in search" points to the new heater request and lists no equipment', async () => {
+  it('"not found in search" opens the new heater form with the location locked (APP-7b) and lists no equipment', async () => {
+    fns.getNewRecordForm.mockResolvedValue(NEW_FORM);
     await pickLocationAndHeater('Equipment not found in search below, but exists on site');
-    expect(await screen.findByText(/new heater request/)).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'The heater' })).toBeTruthy();
+    expect(fns.getNewRecordForm).toHaveBeenCalledWith({ parentAtlasFlocId: 7, equipClass: '' });
+    expect(screen.queryByLabelText('FLOC code or description')).toBeNull(); // no picker: the parent is the visit's location
     expect(fns.getFieldEquipment).not.toHaveBeenCalled();
+  });
+
+  it('a new heater from the field is sent with the visit facts, then shows the request', async () => {
+    fns.getNewRecordForm.mockResolvedValue(NEW_FORM);
+    fns.findNewRecordCandidates.mockResolvedValue({ ...OK, candidates: [] });
+    fns.submitNewRecord.mockResolvedValue({ ...OK, requestId: 9, requestRef: 'CR-000009', outcome: 'CREATED', responsibleGroup: 'G1', accountableGroup: 'G2' });
+    await pickLocationAndHeater('Equipment not found in search below, but exists on site');
+    fireEvent.change(await screen.findByLabelText(/Equipment class/), { target: { value: 'SYN_CLASS' } });
+    // the form reads its pre-fill again for the chosen class
+    fireEvent.change(await screen.findByLabelText(/^Description/), { target: { value: 'SYN heater' } });
+    fireEvent.change(await screen.findByLabelText(/^Tech ID/), { target: { value: 'SYN-1' } });
+    const next = screen.getByRole('button', { name: 'Next' });
+    await waitFor(() => expect((next as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(next);
+    fireEvent.click(await screen.findByRole('button', { name: 'Send request' }));
+    await waitFor(() => expect(fns.submitNewRecord).toHaveBeenCalled());
+    const sent = fns.submitNewRecord.mock.calls[0]![0] as Record<string, unknown>;
+    expect(sent).toMatchObject({ parentAtlasFlocId: 7, searchMode: 'MANUAL_FACILITY', businessUnit: 'BU-1', subAsset: 'PC-1', facility: 'FAC-1', requestId: 0 });
+    expect(JSON.parse(sent['valuesJson'] as string)).toEqual(
+      expect.arrayContaining([{ field_code: 'EQUIP_CLASS', value: 'SYN_CLASS' }, { field_code: 'EQUIPMENT_TAG_NUMBER', value: 'SYN-1' }])
+    );
+    expect(await screen.findByText('CR-000009')).toBeTruthy();
   });
 
   it('a person who may not submit sees why, and cannot go on', async () => {

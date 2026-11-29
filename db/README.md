@@ -38,6 +38,15 @@ Run order and how to run a file: `PLAN_3.0/13_Runbook.md` RB-02. No client row d
 | `bundle_sql.py` | builds `dist/cutover/*.sql` and checks the engine and boundary rules; the rollback bundles are built from git tag `pre-cutover`; `--check` fails when a bundle is out of date |
 | `gen_de_views.py` | writes the first-level views and `tests/t_view_layer.sql` from `tools/de_columns.csv` (his columns, from the metadata export); `--import <csv>` refreshes that file; `--check` (replaces `gen_mirror.py`, 26 Nov) |
 
+## APP-7b files (29 Nov): new heater request (PLAN_3.0/11 section 9; D-113 to D-120)
+
+| Kind | Files |
+|---|---|
+| Seed | `0119_new_heater` (the `PID_TAG` field, submit tier 1, setting `NEW_EQUIPMENT_SAP_FALLBACK`) |
+| Functions and procedures | new `fn_new_record_fields`, `fn_new_record_problem`, `fn_new_record_missing`, `usp_new_record_parent_search`, `_candidates`, `_form`, `_read`, `_submit`, `_complete`; changed `usp_request_decide` (50145, H: column fix D-115), `usp_request_resubmit` (50167), `usp_file_register`, `usp_file_list` |
+| Tests | `t_new_record` |
+| Bundles | `dist/app7b/app7b_1_seed`, `app7b_2_objects_1`, `app7b_3_tests_1`. APP-7a's bundles are frozen from here on |
+
 ## MIG-9 files (26–27 Nov): foundation on the seed (PLAN_3.0/04 "Goal 3 phases")
 
 | Kind | Files |

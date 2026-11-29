@@ -625,6 +625,36 @@ APP7A_STAGES.update(split_stage(
      "db/tests/t_equipment_search.sql"],
 ))
 
+# APP-7a's SQL ran in Fabric on 27-28 Nov (PLAN_3.0/08, steps 1 to 4b): frozen from APP-7b on, because APP-7b edits files
+# they list (usp_file_register, and stage 2 re-creates every app procedure).
+APP7A_FROZEN = True
+
+# APP-7b New heater request (29 Nov-). Run app7b_1 -> app7b_2 -> app7b_3 (PLAN_3.0/your_steps/APP-7b.md).
+APP7B_DIST = DIST / "app7b"
+APP7B_STAGES: dict[str, tuple[str, list[str]]] = {
+    "app7b_1_seed": (
+        "APP-7b stage 1: seed 0119 (the P&ID tag field, submit tier 1, NEW_EQUIPMENT_SAP_FALLBACK; D-113, D-114)",
+        ["db/seed/0119_new_heater.sql"],
+    ),
+}
+APP7B_STAGES.update(split_stage(
+    "app7b_2_objects",
+    "APP-7b stage 2: the new heater fields and checks, parent search, candidates, form, read, submit, Details for SAP; the "
+    "final-approval check and column fix (D-115, D-119), the resubmit redirect, a new heater's photos; a refresh at the end",
+    ["db/procs/fn_new_record_fields.sql", "db/procs/fn_new_record_problem.sql", "db/procs/fn_new_record_missing.sql",
+     "db/procs/usp_new_record_parent_search.sql", "db/procs/usp_new_record_candidates.sql", "db/procs/usp_new_record_form.sql",
+     "db/procs/usp_new_record_read.sql", "db/procs/usp_new_record_submit.sql", "db/procs/usp_new_record_complete.sql",
+     "db/procs/usp_request_decide.sql", "db/procs/usp_request_resubmit.sql", "db/procs/usp_file_register.sql",
+     "db/procs/usp_file_list.sql"],
+    tail=["db/maintenance/refresh_app_modules.sql"],
+))
+APP7B_STAGES.update(split_stage(
+    "app7b_3_tests",
+    "APP-7b stage 3: tests on the seed (rolled back; PASS / FAIL / SKIP and counts only): the new heater test, and the earlier "
+    "tests whose objects changed (request lifecycle: decide and resubmit; photos)",
+    ["db/tests/t_new_record.sql", "db/tests/t_request_lifecycle.sql", "db/tests/t_file_register.sql"],
+))
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -829,8 +859,14 @@ def main() -> int:
         else:
             outputs += [(APP9A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                         for stage, (title, sources) in APP9A_STAGES.items()]
-        outputs += [(APP7A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
-                    for stage, (title, sources) in APP7A_STAGES.items()]
+        if APP7A_FROZEN:
+            if not any(APP7A_DIST.glob("app7a_*.sql")):
+                raise ValueError("APP-7a is frozen but db/dist/app7a/ holds no bundle; restore it from git")
+        else:
+            outputs += [(APP7A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                        for stage, (title, sources) in APP7A_STAGES.items()]
+        outputs += [(APP7B_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in APP7B_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

@@ -31,6 +31,13 @@ export interface DecisionPanelProps {
   returnCandidates?: readonly ReturnCandidate[];
   /** Called after the server accepted the action, with the sentence to show; the page then reloads the request. */
   onDone: (banner: ResultBanner) => void;
+  /**
+   * APP-7b (NEW-05, D-119): a reason Approve is off that the page knows (a new heater's "Details for SAP" still empty at
+   * the final approval). The server refuses too (50145); this only says it before the click.
+   */
+  approveBlockedNote?: string | null;
+  /** APP-7b (D-118): a returned new heater request is corrected on its own form, not in the resubmit dialog. */
+  resubmitHref?: string | null;
 }
 
 /**
@@ -48,7 +55,7 @@ export interface DecisionPanelProps {
  * Retry apply (admins): on while a build is connected; greyed out with the server's reason while it is not (D-95,
  * `retryApplyBlockedReason`); hidden otherwise.
  */
-export function DecisionPanel({ request, viewer, checks, returnCandidates = [], onDone }: DecisionPanelProps) {
+export function DecisionPanel({ request, viewer, checks, returnCandidates = [], onDone, approveBlockedNote = null, resubmitHref = null }: DecisionPanelProps) {
   const reasonId = useId();
   const approveReasonId = useId();
   const commentId = useId();
@@ -67,7 +74,7 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
     ? (viewer.approveBlockedReason ?? viewer.decideBlockedReason ?? FALLBACK_REASON)
     : blockers.length > 0
       ? `A failed approval check blocks approval: ${blockers.join(', ')}.`
-      : null;
+      : approveBlockedNote;
   const sameReason = approveReason !== null && approveReason === rejectReason;
   const retryBlocked = viewer.canRetryApply ? null : (viewer.retryApplyBlockedReason ?? null);
   const showRetry = viewer.canRetryApply || retryBlocked !== null;
@@ -167,7 +174,12 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
           <CornerUpLeft aria-hidden="true" className="icon-size-200" />
           Return for correction
         </button>
-        {resubmitChoice !== null ? (
+        {resubmitChoice === 'RESUBMIT' && resubmitHref !== null ? (
+          <a className={button.primary} href={resubmitHref}>
+            <Send aria-hidden="true" className="icon-size-200" />
+            Correct and resubmit
+          </a>
+        ) : resubmitChoice !== null ? (
           <button type="button" className={button.primary} onClick={() => setResubmitMode(resubmitChoice)}>
             {resubmitChoice === 'PROVIDE' ? <PenLine aria-hidden="true" className="icon-size-200" /> : <Send aria-hidden="true" className="icon-size-200" />}
             {resubmitChoice === 'PROVIDE' ? 'Provide value' : 'Resubmit'}
