@@ -636,6 +636,11 @@ APP7B_STAGES: dict[str, tuple[str, list[str]]] = {
         "APP-7b stage 1: seed 0119 (the P&ID tag field, submit tier 1, NEW_EQUIPMENT_SAP_FALLBACK; D-113, D-114)",
         ["db/seed/0119_new_heater.sql"],
     ),
+    "app7b_1b_schema": (
+        "APP-7b stage 1b: migration 0017, app.field_submission.submission_kind nvarchar(12) -> nvarchar(16) ('NEW_EQUIPMENT' has "
+        "13 characters; found by t_new_record), and the schema test again",
+        ["db/migrations/0017_field_submission_kind.sql", "db/tests/t_app_schema.sql"],
+    ),
 }
 APP7B_STAGES.update(split_stage(
     "app7b_2_objects",

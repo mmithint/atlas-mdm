@@ -275,12 +275,14 @@ export function FieldView() {
             </>
           ) : null}
 
-          <div className={clsx('flex justify-end', presence === 'NEW' && 'hidden')}>
+          {presence !== 'NEW' ? (
+          <div className="flex justify-end">
             <button type="button" className={button.primary} disabled={!canNext || !canSubmit} onClick={() => setStep('photos')}>
               Next
               <ChevronRight className="icon-size-300" aria-hidden />
             </button>
           </div>
+          ) : null}
         </div>
       ) : (
         <div className="flex flex-col gap-400">

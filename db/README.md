@@ -42,10 +42,10 @@ Run order and how to run a file: `PLAN_3.0/13_Runbook.md` RB-02. No client row d
 
 | Kind | Files |
 |---|---|
-| Seed | `0119_new_heater` (the `PID_TAG` field, submit tier 1, setting `NEW_EQUIPMENT_SAP_FALLBACK`) |
+| Migration, seed | `0017_field_submission_kind` (submission_kind nvarchar(16)); `0119_new_heater` (the `PID_TAG` field, submit tier 1, setting `NEW_EQUIPMENT_SAP_FALLBACK`) |
 | Functions and procedures | new `fn_new_record_fields`, `fn_new_record_problem`, `fn_new_record_missing`, `usp_new_record_parent_search`, `_candidates`, `_form`, `_read`, `_submit`, `_complete`; changed `usp_request_decide` (50145, H: column fix D-115), `usp_request_resubmit` (50167), `usp_file_register`, `usp_file_list` |
 | Tests | `t_new_record` |
-| Bundles | `dist/app7b/app7b_1_seed`, `app7b_2_objects_1`, `app7b_3_tests_1`. APP-7a's bundles are frozen from here on |
+| Bundles | `dist/app7b/app7b_1_seed`, `app7b_1b_schema`, `app7b_2_objects_1`, `app7b_3_tests_1`. APP-7a's bundles are frozen from here on |
 
 ## MIG-9 files (26–27 Nov): foundation on the seed (PLAN_3.0/04 "Goal 3 phases")
 

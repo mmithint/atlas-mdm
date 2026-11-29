@@ -3156,6 +3156,386 @@
       "functionCode": "udf.func(\n  'getPhoto',\n  async (fileId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>): Promise<GetPhotoResult> =>\n    runGetPhoto(fileId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql, () => ctx.Tokens.Storage),\n  []\n)"
     },
     {
+      "name": "searchParentFloc",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "searchParentFloc"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<ParentSearchResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "q",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'searchParentFloc',\n  async (q: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ParentSearchResult> =>\n    runSearchParentFloc(q, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getNewRecordForm",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getNewRecordForm"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<NewRecordFormResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "parentAtlasFlocId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "equipClass",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getNewRecordForm',\n  async (parentAtlasFlocId: number, equipClass: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewRecordFormResult> =>\n    runNewRecordForm({ parentAtlasFlocId, equipClass }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "findNewRecordCandidates",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "findNewRecordCandidates"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<NewRecordCandidatesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "parentAtlasFlocId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "pidTag",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "techId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "serial",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "includeAtFloc",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "excludeRequestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'findNewRecordCandidates',\n  async (\n    parentAtlasFlocId: number,\n    pidTag: string,\n    techId: string,\n    serial: string,\n    includeAtFloc: number,\n    excludeRequestId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<NewRecordCandidatesResult> =>\n    runNewRecordCandidates({ parentAtlasFlocId, pidTag, techId, serial, includeAtFloc, excludeRequestId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "submitNewRecord",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "submitNewRecord"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<SubmitNewRecordResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "submissionId",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "parentAtlasFlocId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "valuesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "reason",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "comment",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "searchMode",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "businessUnit",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "subAsset",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "facility",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "well",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "latitude",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "longitude",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "deviceEntryUtc",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'submitNewRecord',\n  async (\n    submissionId: string,\n    parentAtlasFlocId: number,\n    valuesJson: string,\n    reason: string,\n    comment: string,\n    searchMode: string,\n    businessUnit: string,\n    subAsset: string,\n    facility: string,\n    well: string,\n    latitude: string,\n    longitude: string,\n    deviceEntryUtc: string,\n    requestId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<SubmitNewRecordResult> =>\n    runSubmitNewRecord(\n      { submissionId, parentAtlasFlocId, valuesJson, reason, comment, searchMode, businessUnit, subAsset, facility, well, latitude, longitude, deviceEntryUtc, requestId },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql\n    ),\n  []\n)"
+    },
+    {
+      "name": "getNewRecord",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getNewRecord"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<NewRecordResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getNewRecord',\n  async (requestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewRecordResult> =>\n    runNewRecord(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "completeNewRecord",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "completeNewRecord"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<CompleteNewRecordResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "valuesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "expectedStatus",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "comment",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'completeNewRecord',\n  async (\n    requestId: number,\n    valuesJson: string,\n    expectedStatus: string,\n    comment: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<CompleteNewRecordResult> =>\n    runCompleteNewRecord({ requestId, valuesJson, expectedStatus, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
       "name": "whoAmI",
       "scriptFile": "src\\function_app.ts",
       "bindings": [
