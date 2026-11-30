@@ -26,7 +26,7 @@
      5  "does it already exist?" (D-127, app.fn_characteristic_matches): the exact name in SAP (50876), as an active ATLAS
         attribute (50877), or in a pending, returned or approved new-field request (50878, naming it)
      6  ONE transaction (its own, or a savepoint in a caller's): the carrier app.change_request (source NEW_CHARACTERISTIC,
-        request_action CREATE, entity_type = the object type, no ATLAS id, no target, target_label "New field <name>",
+        request_action CREATE, entity_type = the object type, no ATLAS id, no target, profit_center_name 'ALL ORCM' (D-129), target_label "New field <name>",
         new_value = the name, reason = the first 400 characters of the justification, D-128; both groups ADMINS, no route,
         D-100), app.characteristic_request with its class and value rows, the event (CREATED; RESUBMITTED with the previous
         definition in its details on a resend), and the notification to the admins (the label ADMINS, D-126). 50879: the
@@ -185,6 +185,7 @@ BEGIN
     DECLARE @why nvarchar(400) = CASE WHEN LEN(@just) > 400 THEN LEFT(@just, 399) + N'…' ELSE @just END;
     DECLARE @label nvarchar(100) = N'New field ' + @name;
     DECLARE @grp nvarchar(64) = N'ADMINS';
+    DECLARE @pc nvarchar(40) = N'ALL ORCM';   -- D-129: a new field has no profit centre; the required column says it applies to all of ORCM
     DECLARE @key char(64) = CONVERT(char(64), HASHBYTES('SHA2_256', CONCAT(N'NEW_CHARACTERISTIC', NCHAR(31), @name)), 2);
     DECLARE @previous nvarchar(max) = NULL;
     IF @request_id IS NOT NULL
@@ -218,7 +219,7 @@ BEGIN
                  source_type, old_value, new_value, reason, note, requested_by, request_status, responsible_group, accountable_group,
                  route_id, deduplication_key)
             VALUES
-                (@obj, NULL, NULL, NULL, NULL, NULL, N'CREATE',
+                (@obj, NULL, NULL, NULL, @pc, NULL, N'CREATE',
                  NULL, NULL, NULL, NULL, NULL, NULL, @label,
                  N'NEW_CHARACTERISTIC', NULL, @name, @why, NULL, @by, @status_to, @grp, @grp,
                  NULL, @key);

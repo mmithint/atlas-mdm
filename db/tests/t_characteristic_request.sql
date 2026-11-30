@@ -223,7 +223,7 @@ BEGIN TRY
                        WHERE r.request_id = @rid AND r.source_type = N'NEW_CHARACTERISTIC' AND r.request_action = N'CREATE' AND r.entity_type = N'EQUIPMENT'
                          AND r.atlas_entity_id IS NULL AND r.target_table IS NULL AND r.change_action IS NULL AND r.route_id IS NULL
                          AND r.responsible_group = N'ADMINS' AND r.accountable_group = N'ADMINS' AND r.request_status = N'PENDING_RESPONSIBLE'
-                         AND r.new_value = @name)
+                         AND r.new_value = @name AND r.profit_center_name = N'ALL ORCM')
             SET @txt += N' the carrier row is not as designed;';
         SELECT @reason = r.reason FROM app.change_request AS r WHERE r.request_id = @rid;
         IF LEN(@reason) <> 400 OR RIGHT(@reason, 1) <> N'…' SET @txt += N' the reason is not cut to 400 with an ellipsis;';
