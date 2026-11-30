@@ -35,17 +35,17 @@ export function Home() {
 
       {load.status === 'loading' ? <LoadingState rows={6} label="Loading the home page" /> : null}
       {load.status === 'error' ? <ErrorState message={load.message} onRetry={load.retry} /> : null}
-      {load.status === 'ready' ? <HomeBody myWork={load.data.myWork} summary={load.data.summary} /> : null}
+      {load.status === 'ready' ? <HomeBody myWork={load.data.myWork} summary={load.data.summary} canOpenExport={profile?.canManageAdmin === true} /> : null}
     </div>
   );
 }
 
-function HomeBody({ myWork, summary }: { myWork: HomeMyWork | null; summary: HomeSummary | null }) {
+function HomeBody({ myWork, summary, canOpenExport }: { myWork: HomeMyWork | null; summary: HomeSummary | null; canOpenExport: boolean }) {
   return (
     <div className="grid gap-500 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <div className="space-y-500">
         <MyWork myWork={myWork} />
-        {summary ? <AwaitingExport count={summary.awaitingExport} /> : null}
+        {summary ? <AwaitingExport count={summary.awaitingExport} canOpen={canOpenExport} /> : null}
       </div>
       <div className="space-y-500">
         {summary ? <DataQuality s={summary} /> : null}
@@ -95,16 +95,31 @@ function WorkTile(props: { tab: string; title: string; count: number; note: stri
   );
 }
 
-/* ---- HOME-03 Awaiting SAP export (D-132: no link) -------------------------------------------------------------- */
+/* ---- HOME-03 Awaiting SAP export (D-132; D-139: a link to EVOLVE export for admins, who alone may open it) ---------- */
 
-function AwaitingExport({ count }: { count: number }) {
-  return (
-    <section className="rounded-lg border border-primary-subtle-border bg-primary-subtle-bg p-500" aria-labelledby="home-export">
+function AwaitingExport({ count, canOpen }: { count: number; canOpen: boolean }) {
+  const body = (
+    <>
       <h2 id="home-export" className="text-400 font-semibold">Awaiting SAP export</h2>
       <p className="mt-200 flex items-baseline gap-300">
         <span className="text-700 font-semibold tabular-nums text-primary">{count}</span>
         <span className="text-300 text-muted-foreground">Approved, waiting for gold or the export</span>
+        {canOpen ? <span aria-hidden="true" className="ml-auto text-primary">→</span> : null}
       </p>
+    </>
+  );
+  const look = 'rounded-lg border border-primary-subtle-border bg-primary-subtle-bg p-500';
+  return canOpen ? (
+    <a
+      href={hrefFor('/export')}
+      aria-labelledby="home-export"
+      className={`${look} block transition-colors hover:border-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring`}
+    >
+      {body}
+    </a>
+  ) : (
+    <section className={look} aria-labelledby="home-export">
+      {body}
     </section>
   );
 }

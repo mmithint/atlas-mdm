@@ -85,6 +85,16 @@ import {
 } from './new-field.js';
 import { runHomeSummary, type HomeSummaryResult } from './home.js';
 import {
+  runEvolveFile,
+  runExportBatches,
+  runExportLines,
+  runExportPending,
+  type EvolveFileResult,
+  type ExportBatchesResult,
+  type ExportLinesResult,
+  type ExportPendingResult,
+} from './export.js';
+import {
   runEquipmentDetail,
   runEquipmentSearch,
   runFlocDetail,
@@ -932,6 +942,40 @@ udf.func(
   'getHomeSummary',
   async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<HomeSummaryResult> =>
     runHomeSummary(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// APP-9b EVOLVE export (export.ts; PLAN_3.0/11 section 10; D-137 to D-140). Admins only, decided in app.usp_export_*.
+// Reads the data engineer's evolve.* and gold.applied_change through the first-level views; writes nothing.
+// EXP-01, EXP-06: the batches, newest first, and the counts.
+udf.func(
+  'getExportBatches',
+  async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ExportBatchesResult> =>
+    runExportBatches(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// EXP-03, EXP-04: the lines of one batch; lineStatus '' = all, else EXPORTED, HELD, POSTED or REJECTED.
+udf.func(
+  'getExportLines',
+  async (batchId: number, lineStatus: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ExportLinesResult> =>
+    runExportLines(batchId, lineStatus, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// EXP-05: approved changes in gold waiting for a file (PendingSAP).
+udf.func(
+  'getExportPending',
+  async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ExportPendingResult> =>
+    runExportPending(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// EXP-02 (D-138): the batch's file from ATLAS_LH Files/evolve/ through OneLake, as base64; read only.
+udf.func(
+  'getEvolveFile',
+  async (batchId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>): Promise<EvolveFileResult> =>
+    runEvolveFile(batchId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql, () => ctx.Tokens.Storage),
   []
 );
 

@@ -715,6 +715,25 @@ APP8_STAGES: dict[str, tuple[str, list[str]]] = {
     ),
 }
 
+# APP-8's SQL ran in Fabric on 29 Nov (PLAN_3.0/08): frozen from APP-9b on, like the phases before it.
+APP8_FROZEN = True
+
+# APP-9b EVOLVE export (29 Nov-, D-137 to D-140). Run app9b_1 -> app9b_2 (PLAN_3.0/your_steps/APP-9b.md). No schema change:
+# the procedures read the first-level views over evolve.* and gold.applied_change built in step 2.2.
+APP9B_DIST = DIST / "app9b"
+APP9B_STAGES: dict[str, tuple[str, list[str]]] = {
+    "app9b_1_objects": (
+        "APP-9b stage 1: the EVOLVE export reads (batches, lines, waiting for a file, the file's place; admins only); a "
+        "refresh at the end",
+        ["db/procs/usp_export_batches.sql", "db/procs/usp_export_lines.sql", "db/procs/usp_export_pending.sql",
+         "db/procs/usp_export_file.sql", "db/maintenance/refresh_app_modules.sql"],
+    ),
+    "app9b_2_tests": (
+        "APP-9b stage 2: the export test on the seed (rolled back; PASS / FAIL / SKIP and counts only)",
+        ["db/tests/t_export_reads.sql"],
+    ),
+}
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -937,8 +956,14 @@ def main() -> int:
         else:
             outputs += [(APP12_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                         for stage, (title, sources) in APP12_STAGES.items()]
-        outputs += [(APP8_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
-                    for stage, (title, sources) in APP8_STAGES.items()]
+        if APP8_FROZEN:
+            if not any(APP8_DIST.glob("app8_*.sql")):
+                raise ValueError("APP-8 is frozen but db/dist/app8/ holds no bundle; restore it from git")
+        else:
+            outputs += [(APP8_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                        for stage, (title, sources) in APP8_STAGES.items()]
+        outputs += [(APP9B_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in APP9B_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

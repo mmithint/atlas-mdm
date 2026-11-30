@@ -3,6 +3,7 @@ import { Approvals } from '@/features/approvals/approvals.component';
 import { RequestDetail } from '@/features/approvals/request-detail.component';
 import { EquipmentDetail } from '@/features/equipment/equipment-detail.component';
 import { EquipmentSearch } from '@/features/equipment/equipment-search.component';
+import { ExportPage } from '@/features/export/export.component';
 import { RuleDetail } from '@/features/rules/rule-detail.component';
 import { RuleEditorScreen } from '@/features/rules/rule-editor.component';
 import { RulesCatalog } from '@/features/rules/rules-catalog.component';
@@ -51,6 +52,8 @@ export function Screen({ route, canManageAdmin }: { route: CurrentRoute; canMana
       return <NewHeaterPage key={route.query.get('request') ?? 'new'} resendText={route.query.get('request')} />;
     case 'new-field':
       return <NewFieldPage key={route.query.get('request') ?? 'new'} resendText={route.query.get('request')} />;
+    case 'export':
+      return <ExportPage />;
     case 'admin':
       return <Admin />;
     case 'spikes':

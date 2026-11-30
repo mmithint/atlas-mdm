@@ -60,9 +60,9 @@ const SUMMARY = {
   cycleWithin7Pct: 100,
 };
 
-function renderHome() {
+function renderHome(state: ProfileState = READY) {
   return render(
-    <ProfileContext.Provider value={{ state: READY, reload: vi.fn() }}>
+    <ProfileContext.Provider value={{ state, reload: vi.fn() }}>
       <Home />
     </ProfileContext.Provider>
   );
@@ -92,6 +92,16 @@ describe('S-1 Home', () => {
     expect(screen.getByText('Succeeded')).toBeTruthy();
     expect(screen.getByText(/to final approval, 5 requests/)).toBeTruthy();
     expect(screen.getByText('Approved, waiting for gold or the export')).toBeTruthy();
+  });
+
+  it('links Awaiting SAP export to EVOLVE export for an admin, and not for others (D-139)', async () => {
+    fns.getHomeSummary.mockResolvedValue({ ...OK, myWork: { responsible: 0, accountable: 0, returned: 0, mine: 0 }, summary: SUMMARY });
+    const view = renderHome();
+    expect((await screen.findByRole('link', { name: 'Awaiting SAP export' })).getAttribute('href')).toContain('/export');
+    view.unmount();
+    renderHome({ status: 'ready', profile: { ...PROFILE, roles: ['GeneralViewer'], canManageAdmin: false } });
+    expect(await screen.findByText('Approved, waiting for gold or the export')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Awaiting SAP export' })).toBeNull();
   });
 
   it('shows no clean-heater figure while no rule is in force (D-133)', async () => {

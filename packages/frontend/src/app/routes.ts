@@ -46,7 +46,7 @@ export interface RouteDef {
 }
 
 /** Phases whose screens exist; every other route shows a placeholder (and a "soon" mark in the menu). */
-export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6', 'APP-7a', 'APP-9a', 'APP-8'];
+export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6', 'APP-7a', 'APP-9a', 'APP-8', 'APP-9b'];
 
 export const isBuilt = (route: RouteDef): boolean => BUILT_PHASES.includes(route.builtIn);
 
@@ -185,11 +185,11 @@ export const ROUTES: readonly RouteDef[] = [
     id: 'export',
     screen: 'S-11',
     title: 'EVOLVE export',
-    summary: 'The files generated for the SAP loader, with every changed row, old value, new value and approver.',
+    summary: 'The nightly files for the SAP loader: each batch, its lines, held lines and why, and the approved changes waiting for a file.',
     pattern: '/export',
     inMenu: true,
-    needsAdmin: false,
-    builtIn: 'APP-9',
+    needsAdmin: true,
+    builtIn: 'APP-9b',
   },
   {
     id: 'notifications',

@@ -309,4 +309,20 @@ export type AppFunctionsSchema = {
     input: Record<string, never>;
     output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { myWork: null | { responsible: number; accountable: number; returned: number; mine: number; }; summary: null | { awaitingExport: number; populationCode: string; heaterCount: number; rulesInForce: number; heatersAttention: number; heatersClean: null | number; openViolations: number; openErrors: number; openWarnings: number; verifiedAvgPct: null | number; heatersVisited: number; lastRunStatus: null | string; lastRunAtUtc: null | string; lastRunResultCount: null | number; openRequests: number; openResponsible: number; openAccountable: number; openReturned: number; openOver7Days: number; cycleCount: number; cycleAvgDays: null | number; cycleWithin7Pct: null | number; }; };
   };
+  getExportBatches: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { batches: { batchId: number; templateName: string; templateVersion: null | string; generatedAtUtc: null | string; generatedBy: string; status: string; lineCount: number; heldCount: number; winshuttleRunAtUtc: null | string; recordsUploaded: null | number; errorCount: null | number; hasFile: boolean; }[]; batchCount: number; pendingCount: number; };
+  };
+  getExportLines: {
+    input: { batchId: number; lineStatus: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { lines: { lineId: number; sheetName: string; excelRow: null | number; sapKey: null | string; columnName: null | string; className: null | string; characteristic: null | string; exportedValue: null | string; changeRequestId: number; requestRef: null | string; winshuttleResult: null | string; validateLog: null | string; lineStatus: string; }[]; };
+  };
+  getExportPending: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { pending: { changeRequestId: number; requestRef: null | string; entityType: string; atlasEntityId: null | number; changeAction: string; target: null | string; approvedValue: null | string; approvedAtUtc: null | string; appliedAtUtc: null | string; heldReason: null | string; }[]; };
+  };
+  getEvolveFile: {
+    input: { batchId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { batchId: null | number; fileName: null | string; contentType: null | string; dataBase64: null | string; };
+  };
 };

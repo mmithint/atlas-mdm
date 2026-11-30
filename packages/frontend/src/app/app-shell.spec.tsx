@@ -55,19 +55,28 @@ describe('App shell', () => {
     window.location.hash = '';
   });
 
-  it('shows the person, their roles and a menu with every screen except admin', async () => {
+  it('shows the person, their roles and a menu with every screen except the admin-only ones', async () => {
     renderShell(async () => PROFILE);
     expect(await screen.findByLabelText('Signed in as')).toHaveTextContent('Tester One');
     expect(screen.getByLabelText('Your roles')).toHaveTextContent('GeneralViewer, Operations-IOC');
 
     const names = within(menu()).getAllByRole('link').map((a) => a.textContent?.replace(/soon$/, '').trim());
-    expect(names).toEqual(['Home', 'Approvals', 'Equipment', 'Field view', 'Rules', 'Verification', 'EVOLVE export', 'Notifications']);
+    expect(names).toEqual(['Home', 'Approvals', 'Equipment', 'Field view', 'Rules', 'Verification', 'Notifications']);
     expect(within(menu()).queryByRole('link', { name: /Admin/ })).toBeNull();
+    expect(within(menu()).queryByRole('link', { name: /EVOLVE export/ })).toBeNull();
   });
 
   it('shows the admin entry to a person with the admin right', async () => {
     renderShell(async () => ({ ...PROFILE, roles: ['Admin'], canManageAdmin: true }));
     expect(await within(menu()).findByRole('link', { name: /Admin/ })).toBeInTheDocument();
+    // D-140: EVOLVE export is an admin-only entry, built (no "Coming later")
+    expect(within(menu()).getByRole('link', { name: /EVOLVE export/ })).not.toHaveAttribute('title');
+  });
+
+  it('keeps a person without the admin right out of EVOLVE export (D-137)', async () => {
+    window.location.hash = '#/export';
+    renderShell(async () => PROFILE);
+    expect(await screen.findByText('You do not have access to this screen.')).toBeInTheDocument();
   });
 
   it('marks the current page, and marks screens that are not built yet', async () => {
