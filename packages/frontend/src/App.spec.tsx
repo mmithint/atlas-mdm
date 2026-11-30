@@ -28,7 +28,15 @@ const PROFILE = vi.hoisted(() => ({
 
 // The app asks the server who is signed in; here the server is a stub.
 vi.mock('@/lib/rayfin-client', () => ({
-  getRayfinClient: async () => ({ functions: { getMyProfile: { invoke: async () => PROFILE } } }),
+  getRayfinClient: async () => ({
+    functions: {
+      getMyProfile: { invoke: async () => PROFILE },
+      // APP-8: Home reads its figures; an empty answer is enough to open the page.
+      getHomeSummary: {
+        invoke: async () => ({ ok: true, status: 'OK', error: null, errorCode: null, userId: 'u', timing: { connectMs: 0, queryMs: 0, totalMs: 0 }, myWork: null, summary: null }),
+      },
+    },
+  }),
 }));
 
 import App from '@/App';
@@ -61,6 +69,6 @@ describe('App', () => {
         <App />
       </AuthContext.Provider>
     );
-    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Tester One' })).toBeInTheDocument();
   });
 });

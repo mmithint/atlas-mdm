@@ -83,6 +83,7 @@ import {
   type NewFieldResult,
   type SubmitNewFieldResult,
 } from './new-field.js';
+import { runHomeSummary, type HomeSummaryResult } from './home.js';
 import {
   runEquipmentDetail,
   runEquipmentSearch,
@@ -922,6 +923,15 @@ udf.func(
   'getNewField',
   async (requestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewFieldResult> =>
     runNewField(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// APP-8 Home (home.ts; PLAN_3.0/11 section 6; D-130 to D-136). One read: the caller's My work counts and the figures that
+// are the same for everyone. Every figure is defined in app.usp_home_summary.
+udf.func(
+  'getHomeSummary',
+  async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<HomeSummaryResult> =>
+    runHomeSummary(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 

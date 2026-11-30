@@ -7,6 +7,7 @@ import { RuleDetail } from '@/features/rules/rule-detail.component';
 import { RuleEditorScreen } from '@/features/rules/rule-editor.component';
 import { RulesCatalog } from '@/features/rules/rules-catalog.component';
 import { FieldView } from '@/features/field/field-view.component';
+import { Home } from '@/features/home/home.component';
 import { NewFieldPage } from '@/features/new-field/new-field.component';
 import { NewHeaterPage } from '@/features/new-heater/new-heater.component';
 import { Spikes } from '@/features/spikes/spikes.component';
@@ -26,6 +27,8 @@ export function Screen({ route, canManageAdmin }: { route: CurrentRoute; canMana
   if (def.needsAdmin && !canManageAdmin) return <NoAccess route={def} />;
 
   switch (def.id) {
+    case 'home':
+      return <Home />;
     case 'approvals':
       return <Approvals />;
     case 'request':

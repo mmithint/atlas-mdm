@@ -699,6 +699,22 @@ APP12_STAGES.update(split_stage(
      "db/tests/t_request_views.sql", "db/tests/t_request_reads.sql", "db/tests/t_new_record.sql"],
 ))
 
+# APP-12's SQL ran in Fabric on 29 Nov (PLAN_3.0/08): frozen from APP-8 on, like the phases before it.
+APP12_FROZEN = True
+
+# APP-8 Home (29 Nov-). Run app8_1 -> app8_2 (PLAN_3.0/your_steps/APP-8.md). No schema change (D-136).
+APP8_DIST = DIST / "app8"
+APP8_STAGES: dict[str, tuple[str, list[str]]] = {
+    "app8_1_objects": (
+        "APP-8 stage 1: the Home read app.usp_home_summary (D-130 to D-136); a refresh at the end",
+        ["db/procs/usp_home_summary.sql", "db/maintenance/refresh_app_modules.sql"],
+    ),
+    "app8_2_tests": (
+        "APP-8 stage 2: the Home test on the seed (rolled back; PASS / FAIL / SKIP and counts only)",
+        ["db/tests/t_home_summary.sql"],
+    ),
+}
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -915,8 +931,14 @@ def main() -> int:
         else:
             outputs += [(APP7B_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                         for stage, (title, sources) in APP7B_STAGES.items()]
-        outputs += [(APP12_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
-                    for stage, (title, sources) in APP12_STAGES.items()]
+        if APP12_FROZEN:
+            if not any(APP12_DIST.glob("app12_*.sql")):
+                raise ValueError("APP-12 is frozen but db/dist/app12/ holds no bundle; restore it from git")
+        else:
+            outputs += [(APP12_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                        for stage, (title, sources) in APP12_STAGES.items()]
+        outputs += [(APP8_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in APP8_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

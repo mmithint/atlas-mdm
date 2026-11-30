@@ -3536,6 +3536,291 @@
       "functionCode": "udf.func(\n  'completeNewRecord',\n  async (\n    requestId: number,\n    valuesJson: string,\n    expectedStatus: string,\n    comment: string,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<CompleteNewRecordResult> =>\n    runCompleteNewRecord({ requestId, valuesJson, expectedStatus, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
+      "name": "getNewFieldForm",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getNewFieldForm"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<NewFieldFormResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "objectType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getNewFieldForm',\n  async (objectType: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewFieldFormResult> =>\n    runNewFieldForm(objectType, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "checkNewFieldName",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "checkNewFieldName"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<NewFieldMatchesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "name",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "excludeRequestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'checkNewFieldName',\n  async (name: string, excludeRequestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewFieldMatchesResult> =>\n    runNewFieldMatches({ name, excludeRequestId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "submitNewField",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "submitNewField"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<SubmitNewFieldResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "objectType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "proposedName",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "description",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "dataType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "inputType",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "unit",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "requirement",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "justification",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "notes",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "sampleData",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "classesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "valuesJson",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'submitNewField',\n  async (\n    objectType: string,\n    proposedName: string,\n    description: string,\n    dataType: string,\n    inputType: string,\n    unit: string,\n    requirement: string,\n    justification: string,\n    notes: string,\n    sampleData: string,\n    classesJson: string,\n    valuesJson: string,\n    requestId: number,\n    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>\n  ): Promise<SubmitNewFieldResult> =>\n    runSubmitNewField(\n      { objectType, proposedName, description, dataType, inputType, unit, requirement, justification, notes, sampleData, classesJson, valuesJson, requestId },\n      await trustedAccessToken(ctx),\n      () => ctx.Tokens.Sql\n    ),\n  []\n)"
+    },
+    {
+      "name": "getNewField",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getNewField"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<NewFieldResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "requestId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getNewField',\n  async (requestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewFieldResult> =>\n    runNewField(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getHomeSummary",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getHomeSummary"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<HomeSummaryResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getHomeSummary',\n  async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<HomeSummaryResult> =>\n    runHomeSummary(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
       "name": "whoAmI",
       "scriptFile": "src\\function_app.ts",
       "bindings": [

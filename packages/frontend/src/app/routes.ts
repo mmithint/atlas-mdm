@@ -46,7 +46,7 @@ export interface RouteDef {
 }
 
 /** Phases whose screens exist; every other route shows a placeholder (and a "soon" mark in the menu). */
-export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6', 'APP-7a', 'APP-9a'];
+export const BUILT_PHASES: readonly string[] = ['APP-2', 'APP-4', 'APP-5', 'APP-6', 'APP-7a', 'APP-9a', 'APP-8'];
 
 export const isBuilt = (route: RouteDef): boolean => BUILT_PHASES.includes(route.builtIn);
 
@@ -55,7 +55,7 @@ export const ROUTES: readonly RouteDef[] = [
     id: 'home',
     screen: 'S-1',
     title: 'Home',
-    summary: 'Your queue counts, your open requests and your latest notifications.',
+    summary: 'What waits for you, how clean the heater data is, and how requests are moving.',
     pattern: '/',
     inMenu: true,
     needsAdmin: false,

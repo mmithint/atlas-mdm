@@ -305,4 +305,8 @@ export type AppFunctionsSchema = {
     input: { requestId: number; };
     output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { header: null | { requestId: number; requestRef: string; requestStatus: string; objectType: string; fieldKind: string; proposedName: string; description: string; dataType: string; inputType: string; unit: null | string; requirement: string; justification: string; notes: null | string; sampleData: null | string; requestedBy: null | string; requestedAtUtc: null | string; canResend: boolean; isSentToGovernance: boolean; }; classes: { classCode: string; classDescription: null | string; inList: boolean; }[]; values: string[]; };
   };
+  getHomeSummary: {
+    input: Record<string, never>;
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { myWork: null | { responsible: number; accountable: number; returned: number; mine: number; }; summary: null | { awaitingExport: number; populationCode: string; heaterCount: number; rulesInForce: number; heatersAttention: number; heatersClean: null | number; openViolations: number; openErrors: number; openWarnings: number; verifiedAvgPct: null | number; heatersVisited: number; lastRunStatus: null | string; lastRunAtUtc: null | string; lastRunResultCount: null | number; openRequests: number; openResponsible: number; openAccountable: number; openReturned: number; openOver7Days: number; cycleCount: number; cycleAvgDays: null | number; cycleWithin7Pct: null | number; }; };
+  };
 };
