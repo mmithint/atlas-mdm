@@ -13,7 +13,8 @@
    event (for example 'E' + the event id), so a later event of the same kind is a new message.
 
    Never queued: a system address (system:...), an address without an @, or a member of an inactive
-   group. An unknown or empty group (for example UNROUTED) queues nothing and is not an error.
+   group. An unknown or empty group (for example UNROUTED) queues nothing and is not an error. The label ADMINS (APP-12,
+   D-126) queues one message for each active admin (app.fn_active_admins), not for a group of that name.
    email_status keeps its default NOT_REQUIRED: e-mail is only built if spike S6 passes (APP-8).
    ===================================================================== */
 CREATE OR ALTER PROCEDURE app.usp_notification_enqueue
@@ -34,7 +35,15 @@ BEGIN
     IF @one IS NOT NULL AND CHARINDEX(N'@', @one) > 1 AND LEFT(@one, 7) <> N'system:'
         INSERT INTO @r (email) VALUES (@one);
 
-    IF @recipient_group IS NOT NULL
+    /* APP-12 (D-126): the label ADMINS (a new field request's two stages, D-100) means the active admins, never a group */
+    IF @recipient_group = N'ADMINS'
+        INSERT INTO @r (email)
+        SELECT DISTINCT LOWER(a.user_email)
+        FROM app.fn_active_admins() AS a
+        WHERE CHARINDEX(N'@', a.user_email) > 1
+          AND LEFT(a.user_email, 7) <> N'system:'
+          AND NOT EXISTS (SELECT 1 FROM @r AS x WHERE x.email = LOWER(a.user_email));
+    ELSE IF @recipient_group IS NOT NULL
         INSERT INTO @r (email)
         SELECT m.user_email
         FROM app.group_membership AS m

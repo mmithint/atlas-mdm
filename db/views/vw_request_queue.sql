@@ -7,7 +7,8 @@
 
      approval_stage      RESPONSIBLE or ACCOUNTABLE while the request waits for a decision, NULL otherwise
      status_group        DECISION_OPEN (NEEDS_VALUE, PENDING_*, RETURNED), IN_FLIGHT (APPROVED, APPLIED, SUBMITTED),
-                         ATTENTION (SAP_MISMATCH, SAP_REJECTED), CLOSED (the rest) - 09 section 4.5
+                         ATTENTION (SAP_MISMATCH, SAP_REJECTED), CLOSED (the rest) - 09 section 4.5; an APPROVED new field
+                         request is CLOSED ("Approved, sent to SAP governance", D-81; APP-12)
      target_label        the label stored at creation; target_* the explicit target (handoff 5.2)
      equipment_tag_number the equipment's Tech ID now (V-09, D-51); NULL for a FLOC request
      source_label        "Rule <id> v<version>", "Field submission", "Manual request", "Correction import",
@@ -28,6 +29,7 @@ SELECT
                                WHEN N'PENDING_ACCOUNTABLE' THEN N'ACCOUNTABLE'
                                ELSE NULL END AS nvarchar(12))                         AS approval_stage,
     CAST(CASE WHEN r.request_status IN (N'NEEDS_VALUE', N'PENDING_RESPONSIBLE', N'PENDING_ACCOUNTABLE', N'RETURNED') THEN N'DECISION_OPEN'
+              WHEN r.request_status = N'APPROVED' AND r.source_type = N'NEW_CHARACTERISTIC' THEN N'CLOSED'
               WHEN r.request_status IN (N'APPROVED', N'APPLIED', N'SUBMITTED') THEN N'IN_FLIGHT'
               WHEN r.request_status IN (N'SAP_MISMATCH', N'SAP_REJECTED') THEN N'ATTENTION'
               ELSE N'CLOSED' END AS nvarchar(14))                                     AS status_group,

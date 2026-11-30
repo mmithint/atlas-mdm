@@ -289,4 +289,20 @@ export type AppFunctionsSchema = {
     input: { requestId: number; valuesJson: string; expectedStatus: string; comment: string; };
     output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { changedCount: number; missingCount: number; };
   };
+  getNewFieldForm: {
+    input: { objectType: string; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { classes: { classCode: string; classDescription: null | string; }[]; };
+  };
+  checkNewFieldName: {
+    input: { name: string; excludeRequestId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { matches: { source: string; matchKind: string; isBlocking: boolean; name: string; description: null | string; className: null | string; classCount: null | number; requestId: null | number; requestRef: null | string; requestStatus: null | string; }[]; };
+  };
+  submitNewField: {
+    input: { objectType: string; proposedName: string; description: string; dataType: string; inputType: string; unit: string; requirement: string; justification: string; notes: string; sampleData: string; classesJson: string; valuesJson: string; requestId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { requestId: null | number; requestRef: null | string; outcome: null | string; };
+  };
+  getNewField: {
+    input: { requestId: number; };
+    output: { ok: boolean; status: string; error: null | string; errorCode: null | number; userId: null | string; timing: { connectMs: number; queryMs: number; totalMs: number; }; } & { header: null | { requestId: number; requestRef: string; requestStatus: string; objectType: string; fieldKind: string; proposedName: string; description: string; dataType: string; inputType: string; unit: null | string; requirement: string; justification: string; notes: null | string; sampleData: null | string; requestedBy: null | string; requestedAtUtc: null | string; canResend: boolean; isSentToGovernance: boolean; }; classes: { classCode: string; classDescription: null | string; inList: boolean; }[]; values: string[]; };
+  };
 };

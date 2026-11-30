@@ -18,6 +18,7 @@
      50165 another decision-open request proposes a different value for the same target
      50149 somebody else changed the request at the same moment
      50167 (APP-7b) a new heater request: it is sent again through app.usp_new_record_submit @request_id (routed again, D-118)
+     50168 (APP-12) a new field request: it is sent again through app.usp_characteristic_request_submit @request_id (D-125)
 
    @reason (MIG-9, REQ-07: "corrects the value or the reason"): when given, replaces the request's reason (at most 400
    characters; the previous one is kept in the event's details). Blank or NULL keeps the reason.
@@ -61,6 +62,8 @@ BEGIN
         THROW 50161, N'That request does not exist.', 1;
     IF EXISTS (SELECT 1 FROM app.change_request AS r WHERE r.request_id = @request_id AND r.source_type = N'NEW_RECORD')
         THROW 50167, N'A new heater request is corrected and sent again from the new heater form (it is routed again, D-118).', 1;
+    IF EXISTS (SELECT 1 FROM app.change_request AS r WHERE r.request_id = @request_id AND r.source_type = N'NEW_CHARACTERISTIC')
+        THROW 50168, N'A new field request is corrected and sent again from the new field form (D-125).', 1;
     IF @status NOT IN (N'RETURNED', N'NEEDS_VALUE')
     BEGIN
         SET @msg = N'The request is ' + @status + N'; only a returned request, or one that needs a value, can be resubmitted.';

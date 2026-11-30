@@ -660,6 +660,45 @@ APP7B_STAGES.update(split_stage(
     ["db/tests/t_new_record.sql", "db/tests/t_request_lifecycle.sql", "db/tests/t_file_register.sql"],
 ))
 
+# APP-7b's SQL ran in Fabric on 29 Nov (PLAN_3.0/08, steps 1 to 3): frozen from APP-12 on, because APP-12 edits files they
+# list (usp_request_decide, usp_request_resubmit, t_app_schema).
+APP7B_FROZEN = True
+
+# APP-12 New field request (29 Nov-). Run app12_0 (counts, any time) -> app12_1 -> app12_2 -> app12_3
+# (PLAN_3.0/your_steps/APP-12.md).
+APP12_DIST = DIST / "app12"
+APP12_STAGES: dict[str, tuple[str, list[str]]] = {
+    "app12_0_counts": (
+        "APP-12 step 0: count K10, HEATING_METHOD's classes in SAP's class list and whether the name exists (D-121, D-124, "
+        "D-127); aggregates only, reads only",
+        ["db/checks/app12_counts.sql"],
+    ),
+    "app12_1_schema": (
+        "APP-12 stage 1: migration 0018 (app.characteristic_request re-created in the client's format, its class and value "
+        "tables), and the schema test",
+        ["db/migrations/0018_characteristic_request.sql", "db/tests/t_app_schema.sql"],
+    ),
+}
+APP12_STAGES.update(split_stage(
+    "app12_2_objects",
+    "APP-12 stage 2: the class list and the 'already exists' check, the new field form, matches, submit and read; only admins "
+    "decide (50146), the resubmit redirect (50168), notifications to the admins, approved new fields closed in the queue; a "
+    "refresh at the end",
+    ["db/procs/fn_characteristic_class_list.sql", "db/procs/fn_characteristic_matches.sql",
+     "db/procs/usp_characteristic_request_form.sql", "db/procs/usp_characteristic_request_matches.sql",
+     "db/procs/usp_notification_enqueue.sql", "db/procs/usp_characteristic_request_submit.sql",
+     "db/procs/usp_characteristic_request_read.sql", "db/views/vw_request_queue.sql", "db/procs/fn_request_actions.sql",
+     "db/procs/usp_request_queue.sql", "db/procs/usp_request_decide.sql", "db/procs/usp_request_resubmit.sql"],
+    tail=["db/maintenance/refresh_app_modules.sql"],
+))
+APP12_STAGES.update(split_stage(
+    "app12_3_tests",
+    "APP-12 stage 3: tests on the seed (rolled back; PASS / FAIL / SKIP and counts only): the new field test, and the earlier "
+    "tests whose objects changed (decide, resubmit, request actions, the queue, notifications; the new heater flow)",
+    ["db/tests/t_characteristic_request.sql", "db/tests/t_request_lifecycle.sql", "db/tests/t_request_approval_rules.sql",
+     "db/tests/t_request_views.sql", "db/tests/t_request_reads.sql", "db/tests/t_new_record.sql"],
+))
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -870,8 +909,14 @@ def main() -> int:
         else:
             outputs += [(APP7A_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                         for stage, (title, sources) in APP7A_STAGES.items()]
-        outputs += [(APP7B_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
-                    for stage, (title, sources) in APP7B_STAGES.items()]
+        if APP7B_FROZEN:
+            if not any(APP7B_DIST.glob("app7b_*.sql")):
+                raise ValueError("APP-7b is frozen but db/dist/app7b/ holds no bundle; restore it from git")
+        else:
+            outputs += [(APP7B_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                        for stage, (title, sources) in APP7B_STAGES.items()]
+        outputs += [(APP12_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in APP12_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

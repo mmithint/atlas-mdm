@@ -280,8 +280,11 @@ export const APPROVED_WAITING_NOTE = `Approved by both stages. ${WAITING_FOR_BUI
  * True for an approved request that is not in gold yet and has no apply problem on record: it waits for the data
  * engineer's build (D-95). An apply that was tried and failed (ERROR, NOT_ELIGIBLE, DEFERRED, STALE) is said otherwise.
  */
-export const waitsForGold = (request: { requestStatus: string; applyOutcome: string | null }): boolean =>
-  request.requestStatus === 'APPROVED' && (request.applyOutcome === null || request.applyOutcome === 'WAITING');
+export const waitsForGold = (request: { requestStatus: string; applyOutcome: string | null; sourceType?: string | null }): boolean =>
+  // APP-12 (D-81): an approved new field request never goes to gold; it is "sent to SAP governance"
+  request.sourceType !== 'NEW_CHARACTERISTIC' &&
+  request.requestStatus === 'APPROVED' &&
+  (request.applyOutcome === null || request.applyOutcome === 'WAITING');
 
 export interface ApplyInfo {
   outcome: string;

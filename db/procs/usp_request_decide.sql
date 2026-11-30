@@ -14,6 +14,7 @@
      50135 @expected_status given and the request has moved on (the screen is out of date)
      50136 REJECT and RETURN need a comment
      50141 not an active member of the group the request was routed to for this stage (an admin is exempt)
+     50146 (APP-12, D-126) a new field request (NEW_CHARACTERISTIC) and the person is not an admin
      50142 no role of the person has the stage's flag with a scope that covers the profit centre (an admin is exempt)
      50144 APPROVE blocked by a FAILED approval check (app.fn_request_checks rows 1 to 5; NOT_CHECKED does not block; a
            stale request can still be REJECTED or RETURNED)
@@ -98,6 +99,9 @@ BEGIN
     DECLARE @is_member bit, @has_flag bit, @is_admin bit;
     SELECT @is_member = e.is_group_member, @has_flag = e.has_flag_in_scope, @is_admin = e.is_admin
     FROM app.fn_stage_eligibility(@actor, @stage, @grp, @pc) AS e;
+    /* APP-12 (D-126): only an admin decides a new field request, whatever the person's groups and roles */
+    IF @source = N'NEW_CHARACTERISTIC' AND ISNULL(@is_admin, 0) = 0
+        THROW 50146, N'Only an admin may decide a new field request.', 1;
     IF ISNULL(@is_admin, 0) = 0 AND @is_member = 0
     BEGIN
         SET @msg = N'You are not an active member of the group for this stage (' + ISNULL(@grp, N'none') + N').';

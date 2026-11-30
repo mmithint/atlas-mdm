@@ -96,10 +96,11 @@ BEGIN
     CROSS APPLY
     (
         SELECT
+            -- APP-12 (D-126): a new field request waits only in the admins' queues (a group named ADMINS gives no right)
             CAST(CASE WHEN q.request_status = N'PENDING_RESPONSIBLE'
-                       AND (@is_admin = 1 OR EXISTS (SELECT 1 FROM @g AS g WHERE g.group_key = q.responsible_group)) THEN 1 ELSE 0 END AS bit) AS in_resp,
+                       AND (@is_admin = 1 OR (q.source_type <> N'NEW_CHARACTERISTIC' AND EXISTS (SELECT 1 FROM @g AS g WHERE g.group_key = q.responsible_group))) THEN 1 ELSE 0 END AS bit) AS in_resp,
             CAST(CASE WHEN q.request_status = N'PENDING_ACCOUNTABLE'
-                       AND (@is_admin = 1 OR EXISTS (SELECT 1 FROM @g AS g WHERE g.group_key = q.accountable_group)) THEN 1 ELSE 0 END AS bit) AS in_acc,
+                       AND (@is_admin = 1 OR (q.source_type <> N'NEW_CHARACTERISTIC' AND EXISTS (SELECT 1 FROM @g AS g WHERE g.group_key = q.accountable_group))) THEN 1 ELSE 0 END AS bit) AS in_acc,
             CAST(CASE WHEN q.request_status NOT IN (N'RETURNED', N'NEEDS_VALUE') THEN 0
                       WHEN (q.return_recipient_type = N'USER' AND LOWER(q.return_recipient) = @actor)
                         OR (q.return_recipient_type = N'GROUP' AND EXISTS (SELECT 1 FROM @g AS g WHERE g.group_key = q.return_recipient)) THEN 1

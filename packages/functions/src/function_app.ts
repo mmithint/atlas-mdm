@@ -74,6 +74,16 @@ import {
   type SubmitNewRecordResult,
 } from './new-record.js';
 import {
+  runNewField,
+  runNewFieldForm,
+  runNewFieldMatches,
+  runSubmitNewField,
+  type NewFieldFormResult,
+  type NewFieldMatchesResult,
+  type NewFieldResult,
+  type SubmitNewFieldResult,
+} from './new-field.js';
+import {
   runEquipmentDetail,
   runEquipmentSearch,
   runFlocDetail,
@@ -858,6 +868,60 @@ udf.func(
     ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
   ): Promise<CompleteNewRecordResult> =>
     runCompleteNewRecord({ requestId, valuesJson, expectedStatus, comment }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// APP-12 New field request (new-field.ts; PLAN_3.0/11 section 7). Every rule is in the procedures
+// (usp_characteristic_request_*, fn_characteristic_*); the caller comes from the verified token. Write: submitNewField.
+// Decisions use decideRequest like every request; only admins may (50146, D-126).
+// NFR-01, D-124: SAP's class list for EQUIPMENT (class type 002) or FLOC (003).
+udf.func(
+  'getNewFieldForm',
+  async (objectType: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewFieldFormResult> =>
+    runNewFieldForm(objectType, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// NFR-02, D-127: "does it already exist?" while typing. excludeRequestId: the returned request being corrected (0 = none).
+udf.func(
+  'checkNewFieldName',
+  async (name: string, excludeRequestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewFieldMatchesResult> =>
+    runNewFieldMatches({ name, excludeRequestId }, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
+  []
+);
+
+// NFR-03, D-125: submit, or send a returned one again (requestId > 0). Lists are JSON lists of texts.
+udf.func(
+  'submitNewField',
+  async (
+    objectType: string,
+    proposedName: string,
+    description: string,
+    dataType: string,
+    inputType: string,
+    unit: string,
+    requirement: string,
+    justification: string,
+    notes: string,
+    sampleData: string,
+    classesJson: string,
+    valuesJson: string,
+    requestId: number,
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>
+  ): Promise<SubmitNewFieldResult> =>
+    runSubmitNewField(
+      { objectType, proposedName, description, dataType, inputType, unit, requirement, justification, notes, sampleData, classesJson, valuesJson, requestId },
+      await trustedAccessToken(ctx),
+      () => ctx.Tokens.Sql
+    ),
+  []
+);
+
+// NFR-05: the proposed definition of one new field request, and whether the caller may correct and send it again.
+udf.func(
+  'getNewField',
+  async (requestId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<NewFieldResult> =>
+    runNewField(requestId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),
   []
 );
 

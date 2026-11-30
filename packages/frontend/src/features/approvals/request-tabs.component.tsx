@@ -441,7 +441,10 @@ function AuditPanel({ view }: { view: RequestView }) {
   const { request, route } = view;
   const events = [...view.events].sort((a, b) => a.eventId - b.eventId);
   // D-95: an approved request with no apply on record waits for the data engineer's build.
-  const apply = applyWording(waitsForGold(request) ? 'WAITING' : request.applyOutcome);
+  const apply =
+    request.sourceType === 'NEW_CHARACTERISTIC'
+      ? { tone: 'neutral' as const, text: 'Never applied in the golden record: a new field request is sent to SAP governance once approved.' }
+      : applyWording(waitsForGold(request) ? 'WAITING' : request.applyOutcome);
 
   return (
     <div className="space-y-400">

@@ -7,6 +7,8 @@ import { button, card } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { errorText } from '@/lib/act-answer';
 
+import { NewFieldPanel } from '../new-field/new-field-panel';
+import { SENT_TO_GOVERNANCE_NOTE } from '../new-field/new-field-model';
 import { NewRecordPanel } from '../new-heater/new-record-panel';
 
 import { DecisionPanel } from './decision-panel.component';
@@ -99,6 +101,8 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
   const { request } = view;
   const open = !isClosed(request.requestStatus);
   const newRecord = request.sourceType === 'NEW_RECORD';
+  // APP-12: a new field request (D-81): its definition instead of current -> proposed; approved = sent to SAP governance
+  const newField = request.sourceType === 'NEW_CHARACTERISTIC';
   const age = open ? ageText(request.ageHours) : null;
 
   return (
@@ -133,7 +137,13 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
       </header>
 
       {/* D-95: approved, waiting for the data engineer's build. Not repeated while the decision banner says it. */}
-      {waitsForGold(request) && banner === null ? (
+      {newField && request.requestStatus === 'APPROVED' ? (
+        <p role="note" className="flex items-start gap-300 rounded-lg border border-success-border bg-success px-400 py-300 text-300 text-success-foreground">
+          <CircleCheck aria-hidden="true" className="icon-size-300 mt-100 shrink-0" />
+          <span>{SENT_TO_GOVERNANCE_NOTE}</span>
+        </p>
+      ) : null}
+      {!newField && waitsForGold(request) && banner === null ? (
         <p role="note" className="flex items-start gap-300 rounded-lg border border-success-border bg-success px-400 py-300 text-300 text-success-foreground">
           <Clock aria-hidden="true" className="icon-size-300 mt-100 shrink-0" />
           <span>{APPROVED_WAITING_NOTE}</span>
@@ -147,7 +157,7 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
         returnCandidates={view.returnCandidates}
         onDone={onDone}
         approveBlockedNote={newRecord && request.requestStatus === 'PENDING_ACCOUNTABLE' && missing.length > 0 ? `Complete "Details for SAP" first: ${missing.join(', ')}.` : null}
-        resubmitHref={newRecord ? hrefFor('/new-heater', { request: request.requestId }) : null}
+        resubmitHref={newRecord ? hrefFor('/new-heater', { request: request.requestId }) : newField ? hrefFor('/new-field', { request: request.requestId }) : null}
       />
 
       {newRecord ? (
@@ -161,6 +171,8 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
           }}
         />
       ) : null}
+
+      {newField ? <NewFieldPanel requestId={requestId} version={`${request.requestStatus}|${panelVersion}`} /> : null}
 
       <RequestTabs view={view} checks={checks} onRecheck={onRecheck} />
     </>

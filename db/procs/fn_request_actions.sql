@@ -15,7 +15,8 @@
 
      stage                   RESPONSIBLE or ACCOUNTABLE while the request waits for a decision, else NULL
      can_decide              waits for a decision AND the person is eligible for the stage (app.fn_stage_eligibility)
-     decide_blocked_reason   why not (the words of app.usp_request_decide's refusals), NULL when allowed
+     decide_blocked_reason   why not (the words of app.usp_request_decide's refusals), NULL when allowed; a new field
+                             request and the person is not an admin: "Only an admin may decide a new field request." (APP-12)
      can_approve             the same as can_decide (one person may approve both stages, Q-479)
      approve_blocked_reason  the decide reason
      decided_as              GROUP_MEMBER or ADMIN when can_decide, else NULL
@@ -87,6 +88,8 @@ RETURN
                          THEN N'Sign in as a person to decide.'
                      WHEN st.stage IS NULL
                          THEN N'The request is ' + r.request_status + N'; only a request that waits for a decision can be decided.'
+                     WHEN r.source_type = N'NEW_CHARACTERISTIC' AND ISNULL(el.is_admin, 0) = 0
+                         THEN N'Only an admin may decide a new field request.'
                      WHEN el.is_eligible = 1
                          THEN NULL
                      WHEN el.is_group_member = 0
