@@ -187,6 +187,10 @@ export const criteriaKey = (c: QueueCriteria): string =>
 export const hasFilters = (c: QueueCriteria): boolean =>
   c.profitCenter !== '' || c.target !== '' || c.ruleId !== '' || c.sapStatus !== '' || c.heatersOnly || c.minAgeHours > 0 || c.noteOnly;
 
+/** How many filters are applied (the tab and the page size are not filters), for the badge on the Filters button. */
+export const filterCount = (c: QueueCriteria): number =>
+  [c.profitCenter !== '', c.target !== '', c.ruleId !== '', c.sapStatus !== '', c.heatersOnly, c.minAgeHours > 0, c.noteOnly].filter(Boolean).length;
+
 /** The same tab and page size with no filter. */
 export const withoutFilters = (c: QueueCriteria): QueueCriteria => ({
   ...c,

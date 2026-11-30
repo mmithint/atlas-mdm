@@ -1,5 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
-
 import { hrefFor } from '@/app/router';
 import { ErrorState, LoadingState } from '@/components/states';
 import { useLoad } from '@/hooks/use-load';
@@ -18,12 +16,6 @@ export function NewHeaterPage({ resendText }: { resendText: string | null }) {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-400 p-400">
-      <nav aria-label="Breadcrumb">
-        <a className="inline-flex items-center gap-100 text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/equipment')}>
-          <ArrowLeft aria-hidden="true" className="icon-size-200" />
-          Equipment search
-        </a>
-      </nav>
       <header>
         <h1 className="text-600 font-semibold">{resendId !== null ? 'Correct and send again' : 'New heater request'}</h1>
         <p className="text-300 text-muted-foreground">

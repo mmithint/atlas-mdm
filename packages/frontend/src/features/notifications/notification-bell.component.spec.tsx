@@ -148,6 +148,36 @@ describe('Notification bell', () => {
     expect(screen.queryByRole('region', { name: 'Your notifications' })).toBeNull();
   });
 
+  it('can sit at the foot of the menu: labelled when the menu is expanded, with the count beside the label', async () => {
+    fetchNotifications.mockResolvedValue({ unreadCount: 3, items: [item(1)] });
+    render(<NotificationBell refreshKey="/" placement="sidebar" showLabel />);
+    const trigger = await screen.findByRole('button', { name: 'Notifications, 3 unread' });
+    expect(trigger).toHaveTextContent('Notifications');
+    expect(trigger).toHaveTextContent('3');
+    expect(trigger.querySelector('.absolute')).toBeNull(); // the count is in the row, not floating over the bell
+
+    fireEvent.click(trigger);
+    // Beside the menu, not under the bell: there is no room under it.
+    const popover = screen.getByRole('region', { name: 'Your notifications' });
+    expect(popover).toHaveClass('md:left-full');
+    expect(popover).not.toHaveClass('top-full');
+  });
+
+  it('is only the bell, with the count on it, when the menu is folded', async () => {
+    fetchNotifications.mockResolvedValue({ unreadCount: 2, items: [] });
+    render(<NotificationBell refreshKey="/" placement="sidebar" showLabel={false} />);
+    const trigger = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
+    expect(trigger.textContent).toBe('2');
+    expect(trigger.querySelector('.absolute')).not.toBeNull();
+  });
+
+  it('opens under the bell by default, as in a header', async () => {
+    fetchNotifications.mockResolvedValue({ unreadCount: 0, items: [] });
+    render(<NotificationBell refreshKey="/" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications' }));
+    expect(screen.getByRole('region', { name: 'Your notifications' })).toHaveClass('top-full');
+  });
+
   it('lists a notification without a request as plain text', async () => {
     fetchNotifications.mockResolvedValue({ unreadCount: 1, items: [item(1, { requestId: null, requestRef: null, title: 'Welcome' })] });
     render(<NotificationBell refreshKey="/" />);

@@ -16,16 +16,36 @@ type Settled =
   | { request: string; ok: false; message: string };
 
 /**
- * The bell in the app header (APP-4 step 4): how many in-app notifications are waiting, and the newest few.
+ * Where the pop-up opens. In a header it drops under the bell. At the foot of the navigation rail there is no room
+ * below, so it opens beside the rail, level with the bell; on a phone the rail is a drawer and the pop-up is a sheet
+ * along the foot of it.
+ */
+const POPOVER = {
+  header: 'absolute right-0 top-full mt-100 w-screen max-w-sm',
+  sidebar: 'fixed inset-x-400 bottom-400 md:absolute md:inset-x-auto md:bottom-0 md:left-full md:ml-300 md:w-screen md:max-w-sm',
+} as const;
+
+/**
+ * The bell (APP-4 step 4): how many in-app notifications are waiting, and the newest few. It sits at the foot of the
+ * navigation rail (`placement="sidebar"`) or in a header.
  *
  * It loads when the app opens, every time the popover opens, and whenever `refreshKey` changes (the shell passes
  * the current page, so the count follows a decision made on another page). Older data stays on screen while a
- * reload runs, and a failed load is a quiet line inside the popover: the bell never blocks the header.
+ * reload runs, and a failed load is a quiet line inside the popover: the bell never blocks the page.
  *
  * There is NO "mark as read" yet (it comes with the notifications page, APP-8). So the number means "not yet
  * marked as read", it does not go down by itself, and the popover says so instead of pretending it can be cleared.
  */
-export function NotificationBell({ refreshKey }: { refreshKey: string }) {
+export function NotificationBell({
+  refreshKey,
+  placement = 'header',
+  showLabel = false,
+}: {
+  refreshKey: string;
+  placement?: keyof typeof POPOVER;
+  /** Write "Notifications" beside the bell (the expanded rail). Without it only the bell shows, with the count on it. */
+  showLabel?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(0);
   const [settled, setSettled] = useState<Settled | null>(null);
@@ -78,13 +98,21 @@ export function NotificationBell({ refreshKey }: { refreshKey: string }) {
           if (!open) setOpened((n) => n + 1);
           setOpen(!open);
         }}
-        className="relative rounded-md p-200 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={clsx(
+          'relative inline-flex items-center gap-200 rounded-md p-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          placement === 'sidebar' ? 'hover:bg-sidebar-accent' : 'hover:bg-accent',
+          showLabel && 'w-full text-300'
+        )}
       >
-        <Bell aria-hidden="true" className="icon-size-300" />
+        <Bell aria-hidden="true" className="icon-size-300 shrink-0" />
+        {showLabel ? <span className="flex-1 text-left">Notifications</span> : null}
         {unread > 0 ? (
           <span
             aria-hidden="true"
-            className="absolute -right-100 -top-100 min-w-500 rounded-full bg-sidebar-active px-100 text-center text-200 font-bold leading-none text-foreground"
+            className={clsx(
+              'min-w-500 rounded-full bg-sidebar-active px-100 text-center text-200 font-bold leading-none text-foreground',
+              showLabel ? 'py-100' : 'absolute -right-100 -top-100'
+            )}
           >
             {unread > 99 ? '99+' : unread}
           </span>
@@ -95,7 +123,7 @@ export function NotificationBell({ refreshKey }: { refreshKey: string }) {
         <div
           role="region"
           aria-label="Your notifications"
-          className="absolute right-0 top-full z-40 mt-100 w-screen max-w-sm rounded-lg border border-border bg-popover text-popover-foreground shadow-elevated"
+          className={clsx('z-50 rounded-lg border border-border bg-popover text-popover-foreground shadow-elevated', POPOVER[placement])}
         >
           <div className="border-b border-border px-300 py-200">
             <p className="text-300 font-semibold">Notifications</p>

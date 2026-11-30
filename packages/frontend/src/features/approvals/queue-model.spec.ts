@@ -10,6 +10,7 @@ import {
   criteriaFromQuery,
   criteriaKey,
   facetOptions,
+  filterCount,
   hasFilters,
   applyNote,
   isWaiting,
@@ -139,6 +140,13 @@ describe('criteria and the address', () => {
     for (const q of ['pc=X', 'target=X', 'rule=X', 'sap=X', 'heaters=1', 'age=24', 'note=1']) expect(hasFilters(criteria(q))).toBe(true);
     const cleared = withoutFilters(criteria('tab=RETURNED&size=50&pc=X&target=Y&rule=Z&sap=S&heaters=1&age=24&note=1'));
     expect(cleared).toMatchObject({ tab: 'RETURNED', pageSize: 50, profitCenter: '', target: '', ruleId: '', sapStatus: '', heatersOnly: false, minAgeHours: 0, noteOnly: false });
+  });
+
+  it('count the filters that are on, not the tab or the page size', () => {
+    expect(filterCount(criteria('tab=RETURNED&size=50'))).toBe(0);
+    expect(filterCount(criteria('pc=X&heaters=1'))).toBe(2);
+    expect(filterCount(criteria('tab=RETURNED&pc=X&target=Y&rule=Z&sap=S&heaters=1&age=24&note=1'))).toBe(7);
+    expect(filterCount(criteria('tab=IN_SAP_FLOW&age=72'))).toBe(0); // an age that means nothing there is dropped
   });
 
   it('start another tab with no filter, because the filter choices belong to the tab\'s own rows', () => {

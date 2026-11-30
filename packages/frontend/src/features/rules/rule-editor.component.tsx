@@ -1,7 +1,6 @@
-import { ArrowLeft } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 
-import { hrefFor, navigate } from '@/app/router';
+import { navigate } from '@/app/router';
 import { useRegisteredProfile } from '@/app/profile.context';
 import { ErrorState, LoadingState } from '@/components/states';
 import { badge, button, card, input } from '@/components/ui';
@@ -71,15 +70,6 @@ export function RuleEditor({ ruleId, myGroups }: { ruleId: string | null; myGrou
 
   return (
     <div className="space-y-400">
-      <nav aria-label="Breadcrumb">
-        <a
-          className="inline-flex items-center gap-100 text-300 font-medium text-brand-foreground underline-offset-2 hover:underline"
-          href={hrefFor(ruleId === null ? '/rules' : `/rules/${encodeURIComponent(ruleId)}`)}
-        >
-          <ArrowLeft aria-hidden="true" className="icon-size-200" />
-          {ruleId === null ? 'Rules' : ruleId}
-        </a>
-      </nav>
       {state.status === 'loading' ? <LoadingState rows={6} label="Loading the rule" /> : null}
       {state.status === 'error' ? <ErrorState title="The rule could not be loaded" message={state.message} onRetry={state.retry} /> : null}
       {state.status === 'ready' ? (

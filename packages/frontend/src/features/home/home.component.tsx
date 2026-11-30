@@ -19,7 +19,6 @@ export function Home() {
   const profile = useRegisteredProfile();
   const load = useLoad('home', loadHomeSummary);
   const name = profile?.displayName || profile?.email || 'there';
-  const roles = profile?.roles ?? [];
 
   return (
     <div className="space-y-600">

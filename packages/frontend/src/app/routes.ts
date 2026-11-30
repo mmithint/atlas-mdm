@@ -265,3 +265,64 @@ export function routeById(id: ScreenId): RouteDef {
   if (!found) throw new Error(`Unknown route ${id}`);
   return found;
 }
+
+/**
+ * A page reached from another one sits under it: the breadcrumb lists the whole chain, and the menu highlights the
+ * first link of it (a heater's page lights up "Equipment", a rule's editor lights up "Rules").
+ */
+export const PARENT_SCREEN: Partial<Record<ScreenId, ScreenId>> = {
+  request: 'approvals',
+  'equipment-detail': 'equipment',
+  'new-heater': 'equipment',
+  'new-field': 'equipment',
+  rule: 'rules',
+  'rule-new': 'rules',
+  'rule-edit': 'rule',
+};
+
+/**
+ * Screens that use the whole width of the page area, so they grow when the menu folds to a strip: lists and wide tables.
+ * Every other screen keeps a readable maximum width.
+ */
+export const FULL_WIDTH_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['home', 'equipment', 'equipment-detail', 'approvals', 'request', 'field']);
+
+/** A screen's ancestors from the top down, ending with the screen itself. */
+function lineage(id: ScreenId): RouteDef[] {
+  const chain: RouteDef[] = [];
+  for (let next: ScreenId | undefined = id; next !== undefined; next = PARENT_SCREEN[next]) chain.unshift(routeById(next));
+  return chain;
+}
+
+/** The menu entry that stands for a screen: the screen itself, or the top of the chain it hangs under. */
+export const menuScreenOf = (id: ScreenId): ScreenId => lineage(id)[0]?.id ?? id;
+
+/**
+ * The address a pattern stands for, with its `:name` parts filled from the current page's parameters
+ * (`/rules/:id` with `{ id: 'a b' }` gives `/rules/a%20b`). Null when a parameter is missing.
+ */
+export function pathFor(pattern: string, params: Record<string, string>): string | null {
+  const parts: string[] = [];
+  for (const part of splitPath(pattern)) {
+    if (!part.startsWith(':')) {
+      parts.push(part);
+      continue;
+    }
+    const value = params[part.slice(1)];
+    if (value === undefined) return null;
+    parts.push(encodeURIComponent(value));
+  }
+  return `/${parts.join('/')}`;
+}
+
+/** One step of the breadcrumb; `path` is null when the step cannot be linked to. */
+export interface Crumb {
+  route: RouteDef;
+  path: string | null;
+}
+
+/** The way to a screen from Home: Home, each parent the screen hangs under, then the screen itself. */
+export function breadcrumbOf(id: ScreenId, params: Record<string, string> = {}): Crumb[] {
+  const chain = lineage(id);
+  const steps = id === 'home' ? chain : [routeById('home'), ...chain];
+  return steps.map((route) => ({ route, path: pathFor(route.pattern, params) }));
+}

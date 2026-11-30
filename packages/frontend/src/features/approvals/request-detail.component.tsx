@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleCheck, Clock, TriangleAlert, X } from 'lucide-react';
+import { CircleCheck, Clock, TriangleAlert, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 
 import { hrefFor } from '@/app/router';
@@ -30,13 +30,6 @@ export function RequestDetail({ idText }: { idText: string }) {
 
   return (
     <div className="space-y-400">
-      <nav aria-label="Breadcrumb">
-        <a className="inline-flex items-center gap-100 text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/approvals')}>
-          <ArrowLeft aria-hidden="true" className="icon-size-200" />
-          Approvals
-        </a>
-      </nav>
-
       {state.status === 'loading' ? <LoadingState rows={6} label="Loading the request" /> : null}
       {state.status === 'error' ? (
         <ErrorState title="The request could not be loaded" message={state.message} onRetry={state.retry} />

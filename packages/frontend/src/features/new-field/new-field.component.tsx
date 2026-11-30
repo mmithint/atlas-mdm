@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleCheck, Send } from 'lucide-react';
+import { CircleCheck, Send } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 
@@ -39,12 +39,6 @@ export function NewFieldPage({ resendText }: { resendText: string | null }) {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-400 p-400">
-      <nav aria-label="Breadcrumb">
-        <a className="inline-flex items-center gap-100 text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/equipment')}>
-          <ArrowLeft aria-hidden="true" className="icon-size-200" />
-          Equipment search
-        </a>
-      </nav>
       <header>
         <h1 className="text-600 font-semibold">{resendId !== null ? 'Correct and send again' : 'New field request'}</h1>
         <p className="text-300 text-muted-foreground">

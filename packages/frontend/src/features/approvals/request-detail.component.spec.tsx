@@ -41,7 +41,9 @@ describe('the page', () => {
     expect(screen.getByTitle('Equipment number')).toHaveTextContent('SYN-EQ-0007');
     expect(screen.getByTitle('Functional location')).toHaveTextContent('SYN-FL-0007');
     expect(screen.getByTitle('Gold column this changes')).toHaveTextContent('manufacturer');
-    expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '#/approvals');
+    // The way back to the list is the breadcrumb the app frame puts above every page (Home > Approvals > Request).
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Approvals' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Open the equipment' })).toHaveAttribute('href', '#/equipment/-7');
   });
 

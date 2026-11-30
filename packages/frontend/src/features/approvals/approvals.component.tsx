@@ -1,5 +1,5 @@
-import { ArrowRight, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { ArrowRight, Camera, ChevronLeft, ChevronRight, ListFilter, X } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { hrefFor, navigate } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -20,15 +20,14 @@ import {
   criteriaFromQuery,
   criteriaKey,
   facetOptions,
+  filterCount,
   hasFilters,
   noteView,
   orderedSelection,
   pruneSelection,
   queryFromCriteria,
-  rangeText,
   selectableIds,
   sourceView,
-  statusView,
   switchTab,
   tabById,
   timeView,
@@ -89,6 +88,15 @@ export function Approvals() {
 
   const [dialog, setDialog] = useState<Dialog>({ kind: 'none' });
 
+  // The filters live in a panel the Filters button opens; closing it returns focus to that button.
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelId = useId();
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const closePanel = () => {
+    setPanelOpen(false);
+    filterButton.current?.focus();
+  };
+
   const go = (next: QueueCriteria) => navigate('/approvals', queryFromCriteria(next));
   const select = (id: TabId) => go(switchTab(criteria, id));
 
@@ -108,87 +116,70 @@ export function Approvals() {
         </p> */}
       </header>
 
-      {/* Look of the mock-up kit (UI-1, D-104): the table edge to edge in the card, the pager in a footer bar. */}
-      <section aria-label="Requests" className={`${card} overflow-hidden`}>
-        <TabStrip active={tab} counts={known?.counts ?? null} onSelect={select} />
-
-        <div role="tabpanel" id={PANEL_ID} aria-labelledby={`tab-${tab.id}`}>
-          <Filters criteria={criteria} facets={known?.facets ?? []} onChange={go} />
-
-          <div className="flex flex-wrap items-center justify-between gap-300 border-b border-border px-400 py-300">
-            <p className="text-300" aria-live="polite">
-              {state.status === 'loading' ? 'Loading…' : null}
-              {state.status === 'ready'
-                ? `Showing ${rangeText(pageIndex * criteria.pageSize, state.data.rows.length, state.data.totalMatches)}`
-                : null}
-            </p>
-            <div className="flex flex-wrap items-center gap-300">
-              {tab.pending ? (
-                <>
-                  {selected.size > 0 ? <span className="text-200 text-muted-foreground">{selected.size} selected</span> : null}
-                  <button
-                    type="button"
-                    className={button.primary}
-                    disabled={selected.size === 0}
-                    onClick={() => setDialog({ kind: 'confirm', ids: orderedSelection(selected, rows) })}
-                  >
-                    Bulk approve ({selected.size})
-                  </button>
-                </>
-              ) : null}
-              <label className="flex items-center gap-200 whitespace-nowrap text-200 text-muted-foreground">
-                <select
-                  className={`${input} w-auto py-100`}
-                  value={criteria.pageSize}
-                  onChange={(event) => go({ ...criteria, pageSize: Number(event.target.value) })}
-                >
-                  {PAGE_SIZES.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
+      {/* Look of the mock-up kit (UI-1, D-104): the list and the Filters panel side by side on a large screen, the panel over the page on a smaller one. */}
+      <div className="lg:flex lg:items-start lg:gap-400">
+        <section aria-label="Requests" className={`${card} overflow-hidden lg:min-w-0 lg:flex-1`}>
+          {/* The tabs and the actions share one row; the row owns the rule under them, the tabs stretch to its height. */}
+          <div className="flex flex-wrap items-stretch gap-x-200 border-b border-border pr-300">
+            <TabStrip active={tab} counts={known?.counts ?? null} onSelect={select} />
+            <div className="self-center py-300">
+              <QueueActions
+                criteria={criteria}
+                filterButton={filterButton}
+                filters={{ open: panelOpen, panelId, onToggle: () => (panelOpen ? closePanel() : setPanelOpen(true)) }}
+                bulk={
+                  tab.pending
+                    ? { selectedCount: selected.size, onApprove: () => setDialog({ kind: 'confirm', ids: orderedSelection(selected, rows) }) }
+                    : null
+                }
+              />
             </div>
           </div>
-
-          <div>
-            {state.status === 'loading' ? (
-              <div className="p-400">
-                <LoadingState rows={8} label="Loading requests" />
-              </div>
-            ) : null}
-            {state.status === 'error' ? (
-              <div className="p-400">
-                <ErrorState title="The requests could not be loaded" message={state.message} onRetry={state.retry} />
-              </div>
-            ) : null}
-            {state.status === 'ready' && state.data.rows.length === 0 ? (
-              <div className="p-400">
-                <NothingHere tab={tab} filtered={hasFilters(criteria)} onClear={() => go(withoutFilters(criteria))} />
-              </div>
-            ) : null}
-            {state.status === 'ready' && state.data.rows.length > 0 ? (
-              <>
-                <RequestTable
-                  rows={state.data.rows}
-                  selectable={tab.pending}
-                  selected={selected}
-                  onToggle={(id) => setSelection({ key: requestKey, ids: toggleId(selected, id) })}
-                  onToggleAll={() => setSelection({ key: requestKey, ids: toggleAll(selected, state.data.rows) })}
-                />
-                <Pager
-                  page={pageIndex + 1}
-                  hasPrevious={pageIndex > 0}
-                  hasNext={state.data.hasMore}
-                  onPrevious={() => setPageState({ key, index: Math.max(0, pageIndex - 1) })}
-                  onNext={() => setPageState({ key, index: pageIndex + 1 })}
-                />
-              </>
-            ) : null}
+  
+          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`tab-${tab.id}`}>
+            <div>
+              {state.status === 'loading' ? (
+                <div className="p-400">
+                  <LoadingState rows={8} label="Loading requests" />
+                </div>
+              ) : null}
+              {state.status === 'error' ? (
+                <div className="p-400">
+                  <ErrorState title="The requests could not be loaded" message={state.message} onRetry={state.retry} />
+                </div>
+              ) : null}
+              {state.status === 'ready' && state.data.rows.length === 0 ? (
+                <div className="p-400">
+                  <NothingHere tab={tab} filtered={hasFilters(criteria)} onClear={() => go(withoutFilters(criteria))} />
+                </div>
+              ) : null}
+              {state.status === 'ready' && state.data.rows.length > 0 ? (
+                <>
+                  <RequestTable
+                    rows={state.data.rows}
+                    selectable={tab.pending}
+                    selected={selected}
+                    onToggle={(id) => setSelection({ key: requestKey, ids: toggleId(selected, id) })}
+                    onToggleAll={() => setSelection({ key: requestKey, ids: toggleAll(selected, state.data.rows) })}
+                  />
+                  <Pager
+                    page={pageIndex + 1}
+                    hasPrevious={pageIndex > 0}
+                    hasNext={state.data.hasMore}
+                    pageSize={criteria.pageSize}
+                    onPrevious={() => setPageState({ key, index: Math.max(0, pageIndex - 1) })}
+                    onNext={() => setPageState({ key, index: pageIndex + 1 })}
+                    onPageSize={(size) => go({ ...criteria, pageSize: size })}
+                  />
+                </>
+              ) : null}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+        {panelOpen ? (
+          <FilterPanel id={panelId} criteria={criteria} facets={known?.facets ?? []} onChange={go} onClose={closePanel} />
+        ) : null}
+      </div>
 
       {dialog.kind === 'confirm' ? (
         <BulkConfirmDialog
@@ -231,7 +222,7 @@ function TabStrip({
   };
 
   return (
-    <div role="tablist" aria-label="Request queues" onKeyDown={onKeyDown} className="flex flex-wrap gap-100 border-b border-border px-300 pt-200">
+    <div role="tablist" aria-label="Request queues" onKeyDown={onKeyDown} className="flex flex-1 flex-wrap px-200">
       {QUEUE_TABS.map((t) => {
         const isActive = t.id === active.id;
         const count = counts ? counts[t.countKey] : null;
@@ -247,8 +238,8 @@ function TabStrip({
             onClick={() => onSelect(t.id)}
             className={
               isActive
-                ? '-mb-px inline-flex items-center gap-200 border-b-2 border-ring px-300 py-200 text-300 font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                : 'inline-flex items-center gap-200 border-b-2 border-transparent px-300 py-200 text-300 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                ? '-mb-px inline-flex items-center gap-100 border-b-2 border-ring px-200 py-200 text-300 font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                : 'inline-flex items-center gap-100 border-b-2 border-transparent px-200 py-200 text-300 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
             }
           >
             {t.label}
@@ -260,8 +251,107 @@ function TabStrip({
   );
 }
 
-// ---- filters ----------------------------------------------------------------------------
+// ---- actions and filters ----------------------------------------------------------------
 
+/** The Filters button (it opens the panel) and, on the tabs where a person acts, the bulk approval, side by side in one row. */
+function QueueActions({
+  criteria,
+  filterButton,
+  filters,
+  bulk,
+}: {
+  criteria: QueueCriteria;
+  /** The Filters button, so focus can return to it when the panel closes. */
+  filterButton: RefObject<HTMLButtonElement | null>;
+  filters: { open: boolean; panelId: string; onToggle: () => void };
+  /** Null on a tab with nothing to approve. */
+  bulk: { selectedCount: number; onApprove: () => void } | null;
+}) {
+  const applied = filterCount(criteria);
+  return (
+    <div className="flex flex-row flex-wrap items-center gap-300">
+      <button
+        ref={filterButton}
+        type="button"
+        className={button.small}
+        aria-expanded={filters.open}
+        aria-controls={filters.open ? filters.panelId : undefined}
+        aria-label={applied > 0 ? `Filters, ${applied} applied` : undefined}
+        onClick={filters.onToggle}
+      >
+        <ListFilter aria-hidden="true" className="icon-size-200" />
+        Filters
+        {applied > 0 ? (
+          <span aria-hidden="true" className={badge.info}>
+            {applied}
+          </span>
+        ) : null}
+      </button>
+      {bulk ? (
+        <>
+          {bulk.selectedCount > 0 ? <span className="text-200 text-muted-foreground">{bulk.selectedCount} selected</span> : null}
+          <button type="button" className={button.primary} disabled={bulk.selectedCount === 0} onClick={bulk.onApprove}>
+            Bulk approve ({bulk.selectedCount})
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The Filters panel: beside the list on a large screen, over the page (with a mask behind it) on a smaller one.
+ * One element for both, so the controls inside keep their state when the window is resized. Escape and the
+ * close button shut it; the page opens it again from the Filters button.
+ */
+function FilterPanel({
+  id,
+  criteria,
+  facets,
+  onChange,
+  onClose,
+}: {
+  id: string;
+  criteria: QueueCriteria;
+  facets: QueuePage['facets'];
+  onChange: (next: QueueCriteria) => void;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      {/* A mouse way out only: the close button and Escape are the keyboard's. */}
+      <div aria-hidden="true" className="fixed inset-0 z-20 bg-mask lg:hidden" onClick={onClose} />
+      <aside
+        id={id}
+        aria-label="Filters"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+        className={`${card} fixed inset-y-0 right-0 z-30 flex w-full flex-col overflow-hidden shadow-elevated max-lg:max-w-sm lg:static lg:z-auto lg:w-filter-panel lg:shrink-0 lg:shadow-none`}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-300 border-b border-border px-400 py-300">
+          <h2 className="flex items-center gap-200 text-400 font-semibold">
+            <ListFilter aria-hidden="true" className="icon-size-300 text-muted-foreground" />
+            Filters
+          </h2>
+          <button
+            type="button"
+            aria-label="Close the filters"
+            className="rounded-md p-100 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={onClose}
+          >
+            <X aria-hidden="true" className="icon-size-300" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-400">
+          <Filters criteria={criteria} facets={facets} onChange={onChange} />
+        </div>
+      </aside>
+    </>
+  );
+}
+
+/** The filter controls, one under the other. Their labels, choices and behaviour are the page's own and unchanged. */
 function Filters({
   criteria,
   facets,
@@ -272,7 +362,7 @@ function Filters({
   onChange: (next: QueueCriteria) => void;
 }) {
   const choose = (label: string, value: string, kind: string, apply: (v: string) => QueueCriteria, none: string) => (
-    <label className="flex min-w-40 flex-col gap-100 text-200 font-medium text-muted-foreground">
+    <label className="flex flex-col gap-100 text-200 font-medium text-muted-foreground">
       {label}
       <select className={input} value={value} onChange={(event) => onChange(apply(event.target.value))}>
         <option value="">{none}</option>
@@ -286,16 +376,16 @@ function Filters({
   );
 
   return (
-    <div role="group" aria-label="Filters" className="flex flex-wrap items-end gap-300 border-b border-border px-400 py-300">
+    <div role="group" aria-label="Filters" className="flex flex-col gap-400">
       {choose('Profit centre', criteria.profitCenter, 'PROFIT_CENTER', (v) => ({ ...criteria, profitCenter: v }), 'All profit centres')}
       {choose('Target', criteria.target, 'TARGET', (v) => ({ ...criteria, target: v }), 'All targets')}
       {choose('Rule', criteria.ruleId, 'RULE', (v) => ({ ...criteria, ruleId: v }), 'All rules')}
       {choose('SAP status', criteria.sapStatus, 'SAP_STATUS', (v) => ({ ...criteria, sapStatus: v }), 'Any SAP status')}
-      <label className="flex items-center gap-200 pb-200 text-300">
+      <label className="flex items-center gap-200 text-300">
         <input type="checkbox" checked={criteria.heatersOnly} onChange={(event) => onChange({ ...criteria, heatersOnly: event.target.checked })} />
         Heaters only
       </label>
-      <label className="flex min-w-36 flex-col gap-100 text-200 font-medium text-muted-foreground">
+      <label className="flex flex-col gap-100 text-200 font-medium text-muted-foreground">
         Age
         <select
           className={input}
@@ -311,12 +401,12 @@ function Filters({
           ))}
         </select>
       </label>
-      <label className="flex items-center gap-200 pb-200 text-300">
+      <label className="flex items-center gap-200 text-300">
         <input type="checkbox" checked={criteria.noteOnly} onChange={(event) => onChange({ ...criteria, noteOnly: event.target.checked })} />
         Has a note (TBD)
       </label>
       {hasFilters(criteria) ? (
-        <button type="button" className={button.small} onClick={() => onChange(withoutFilters(criteria))}>
+        <button type="button" className={`${button.small} self-start`} onClick={() => onChange(withoutFilters(criteria))}>
           Clear filters
         </button>
       ) : null}
@@ -422,7 +512,6 @@ function Line({
   checked: boolean;
   onToggle: (id: number) => void;
 }) {
-  const status = statusView(row.requestStatus);
   const note = noteView(row.note);
   const source = sourceView(row);
   const time = timeView(row);
@@ -517,18 +606,23 @@ function Plate({ value }: { value: string | null | undefined }): ReactNode {
   return isBlank(value) ? <span className="text-muted-foreground">{BLANK}</span> : <span className="id-plate">{String(value)}</span>;
 }
 
+/** The footer bar: Previous on the left, the page in the middle, the page-size control and Next on the right. */
 function Pager({
   page,
   hasPrevious,
   hasNext,
+  pageSize,
   onPrevious,
   onNext,
+  onPageSize,
 }: {
   page: number;
   hasPrevious: boolean;
   hasNext: boolean;
+  pageSize: number;
   onPrevious: () => void;
   onNext: () => void;
+  onPageSize: (size: number) => void;
 }) {
   return (
     <nav aria-label="Pages" className="flex items-center justify-between gap-300 border-t border-border px-400 py-300">
@@ -537,10 +631,21 @@ function Pager({
         Previous
       </button>
       <span className="text-300 text-muted-foreground">Page {page}</span>
-      <button type="button" className={button.secondary} onClick={onNext} disabled={!hasNext}>
-        Next
-        <ChevronRight aria-hidden="true" className="icon-size-200" />
-      </button>
+      <div className="flex items-center gap-300">
+        <label className="flex items-center gap-200 whitespace-nowrap text-200 text-muted-foreground">
+          <select className={`${input} w-auto py-100`} value={pageSize} onChange={(event) => onPageSize(Number(event.target.value))}>
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className={button.secondary} onClick={onNext} disabled={!hasNext}>
+          Next
+          <ChevronRight aria-hidden="true" className="icon-size-200" />
+        </button>
+      </div>
     </nav>
   );
 }

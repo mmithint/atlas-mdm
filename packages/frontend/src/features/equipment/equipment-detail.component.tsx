@@ -1,4 +1,4 @@
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { useProfile } from '@/app/profile.context';
@@ -34,13 +34,6 @@ export function EquipmentDetail({ idText }: { idText: string }) {
 
   return (
     <div className="space-y-400">
-      <nav aria-label="Breadcrumb">
-        <a className="inline-flex items-center gap-100 text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/equipment')}>
-          <ArrowLeft aria-hidden="true" className="icon-size-200" />
-          Equipment
-        </a>
-      </nav>
-
       {state.status === 'loading' ? <LoadingState rows={6} label="Loading the equipment" /> : null}
       {state.status === 'error' ? <ErrorState title="The equipment could not be loaded" message={state.message} onRetry={state.retry} /> : null}
       {state.status === 'ready' && state.data === null ? (

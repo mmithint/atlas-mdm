@@ -72,9 +72,9 @@ export function EquipmentSearch() {
       <header className="flex flex-wrap items-start justify-between gap-300">
         <div className="min-w-0 max-w-3xl">
           <h1 className="text-600 font-semibold">Equipment</h1>
-          <p className="mt-100 text-300 text-muted-foreground">
+          {/* <p className="mt-100 text-300 text-muted-foreground">
             Type in the boxes under the column headers, then press the search icon: equipment is listed only when every filled box matches. Or click a facility to list everything there.
-          </p>
+          </p> */}
         </div>
         <div className="flex flex-wrap items-center gap-300">
           <PopulationSwitch value={criteria.population} onChange={(population) => go({ population })} />
@@ -88,10 +88,10 @@ export function EquipmentSearch() {
             <Search aria-hidden="true" className="icon-size-200" />
           </button>
           <ColumnChooser visible={visible} onChange={setVisible} values={values} onValue={setValue} applied={filtered} onApply={search} />
+          <RequestButtons />
         </div>
       </header>
 
-      <RequestButtons />
 
       {criteria.facility ? (
         <div className="flex flex-wrap items-center gap-300 rounded-md border border-border bg-info px-400 py-200 text-300 text-info-foreground">

@@ -1,4 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
 import clsx from 'clsx';
 import { useId, useState, type ReactNode } from 'react';
 
@@ -44,13 +43,6 @@ export function RuleDetail({ idText }: { idText: string }) {
 
   return (
     <div className="space-y-400">
-      <nav aria-label="Breadcrumb">
-        <a className="inline-flex items-center gap-100 text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor('/rules')}>
-          <ArrowLeft aria-hidden="true" className="icon-size-200" />
-          Rules
-        </a>
-      </nav>
-
       {notice !== null ? (
         <p role="status" className={`${badge.success} text-300`}>
           {notice}
