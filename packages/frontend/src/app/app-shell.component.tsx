@@ -104,16 +104,16 @@ export function AppShell() {
             <Menu aria-hidden="true" className="icon-size-300" />
           </button>
           <p className="min-w-0 flex-1 truncate text-400 font-semibold text-foreground">
-            {current?.screen ? <span className="id-plate mr-200 align-middle">{current.screen}</span> : null}
+            {/* {current?.screen ? <span className="id-plate mr-200 align-middle">{current.screen}</span> : null} */}
             {title}
           </p>
           <div className="min-w-0 text-right">
             <p className="truncate text-300 font-medium" aria-label="Signed in as">
               {name}
             </p>
-            <p className="truncate text-200 text-muted-foreground" aria-label="Your roles">
+            {/* <p className="truncate text-200 text-muted-foreground" aria-label="Your roles">
               {roleLine}
-            </p>
+            </p> */}
           </div>
           {profile ? <NotificationBell refreshKey={route.path} /> : null}
         </header>

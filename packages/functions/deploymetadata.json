@@ -3821,6 +3821,188 @@
       "functionCode": "udf.func(\n  'getHomeSummary',\n  async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<HomeSummaryResult> =>\n    runHomeSummary(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
     },
     {
+      "name": "getExportBatches",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getExportBatches"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<ExportBatchesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getExportBatches',\n  async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ExportBatchesResult> =>\n    runExportBatches(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getExportLines",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getExportLines"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<ExportLinesResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "batchId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "lineStatus",
+            "dataType": "string",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getExportLines',\n  async (batchId: number, lineStatus: string, ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ExportLinesResult> =>\n    runExportLines(batchId, lineStatus, await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getExportPending",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getExportPending"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<ExportPendingResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getExportPending',\n  async (ctx: RayfinContext<Record<string, any>, AudienceType.Sql>): Promise<ExportPendingResult> =>\n    runExportPending(await trustedAccessToken(ctx), () => ctx.Tokens.Sql),\n  []\n)"
+    },
+    {
+      "name": "getEvolveFile",
+      "scriptFile": "src\\function_app.ts",
+      "bindings": [
+        {
+          "name": "req",
+          "type": "httpTrigger",
+          "direction": "in",
+          "authLevel": "anonymous",
+          "methods": [
+            "post"
+          ],
+          "route": "getEvolveFile"
+        },
+        {
+          "name": "$return",
+          "type": "http",
+          "direction": "out"
+        },
+        {
+          "name": "__generic_Sql",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Sql"
+        },
+        {
+          "name": "__generic_Storage",
+          "direction": "in",
+          "type": "FabricItem",
+          "alias": "",
+          "audienceType": "Storage"
+        }
+      ],
+      "fabricProperties": {
+        "fabricMetadataSchemaVersion": "1.0",
+        "fabricFunctionReturnType": "Promise<EvolveFileResult>",
+        "fabricFunctionParameters": [
+          {
+            "name": "batchId",
+            "dataType": "number",
+            "hasDefaultValue": false
+          },
+          {
+            "name": "ctx",
+            "dataType": "RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>",
+            "hasDefaultValue": false
+          }
+        ]
+      },
+      "functionCode": "udf.func(\n  'getEvolveFile',\n  async (batchId: number, ctx: RayfinContext<Record<string, any>, AudienceType.Sql | AudienceType.Storage>): Promise<EvolveFileResult> =>\n    runEvolveFile(batchId, await trustedAccessToken(ctx), () => ctx.Tokens.Sql, () => ctx.Tokens.Storage),\n  []\n)"
+    },
+    {
       "name": "whoAmI",
       "scriptFile": "src\\function_app.ts",
       "bindings": [

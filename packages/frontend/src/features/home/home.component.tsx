@@ -26,7 +26,7 @@ export function Home() {
       <header className="flex flex-wrap items-start justify-between gap-400">
         <div>
           <h1 className="text-700 font-semibold">Welcome, {name}</h1>
-          <p className="mt-100 text-300 text-muted-foreground">Roles: {roles.length > 0 ? roles.join(', ') : 'none yet'}</p>
+          {/* <p className="mt-100 text-300 text-muted-foreground">Roles: {roles.length > 0 ? roles.join(', ') : 'none yet'}</p> */}
         </div>
         <a className={button.primary} href={hrefFor('/approvals')}>
           Review approvals <span aria-hidden="true">→</span>
@@ -62,12 +62,12 @@ function MyWork({ myWork }: { myWork: HomeMyWork | null }) {
   return (
     <section className={`${card} p-500`} aria-labelledby="home-my-work">
       <h2 id="home-my-work" className="text-500 font-semibold">My work</h2>
-      <p className="mt-100 text-300 text-muted-foreground">Requests waiting for you. Select a tile to open the list.</p>
+      {/* <p className="mt-100 text-300 text-muted-foreground">Requests waiting for you. Select a tile to open the list.</p> */}
       <div className="mt-400 grid grid-cols-2 gap-300">
         <WorkTile tab="RESPONSIBLE" title="Waiting for me, stage 1" count={w.responsible} note="Responsible approval" strong wide />
         <WorkTile tab="ACCOUNTABLE" title="Waiting for me, stage 2" count={w.accountable} note="Accountable approval" wide />
-        <WorkTile tab="RETURNED" title="Returned to me" count={w.returned} note="Needs correcting or a value" />
-        <WorkTile tab="MY_REQUESTS" title="My requests" count={w.mine} note="Raised by me, any status" />
+        <WorkTile tab="RETURNED" title="Returned to me" count={w.returned} note="" />
+        <WorkTile tab="MY_REQUESTS" title="My requests" count={w.mine} note="" />
       </div>
     </section>
   );
@@ -134,9 +134,9 @@ function DataQuality({ s }: { s: HomeSummary }) {
   return (
     <section className={`${card} p-500`} aria-labelledby="home-dq">
       <h2 id="home-dq" className="text-500 font-semibold">Data quality</h2>
-      <p className="mt-100 border-b border-divider pb-300 text-300 text-muted-foreground">
+      {/* <p className="mt-100 border-b border-divider pb-300 text-300 text-muted-foreground">
         Heaters ({s.populationCode}, {plural(s.heaterCount, 'heater', 'heaters')}). Rule results come from the latest run of each rule in force.
-      </p>
+      </p> */}
 
       <div className="mt-400 grid gap-500 md:grid-cols-2">
         <div className="space-y-500">

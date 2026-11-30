@@ -102,10 +102,10 @@ export function Approvals() {
     <div className="space-y-400">
       <header>
         <h1 className="text-600 font-semibold">Approvals</h1>
-        <p className="mt-100 text-300 text-muted-foreground">
+        {/* <p className="mt-100 text-300 text-muted-foreground">
           The change requests waiting for you at each stage, and the ones you raised. Open a request to see its checks and history, or select
           several and approve them together.
-        </p>
+        </p> */}
       </header>
 
       {/* Look of the mock-up kit (UI-1, D-104): the table edge to edge in the card, the pager in a footer bar. */}
@@ -137,7 +137,6 @@ export function Approvals() {
                 </>
               ) : null}
               <label className="flex items-center gap-200 whitespace-nowrap text-200 text-muted-foreground">
-                Rows per page
                 <select
                   className={`${input} w-auto py-100`}
                   value={criteria.pageSize}
@@ -446,20 +445,20 @@ function Line({
       ) : null}
 
       <td className="whitespace-nowrap px-200 py-300">
-        <a className="id-plate underline-offset-2 hover:underline" href={hrefFor(`/requests/${row.requestId}`)}>
+        <a className="underline-offset-2 hover:underline" href={hrefFor(`/requests/${row.requestId}`)}>
           {row.requestRef}
         </a>
-        <div className="mt-100">
+        {/* <div className="mt-100">
           <span className={badge[status.tone]}>{status.label}</span>
-        </div>
+        </div> */}
       </td>
 
       <td className="px-200 py-300">
         {isFloc ? <span className="text-200 text-muted-foreground">Location request</span> : <Plate value={row.equipmentNumber} />}
         {!isFloc && !isBlank(row.equipmentTagNumber) ? <div className="mt-100 text-200 text-muted-foreground">{row.equipmentTagNumber}</div> : null}
-        <div className="mt-100">
+        {/* <div className="mt-100">
           <Plate value={row.functionalLocation} />
-        </div>
+        </div> */}
       </td>
 
       <td className="px-200 py-300">

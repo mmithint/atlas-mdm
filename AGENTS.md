@@ -115,6 +115,10 @@ Do not assume `node_modules` or installer-written lockfiles were restored.
 - Do not guess query columns.
   Inspect the returned schema before consuming it.
 - Read [`app-design`](.agents/skills/app-design/SKILL.md) before creating or changing the UI.
+- Read [`MOCK-UP/`](MOCK-UP/README.md) before creating or changing the UI.
+  It is a reference for look and feel only: layout, spacing, colour, typography, icons, and the way pages and states are arranged.
+  Never copy its functionality, data, labels, or code into this project.
+  Take no sample values, text, markup, scripts, styles, or components from it; build the UI from this project's own sources and real data, and write our own labels and code.
 
 <!-- BEGIN RAYFIN COPILOT PLUGIN -->
 ## Plugin compatibility invariants
