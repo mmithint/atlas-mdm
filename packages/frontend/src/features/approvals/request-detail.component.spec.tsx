@@ -24,6 +24,16 @@ async function show(view = requestView()) {
   await screen.findByRole('heading', { level: 1 });
 }
 
+/**
+ * The header no longer shows a status badge (commented out in da0c205): the status is the current step of the
+ * "Request progress" card. Both its narrow and wide layouts are in the page (CSS picks one), so take the first.
+ */
+const progress = () => screen.queryByRole('navigation', { name: 'Request progress' });
+const currentStep = () => {
+  const card = progress();
+  return card ? (within(card).getAllByRole('listitem').find((li) => li.getAttribute('aria-current') === 'step') ?? null) : null;
+};
+
 beforeEach(() => {
   for (const mock of [fetchRequest, refreshChecks, decide, withdraw]) mock.mockReset();
   loadPhotos.mockReset().mockResolvedValue([]);
@@ -35,8 +45,8 @@ describe('the page', () => {
     expect(fetchRequest).toHaveBeenCalledWith(12);
     expect(screen.getByRole('heading', { level: 1, name: 'Manufacturer on SYN-TAG-0007' })).toBeInTheDocument();
     expect(screen.getByText('CR-000012')).toBeInTheDocument();
-    expect(screen.getByText('Waiting for responsible approval')).toBeInTheDocument();
-    expect(screen.getByText('Responsible (first stage)')).toBeInTheDocument();
+    // The stage is the progress card's current step (the header's stage label is commented out).
+    expect(currentStep()).toHaveTextContent('Responsible (first stage)');
     expect(screen.getByText('open for 5 hours')).toBeInTheDocument();
     expect(screen.getByTitle('Equipment number')).toHaveTextContent('SYN-EQ-0007');
     expect(screen.getByTitle('Functional location')).toHaveTextContent('SYN-FL-0007');
@@ -49,7 +59,8 @@ describe('the page', () => {
 
   it('shows the waiting note for an approved request that is not in gold yet (D-95)', async () => {
     await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null }) }));
-    expect(screen.getByText('Approved, waiting for gold')).toBeInTheDocument();
+    // Both approval stages are done; what is left is the SAP export.
+    expect(currentStep()).toHaveTextContent('SAP export');
     expect(screen.getByRole('note')).toHaveTextContent("Approved by both stages. It is applied when the data engineer's build is connected.");
     expect(screen.getByRole('note')).toHaveClass('bg-success');
   });
@@ -527,7 +538,7 @@ describe('the decision panel on the page', () => {
     await waitFor(() => expect(fetchRequest).toHaveBeenCalledTimes(2));
     expect(fetchRequest).toHaveBeenLastCalledWith(12);
     // the new status is on the page, and the person can no longer decide at that stage
-    expect(await screen.findByText('Waiting for accountable approval')).toBeInTheDocument();
+    await waitFor(() => expect(currentStep()).toHaveTextContent('Accountable (second stage)'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled());
     // the banner is still there after the reload
     expect(screen.getByRole('status')).toHaveTextContent('Approved at the responsible stage');
@@ -605,7 +616,8 @@ describe('the decision panel on the page', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw request' }));
     expect(await screen.findByRole('status')).toHaveTextContent('CR-000012 was withdrawn');
     expect(withdraw).toHaveBeenCalledWith(12, '');
-    expect(await screen.findByText('Withdrawn')).toBeInTheDocument();
+    // A withdrawn request has no steps left to draw, so the progress card goes away.
+    await waitFor(() => expect(progress()).toBeNull());
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull());
   });
 

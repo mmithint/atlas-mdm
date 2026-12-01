@@ -8,7 +8,7 @@ import { formatUtc } from '@/lib/format';
 
 import { fetchNotifications, type Notifications } from './notifications-api';
 
-/** How many messages the popover lists; the full list is the notifications page (APP-8). */
+/** How many messages the popover lists. There is no notifications page (D-64): the bell is the only place they show. */
 const LIST_LIMIT = 10;
 
 type Settled =
@@ -33,7 +33,7 @@ const POPOVER = {
  * the current page, so the count follows a decision made on another page). Older data stays on screen while a
  * reload runs, and a failed load is a quiet line inside the popover: the bell never blocks the page.
  *
- * There is NO "mark as read" yet (it comes with the notifications page, APP-8). So the number means "not yet
+ * There is NO "mark as read" (the notifications page that would have offered it is out of scope, D-64). So the number means "not yet
  * marked as read", it does not go down by itself, and the popover says so instead of pretending it can be cleared.
  */
 export function NotificationBell({
@@ -181,7 +181,7 @@ export function NotificationBell({
           ) : null}
 
           <p className="border-t border-border px-300 py-200 text-200 text-muted-foreground">
-            Marking messages as read comes with the notifications page, so this number does not go down yet.
+            Messages cannot be marked as read, so this number does not go down yet.
           </p>
         </div>
       ) : null}

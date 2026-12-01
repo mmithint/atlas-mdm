@@ -22,9 +22,7 @@ export type ScreenId =
   | 'rule-new'
   | 'rule-edit'
   | 'rules'
-  | 'measures'
   | 'export'
-  | 'notifications'
   | 'admin'
   | 'spikes';
 
@@ -171,16 +169,7 @@ export const ROUTES: readonly RouteDef[] = [
     needsAdmin: false,
     builtIn: 'APP-5',
   },
-  {
-    id: 'measures',
-    screen: 'S-10',
-    title: 'Verification',
-    summary: 'How far each heater and business unit is verified, toward the 75% target.',
-    pattern: '/measures',
-    inMenu: true,
-    needsAdmin: false,
-    builtIn: 'APP-9',
-  },
+  // The Verification scorecard (S-10, #/measures) and the Notifications page (S-12) are out of scope (D-64): the bell stays.
   {
     id: 'export',
     screen: 'S-11',
@@ -190,16 +179,6 @@ export const ROUTES: readonly RouteDef[] = [
     inMenu: true,
     needsAdmin: true,
     builtIn: 'APP-9b',
-  },
-  {
-    id: 'notifications',
-    screen: 'S-12',
-    title: 'Notifications',
-    summary: 'What happened to your requests, and which topics you follow.',
-    pattern: '/notifications',
-    inMenu: true,
-    needsAdmin: false,
-    builtIn: 'APP-8',
   },
   {
     id: 'admin',

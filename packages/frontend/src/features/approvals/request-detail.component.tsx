@@ -14,10 +14,11 @@ import { NewRecordPanel } from '../new-heater/new-record-panel';
 
 import { DecisionPanel } from './decision-panel.component';
 import { fetchRequest, refreshChecks, type CheckRow, type RequestView } from './request-api';
-import { APPROVED_WAITING_NOTE, actorText, ageText, isClosed, requestTitle, stageLabel, waitsForGold, type ResultBanner } from './request-model';
+// stageLabel and StatusBadge (request-tabs.component) are not imported while their header lines are commented out below.
+import { APPROVED_WAITING_NOTE, actorText, ageText, isClosed, requestTitle, waitsForGold, type ResultBanner } from './request-model';
 import { RequestProgress } from './request-progress.component';
 import { ProposedChange, WhyChange } from './request-summary.component';
-import { RequestTabs, StatusBadge } from './request-tabs.component';
+import { RequestTabs } from './request-tabs.component';
 
 /**
  * S-3 Request detail (POC-APP-09, 11, 12): one change request in full, the live approval checks, the history,

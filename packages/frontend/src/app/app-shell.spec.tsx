@@ -7,6 +7,8 @@ vi.mock('@/lib/rayfin-client', () => ({ getRayfinClient: async () => ({ auth: { 
 vi.mock('@/features/notifications/notifications-api', () => ({
   fetchNotifications: async () => ({ unreadCount: 0, items: [] }),
 }));
+// The shell is tested on the Rules page with the catalogue stubbed, so no screen's own reads run.
+vi.mock('@/features/rules/rules-catalog.component', () => ({ RulesCatalog: () => <h1>Rules</h1> }));
 
 import { AuthContext, type AuthContextValue } from '@/hooks/auth.context';
 
@@ -51,8 +53,7 @@ const rail = () => screen.getByRole('complementary');
 
 describe('App shell', () => {
   beforeEach(() => {
-    // A screen that is not built yet, so the shell is tested without a screen's own reads.
-    window.location.hash = '#/measures';
+    window.location.hash = '#/rules';
     signOut.mockReset();
   });
   afterEach(() => {
@@ -71,7 +72,8 @@ describe('App shell', () => {
     expect(within(rail()).getByRole('button', { name: /^Account:/ })).toHaveAttribute('title', 'Tester One · GeneralViewer, Operations-IOC');
 
     const names = within(menu()).getAllByRole('link').map((a) => a.textContent?.replace(/soon$/, '').trim());
-    expect(names).toEqual(['Home', 'Approvals', 'Equipment', 'Field view', 'Rules', 'Verification', 'Notifications']);
+    // D-64: no Verification scorecard and no Notifications page in the menu (the bell stays, below the links).
+    expect(names).toEqual(['Home', 'Approvals', 'Equipment', 'Field view', 'Rules']);
     expect(within(menu()).queryByRole('link', { name: /Admin/ })).toBeNull();
     expect(within(menu()).queryByRole('link', { name: /EVOLVE export/ })).toBeNull();
   });
@@ -89,21 +91,21 @@ describe('App shell', () => {
     expect(await screen.findByText('You do not have access to this screen.')).toBeInTheDocument();
   });
 
-  it('marks the current page, and marks screens that are not built yet', async () => {
+  it('marks the current page, and every menu screen is built (no "Coming later")', async () => {
     renderShell(async () => PROFILE);
     await screen.findByLabelText('Signed in as');
-    expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('aria-current', 'page');
-    expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('title', 'Coming later');
-    expect(within(menu()).getByRole('link', { name: /Rules/ })).not.toHaveAttribute('title');
-    expect(within(menu()).getByRole('link', { name: /Equipment/ })).not.toHaveAttribute('title');
-    expect(within(menu()).getByRole('link', { name: /Approvals/ })).not.toHaveAttribute('title');
+    expect(within(menu()).getByRole('link', { name: /Rules/ })).toHaveAttribute('aria-current', 'page');
+    for (const link of within(menu()).getAllByRole('link')) expect(link).not.toHaveAttribute('title');
   });
 
-  it('shows a placeholder in plain words, without a phase code, for a screen that is not built yet (D-76)', async () => {
+  it('has no page for the removed screens (D-64)', async () => {
+    window.location.hash = '#/measures';
+    const first = renderShell(async () => PROFILE);
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    first.unmount();
+    window.location.hash = '#/notifications';
     renderShell(async () => PROFILE);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Verification' })).toBeInTheDocument();
-    expect(screen.getByText('This screen is not built yet. It is coming later.')).toBeInTheDocument();
-    expect(screen.queryByText(/APP-\d/)).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   });
 
   it('keeps a person without the admin right out of the admin screen', async () => {
@@ -177,7 +179,7 @@ describe('App shell', () => {
   it('puts the screen name in the page title', async () => {
     renderShell(async () => PROFILE);
     await screen.findByLabelText('Signed in as');
-    expect(document.title).toBe('Verification · ATLAS');
+    expect(document.title).toBe('Rules · ATLAS');
   });
 
   it('has no header bar: the page starts with its breadcrumb, then the screen', async () => {
@@ -190,9 +192,9 @@ describe('App shell', () => {
     expect(within(main).queryByLabelText('Signed in as')).toBeNull();
     const crumbs = within(main).getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '#/');
-    expect(within(crumbs).getByText('Verification')).toHaveAttribute('aria-current', 'page');
+    expect(within(crumbs).getByText('Rules')).toHaveAttribute('aria-current', 'page');
     // The breadcrumb comes before the screen's own heading.
-    const heading = within(main).getByRole('heading', { level: 1, name: 'Verification' });
+    const heading = within(main).getByRole('heading', { level: 1, name: 'Rules' });
     expect(crumbs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -217,7 +219,7 @@ describe('App shell', () => {
     expect(within(rail()).getByRole('button', { name: /^Account:/ })).toBeInTheDocument();
     // The links keep their names for screen readers and as tooltips.
     expect(within(menu()).getByRole('link', { name: /Home/ })).toHaveAttribute('title', 'Home');
-    expect(within(menu()).getByRole('link', { name: /Verification/ })).toHaveAttribute('title', 'Verification · coming later');
+    expect(within(menu()).getByRole('link', { name: /Rules/ })).toHaveAttribute('title', 'Rules');
     expect(within(rail()).getByRole('button', { name: /Notifications/ })).not.toHaveTextContent('Notifications');
     expect(window.localStorage.getItem('atlas.menu-folded')).toBe('1');
 
@@ -262,7 +264,7 @@ describe('App shell', () => {
     const first = renderShell(async () => PROFILE);
     await screen.findByLabelText('Signed in as');
     const column = () => screen.getByRole('main').firstElementChild as HTMLElement;
-    expect(column()).toHaveClass('max-w-7xl'); // #/measures is a text page
+    expect(column()).toHaveClass('max-w-7xl'); // #/rules keeps a readable width
     first.unmount();
 
     window.location.hash = '#/field';

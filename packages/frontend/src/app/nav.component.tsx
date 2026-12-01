@@ -1,11 +1,9 @@
 import {
-  Bell,
   BookOpenCheck,
   ClipboardCheck,
   FilePlus2,
   FileSpreadsheet,
   Flame,
-  Gauge,
   House,
   Settings,
   Wrench,
@@ -23,9 +21,7 @@ const ICONS: Partial<Record<ScreenId, LucideIcon>> = {
   field: Wrench,
   'new-field': FilePlus2,
   rules: BookOpenCheck,
-  measures: Gauge,
   export: FileSpreadsheet,
-  notifications: Bell,
   admin: Settings,
 };
 

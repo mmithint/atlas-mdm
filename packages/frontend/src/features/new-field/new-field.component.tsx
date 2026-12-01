@@ -10,8 +10,8 @@ import { errorText } from '@/lib/act-answer';
 
 import { useKeyedLoad } from '../field/use-keyed-load';
 import { checkName, loadClassList, loadNewField, submitNewField, type NewFieldMatch, type SubmitNewFieldAnswer } from './new-field-api';
+// CLASS_MAX (new-field-model) is not imported while the Classes hint that uses it is commented out below.
 import {
-  CLASS_MAX,
   DATA_TYPE_LABEL,
   draftFromRequest,
   draftProblems,
