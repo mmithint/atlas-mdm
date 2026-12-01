@@ -38,13 +38,13 @@ export function NewFieldPage({ resendText }: { resendText: string | null }) {
   const state = useLoad(`new-field:${resendId ?? 0}`, () => (resendId !== null ? loadNewField(resendId) : Promise.resolve(null)));
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-400 p-400">
+    <div className="mx-auto flex w-full flex-col gap-400 p-400">
       <header>
         <h1 className="text-600 font-semibold">{resendId !== null ? 'Correct and send again' : 'New field request'}</h1>
-        <p className="text-300 text-muted-foreground">
+        {/* <p className="text-300 text-muted-foreground">
           Ask for a field (characteristic) that SAP does not have yet. Admins approve it in two stages; it is then sent to SAP governance. Nothing changes in the
           records.
-        </p>
+        </p> */}
       </header>
       {resendId === null ? <NewFieldForm initial={EMPTY_DRAFT} requestId={null} /> : null}
       {resendId !== null && state.status === 'loading' ? <LoadingState rows={6} label="Loading the request" /> : null}
@@ -217,10 +217,10 @@ export function NewFieldForm({ initial, requestId }: { initial: Draft; requestId
 
       <section className={clsx(card, 'flex flex-col gap-300 p-400')} aria-label="Classes">
         <h2 className="text-400 font-semibold">Classes</h2>
-        <p className="text-200 text-muted-foreground">
+        {/* <p className="text-200 text-muted-foreground">
           The classes of {d.objectType === 'FLOC' ? 'functional locations' : 'equipment'} that should carry the field. Only classes in SAP's class list can be
           picked (each at most {CLASS_MAX} characters).
-        </p>
+        </p> */}
         {d.classes.length > 0 ? (
           <p className="flex flex-wrap gap-100" aria-label="Picked classes">
             {[...d.classes].sort().map((c) => (
@@ -252,7 +252,7 @@ export function NewFieldForm({ initial, requestId }: { initial: Draft; requestId
 
       <section className={clsx(card, 'flex flex-col gap-300 p-400')} aria-label="Why">
         <h2 className="text-400 font-semibold">Why</h2>
-        <Field label="Justification" hint="Why the business needs the field. The approver and SAP governance read it." problem={show('justification')}>
+        <Field label="Justification" hint="" problem={show('justification')}>
           <textarea className={clsx(input, 'py-200')} rows={4} aria-label="Justification" value={d.justification} onChange={(e) => set('justification', e.target.value)} />
         </Field>
         <Field label="Notes (optional)" problem={show('notes')}>

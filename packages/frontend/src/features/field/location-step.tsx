@@ -177,7 +177,7 @@ export function LocationStep({ pick, onPick }: { pick: LocationPick | null; onPi
             <span className="text-muted-foreground">Filled in from your choice above</span>
           )}
         </div>
-        <p className="text-200 text-muted-foreground">Used only to find equipment; it never moves equipment.</p>
+        {/* <p className="text-200 text-muted-foreground">Used only to find equipment; it never moves equipment.</p> */}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { ArrowRight, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Check, Clock, RefreshCw, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { hrefFor } from '@/app/router';
@@ -27,17 +27,23 @@ import {
   type BadgeKind,
 } from './request-model';
 
-const DANGER_BADGE =
-  'inline-flex items-center rounded-sm bg-destructive px-200 py-100 text-200 font-medium text-destructive-foreground';
-
-/** A small coloured label; `danger` is red, the rest are the shared badges. */
+/** A small coloured label: the shared tinted badges, `danger` included. */
 export function Badge({ kind, children }: { kind: BadgeKind; children: ReactNode }) {
-  return <span className={kind === 'danger' ? DANGER_BADGE : badge[kind]}>{children}</span>;
+  return <span className={badge[kind]}>{children}</span>;
 }
+
+/** The icon a status badge carries: a clock when someone still has to act, a tick when done, a cross when refused. */
+const STATUS_ICON: Readonly<Partial<Record<BadgeKind, LucideIcon>>> = { warning: Clock, success: Check, danger: X };
 
 export function StatusBadge({ status }: { status: string }) {
   const display = statusDisplay(status);
-  return <Badge kind={display.kind}>{display.text}</Badge>;
+  const Icon = STATUS_ICON[display.kind];
+  return (
+    <Badge kind={display.kind}>
+      {Icon ? <Icon aria-hidden="true" className="mr-100 icon-size-100" /> : null}
+      {display.text}
+    </Badge>
+  );
 }
 
 type TabId = 'request' | 'equipment' | 'evidence' | 'audit';
@@ -77,7 +83,7 @@ export function RequestTabs({ view, checks, onRecheck }: RequestTabsProps) {
   };
 
   return (
-    <section aria-label="Request details" className="space-y-300">
+    <section aria-label="Request details">
       <div role="tablist" aria-label="Request sections" className="flex flex-wrap gap-100 border-b border-border">
         {TABS.map((tab, index) => {
           const selected = tab.id === active;
@@ -95,8 +101,8 @@ export function RequestTabs({ view, checks, onRecheck }: RequestTabsProps) {
               tabIndex={selected ? 0 : -1}
               onClick={() => setActive(tab.id)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={`-mb-px rounded-t-md border-b-2 px-400 py-200 text-300 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                selected ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+              className={`-mb-px border-b-2 px-300 py-200 text-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                selected ? 'border-ring font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
               {tab.label}
@@ -104,7 +110,7 @@ export function RequestTabs({ view, checks, onRecheck }: RequestTabsProps) {
           );
         })}
       </div>
-      <div role="tabpanel" id={`${base}-panel-${active}`} aria-labelledby={`${base}-tab-${active}`} tabIndex={0} className="focus-visible:outline-none">
+      <div role="tabpanel" id={`${base}-panel-${active}`} aria-labelledby={`${base}-tab-${active}`} tabIndex={0} className="pt-400 focus-visible:outline-none">
         {active === 'request' ? <RequestPanel view={view} /> : null}
         {active === 'equipment' ? <EquipmentPanel view={view} checks={checks} onRecheck={onRecheck} /> : null}
         {active === 'evidence' ? <EvidencePanel view={view} /> : null}
@@ -132,8 +138,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function Item({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="text-200 font-medium text-muted-foreground">{label}</dt>
-      <dd className="mt-100 break-words text-300 font-medium text-foreground">{children}</dd>
+      <dt className="text-200 text-muted-foreground">{label}</dt>
+      <dd className="mt-100 break-words text-300">{children}</dd>
     </div>
   );
 }
@@ -158,37 +164,16 @@ const TH = 'px-300 py-200 font-semibold';
 // ---- tab 1: Request & related -----------------------------------------------------
 
 function RequestPanel({ view }: { view: RequestView }) {
-  const { request, gold, related, evidence, evidenceError } = view;
-  const unit = gold?.targetUnit ?? null;
+  const { request, related, evidence, evidenceError } = view;
   const parsed = parseEvidence(evidence?.detailsJson);
 
+  // The value boxes, the reason, who raised it and when are the two cards above the tabs (request-summary); what
+  // has no place there stays here.
   return (
     <div className="space-y-400">
-      <Section title="What is proposed">
-        <div className="flex flex-wrap items-center gap-400">
-          <ValueBox label="Value the requester saw" value={valueText(request.oldValue, unit)} />
-          <ArrowRight aria-hidden="true" className="icon-size-300 text-muted-foreground" />
-          <ValueBox label="Proposed value" value={valueText(request.newValue, unit)} />
-        </div>
-        <dl className="mt-400 grid gap-300 md:grid-cols-2">
-          <Item label="What changes">
-            {orBlank(targetText(request))}
-            {request.columnName || request.characteristicName ? (
-              <>
-                {' '}
-                <span className="id-plate" title="The gold column or class characteristic this changes">
-                  {request.columnName ?? `${request.className ?? ''} ${request.characteristicName ?? ''}`.trim()}
-                </span>
-              </>
-            ) : null}
-          </Item>
-          <Item label="Reason">{orBlank(request.reason)}</Item>
+      <Section title="Other details">
+        <dl className="grid gap-300 md:grid-cols-2">
           <Item label="Note">{request.note ? <span className={badge.warning}>{request.note}</span> : BLANK}</Item>
-          <Item label="Raised by">
-            {request.sourceLabel} <span className="text-muted-foreground">by {actorText(request.requestedBy)}</span>
-          </Item>
-          <Item label="Submitted">{formatUtc(request.requestedAtUtc)}</Item>
-          <Item label="Detected by a rule">{request.detectedAtUtc ? formatUtc(request.detectedAtUtc) : 'Not from a rule'}</Item>
           <Item label="Comment when it was created">{orBlank(request.creationComment)}</Item>
           <Item label="Profit centre">{orBlank(request.profitCenterName)}</Item>
         </dl>
@@ -312,7 +297,7 @@ function EquipmentPanel({ view, checks, onRecheck }: { view: RequestView; checks
         {gold === null ? (
           <p className="text-300 text-muted-foreground">The heater or location is no longer in the golden record.</p>
         ) : (
-          <dl className="grid gap-300 md:grid-cols-2 xl:grid-cols-3">
+          <dl className="grid gap-300 md:grid-cols-2 xl:grid-cols-4">
             <Item label="Equipment number"><Plate value={gold.equipmentNumber} /></Item>
             <Item label="Engineering tag"><Plate value={gold.equipmentTagNumber} /></Item>
             <Item label="Description">{orBlank(gold.description)}</Item>

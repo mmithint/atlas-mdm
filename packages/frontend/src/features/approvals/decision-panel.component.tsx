@@ -2,7 +2,7 @@ import { Check, CornerUpLeft, PenLine, RotateCw, Send, Undo2, X } from 'lucide-r
 import { useId, useState, type ReactNode } from 'react';
 
 import { Modal } from '@/components/modal.component';
-import { button, card, input } from '@/components/ui';
+import { button, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 
 import { decide, retryApply, withdraw, type CheckRow, type DetailRow, type ReturnCandidate, type Viewer } from './request-api';
@@ -41,8 +41,9 @@ export interface DecisionPanelProps {
 }
 
 /**
- * The decision panel of S-3: Approve, Reject, Return, (for the requester) Withdraw, and (REQ-07, D-76) Resubmit for a
- * returned request or Provide value for a "Needs a value" one, shown to the person the request is held by.
+ * The decision of S-3: Approve, Reject, Return, (for the requester) Withdraw, and (REQ-07, D-76) Resubmit for a
+ * returned request or Provide value for a "Needs a value" one, shown to the person the request is held by. It sits in
+ * the page header (top right), with its explanations in one row under the header.
  *
  * What a person may do comes from the server (`viewer`, worked out by T-SQL from the same rules the decision
  * procedure enforces); this component only shows it. A button that is off always says why, next to the buttons,
@@ -136,113 +137,120 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
     }
   };
 
+  // The page header (request-detail) is a wrapping flex row. This returns its two decision parts as direct children:
+  // the button group (top right, as in the mock-up) and one full-width row under the header for what explains them.
   return (
-    <section aria-label="Decision" className={`${card} p-400`}>
-      <h2 className="text-400 font-semibold">Decision</h2>
-      <p className="mt-100 text-200 text-muted-foreground">
-        A decision applies to the submitted value, not to a different suggestion. Reject and Return need a comment.
-      </p>
-
-      <div className="mt-300 flex flex-wrap items-center gap-200">
-        <button
-          type="button"
-          className={button.primary}
-          disabled={approveReason !== null}
-          aria-describedby={approveReason === null ? undefined : sameReason ? reasonId : approveReasonId}
-          onClick={() => open('APPROVE')}
-        >
-          <Check aria-hidden="true" className="icon-size-200" />
-          Approve
-        </button>
-        <button
-          type="button"
-          className={button.dangerOutline}
-          disabled={rejectReason !== null}
-          aria-describedby={rejectReason === null ? undefined : reasonId}
-          onClick={() => open('REJECT')}
-        >
-          <X aria-hidden="true" className="icon-size-200" />
-          Reject
-        </button>
-        <button
-          type="button"
-          className={button.secondary}
-          disabled={rejectReason !== null}
-          aria-describedby={rejectReason === null ? undefined : reasonId}
-          onClick={() => open('RETURN')}
-        >
-          <CornerUpLeft aria-hidden="true" className="icon-size-200" />
-          Return for correction
-        </button>
-        {resubmitChoice === 'RESUBMIT' && resubmitHref !== null ? (
-          <a className={button.primary} href={resubmitHref}>
-            <Send aria-hidden="true" className="icon-size-200" />
-            Correct and resubmit
-          </a>
-        ) : resubmitChoice !== null ? (
-          <button type="button" className={button.primary} onClick={() => setResubmitMode(resubmitChoice)}>
-            {resubmitChoice === 'PROVIDE' ? <PenLine aria-hidden="true" className="icon-size-200" /> : <Send aria-hidden="true" className="icon-size-200" />}
-            {resubmitChoice === 'PROVIDE' ? 'Provide value' : 'Resubmit'}
-          </button>
-        ) : null}
-        {showRetry ? (
+    <>
+      <div className="sm:self-start">
+        <div role="group" aria-label="Your decision" className="flex flex-wrap items-center gap-200">
+          {showRetry ? (
+            <button
+              type="button"
+              className={button.secondary}
+              disabled={busy || retryBlocked !== null}
+              aria-describedby={retryBlocked === null ? undefined : retryReasonId}
+              title={retryBlocked ?? undefined}
+              onClick={() => void retry()}
+            >
+              <RotateCw aria-hidden="true" className="icon-size-200" />
+              {busy ? 'Applying…' : 'Retry apply in gold'}
+            </button>
+          ) : null}
+          {viewer.canCancel ? (
+            <button type="button" className={button.ghost} onClick={() => open('WITHDRAW')}>
+              <Undo2 aria-hidden="true" className="icon-size-200" />
+              Withdraw request
+            </button>
+          ) : null}
+          {showRetry || viewer.canCancel ? <span aria-hidden="true" className="mx-100 h-600 w-px bg-border" /> : null}
           <button
             type="button"
-            className={`${button.secondary} ml-auto`}
-            disabled={busy || retryBlocked !== null}
-            aria-describedby={retryBlocked === null ? undefined : retryReasonId}
-            title={retryBlocked ?? undefined}
-            onClick={() => void retry()}
+            className={button.dangerOutline}
+            disabled={rejectReason !== null}
+            aria-describedby={rejectReason === null ? undefined : reasonId}
+            onClick={() => open('REJECT')}
           >
-            <RotateCw aria-hidden="true" className="icon-size-200" />
-            {busy ? 'Applying…' : 'Retry apply in gold'}
+            <X aria-hidden="true" className="icon-size-200" />
+            Reject
           </button>
-        ) : null}
-        {viewer.canCancel ? (
-          <button type="button" className={`${button.ghost} ml-auto`} onClick={() => open('WITHDRAW')}>
-            <Undo2 aria-hidden="true" className="icon-size-200" />
-            Withdraw request
+          <button
+            type="button"
+            className={button.secondary}
+            disabled={rejectReason !== null}
+            aria-describedby={rejectReason === null ? undefined : reasonId}
+            onClick={() => open('RETURN')}
+          >
+            <CornerUpLeft aria-hidden="true" className="icon-size-200" />
+            Return for correction
           </button>
-        ) : null}
+          <button
+            type="button"
+            className={button.primary}
+            disabled={approveReason !== null}
+            aria-describedby={approveReason === null ? undefined : sameReason ? reasonId : approveReasonId}
+            onClick={() => open('APPROVE')}
+          >
+            <Check aria-hidden="true" className="icon-size-200" />
+            Approve
+          </button>
+          {resubmitChoice === 'RESUBMIT' && resubmitHref !== null ? (
+            <a className={button.primary} href={resubmitHref}>
+              <Send aria-hidden="true" className="icon-size-200" />
+              Correct and resubmit
+            </a>
+          ) : resubmitChoice !== null ? (
+            <button type="button" className={button.primary} onClick={() => setResubmitMode(resubmitChoice)}>
+              {resubmitChoice === 'PROVIDE' ? <PenLine aria-hidden="true" className="icon-size-200" /> : <Send aria-hidden="true" className="icon-size-200" />}
+              {resubmitChoice === 'PROVIDE' ? 'Provide value' : 'Resubmit'}
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      {action === null && error !== null ? (
-        <p role="alert" className="mt-200 text-300 text-destructive">
-          The change was not applied: {error}
-        </p>
-      ) : null}
+      {/* order-last: under the header's one-row summary, which the page puts at order-1 */}
+      <div className="order-last w-full space-y-200">
+        {/* <p className="text-200 text-muted-foreground">
+          A decision applies to the submitted value, not to a different suggestion. Reject and Return need a comment.
+        </p> */}
 
-      {retryBlocked !== null ? (
-        <p id={retryReasonId} className="mt-200 text-300 text-muted-foreground">
-          <span className="font-medium text-foreground">Retry apply is off:</span> {retryBlocked}
-        </p>
-      ) : null}
+        {action === null && error !== null ? (
+          <p role="alert" className="text-300 text-destructive">
+            The change was not applied: {error}
+          </p>
+        ) : null}
 
-      {viewer.canDecide && viewer.decidedAs === 'ADMIN' ? (
-        <p className="mt-200 text-300 text-muted-foreground">
-          You may decide this stage as an admin: you are not a member of{' '}
-          {stage === 'ACCOUNTABLE' ? request.accountableGroup : request.responsibleGroup}. The history will say so.
-        </p>
-      ) : null}
+        {retryBlocked !== null ? (
+          <p id={retryReasonId} className="text-300 text-muted-foreground">
+            <span className="font-medium text-foreground">Retry apply is off:</span> {retryBlocked}
+          </p>
+        ) : null}
 
-      {sameReason ? (
-        <p id={reasonId} className="mt-200 text-300 text-muted-foreground">
-          <span className="font-medium text-foreground">Approve, Reject and Return are off:</span> {approveReason}
-        </p>
-      ) : (
-        <>
-          {approveReason !== null ? (
-            <p id={approveReasonId} className="mt-200 text-300 text-muted-foreground">
-              <span className="font-medium text-foreground">Approve is off:</span> {approveReason}
-            </p>
-          ) : null}
-          {rejectReason !== null ? (
-            <p id={reasonId} className="mt-200 text-300 text-muted-foreground">
-              <span className="font-medium text-foreground">Reject and Return are off:</span> {rejectReason}
-            </p>
-          ) : null}
-        </>
-      )}
+        {viewer.canDecide && viewer.decidedAs === 'ADMIN' ? (
+          <p className="text-300 text-muted-foreground">
+            You may decide this stage as an admin: you are not a member of{' '}
+            {stage === 'ACCOUNTABLE' ? request.accountableGroup : request.responsibleGroup}. The history will say so.
+          </p>
+        ) : null}
+
+        {sameReason ? (
+          <p id={reasonId} className="text-300 text-muted-foreground">
+            <span className="font-medium text-foreground">Approve, Reject and Return are off:</span> {approveReason}
+          </p>
+        ) : (
+          <>
+            {approveReason !== null ? (
+              <p id={approveReasonId} className="text-300 text-muted-foreground">
+                <span className="font-medium text-foreground">Approve is off:</span> {approveReason}
+              </p>
+            ) : null}
+            {rejectReason !== null ? (
+              <p id={reasonId} className="text-300 text-muted-foreground">
+                <span className="font-medium text-foreground">Reject and Return are off:</span> {rejectReason}
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
 
       {resubmitMode !== null ? (
         <ResubmitDialog
@@ -331,7 +339,7 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
           </div>
         </Modal>
       ) : null}
-    </section>
+    </>
   );
 }
 

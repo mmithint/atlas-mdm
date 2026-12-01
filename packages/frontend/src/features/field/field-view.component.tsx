@@ -186,9 +186,9 @@ export function FieldView() {
                 {PRESENCE.map((o) => (
                   <label key={o.value} className="flex items-start gap-200 text-300">
                     <input type="radio" name="fv-presence" className="mt-100" checked={presence === o.value} onChange={() => {
-                        setPresence(o.value);
-                        chooseEquipment(null);
-                      }} />
+                      setPresence(o.value);
+                      chooseEquipment(null);
+                    }} />
                     {o.label}
                   </label>
                 ))}
@@ -202,9 +202,9 @@ export function FieldView() {
                   </label>
                   <label className="flex items-center gap-200 text-200 text-muted-foreground">
                     <input type="checkbox" checked={showAllEquipment} onChange={(e) => {
-                        setShowAllEquipment(e.target.checked);
-                        chooseEquipment(null);
-                      }} />
+                      setShowAllEquipment(e.target.checked);
+                      chooseEquipment(null);
+                    }} />
                     Show all equipment here (not only heaters)
                   </label>
                   {equipment.status === 'loading' ? <LoadingState rows={1} /> : null}
@@ -276,12 +276,12 @@ export function FieldView() {
           ) : null}
 
           {presence !== 'NEW' ? (
-          <div className="flex justify-end">
-            <button type="button" className={button.primary} disabled={!canNext || !canSubmit} onClick={() => setStep('photos')}>
-              Next
-              <ChevronRight className="icon-size-300" aria-hidden />
-            </button>
-          </div>
+            <div className="flex justify-end">
+              <button type="button" className={button.primary} disabled={!canNext || !canSubmit} onClick={() => setStep('photos')}>
+                Next
+                <ChevronRight className="icon-size-300" aria-hidden />
+              </button>
+            </div>
           ) : null}
         </div>
       ) : (
@@ -317,10 +317,10 @@ export function FieldView() {
 
 function Page({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-400 p-400">
+    <div className="mx-auto flex w-full flex-col gap-400 p-400">
       <header>
         <h1 className="text-600 font-semibold">ORCM Heater Verification Form</h1>
-        <p className="text-300 text-muted-foreground">Find the heater on site, check its values, add photos, and send.</p>
+        {/* <p className="text-300 text-muted-foreground">Find the heater on site, check its values, add photos, and send.</p> */}
       </header>
       {children}
     </div>

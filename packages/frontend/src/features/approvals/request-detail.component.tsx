@@ -1,11 +1,12 @@
 import { CircleCheck, Clock, TriangleAlert, X } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState, type ReactNode } from 'react';
 
 import { hrefFor } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import { button, card } from '@/components/ui';
+import { button } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { errorText } from '@/lib/act-answer';
+import { formatUtc, isBlank } from '@/lib/format';
 
 import { NewFieldPanel } from '../new-field/new-field-panel';
 import { SENT_TO_GOVERNANCE_NOTE } from '../new-field/new-field-model';
@@ -13,7 +14,9 @@ import { NewRecordPanel } from '../new-heater/new-record-panel';
 
 import { DecisionPanel } from './decision-panel.component';
 import { fetchRequest, refreshChecks, type CheckRow, type RequestView } from './request-api';
-import { APPROVED_WAITING_NOTE, ageText, isClosed, requestTitle, stageLabel, waitsForGold, type ResultBanner } from './request-model';
+import { APPROVED_WAITING_NOTE, actorText, ageText, isClosed, requestTitle, stageLabel, waitsForGold, type ResultBanner } from './request-model';
+import { RequestProgress } from './request-progress.component';
+import { ProposedChange, WhyChange } from './request-summary.component';
 import { RequestTabs, StatusBadge } from './request-tabs.component';
 
 /**
@@ -97,6 +100,15 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
   // APP-12: a new field request (D-81): its definition instead of current -> proposed; approved = sent to SAP governance
   const newField = request.sourceType === 'NEW_CHARACTERISTIC';
   const age = open ? ageText(request.ageHours) : null;
+  // The line after the status badge: the stage, how long it has been open or who closed it, and the profit centre.
+  const closedLine = !open && !isBlank(request.lastDecisionBy)
+    ? `Closed${request.lastDecisionAtUtc ? ` ${formatUtc(request.lastDecisionAtUtc)}` : ''} by ${actorText(request.lastDecisionBy)}`
+    : null;
+  const statusNotes: { key: string; node: ReactNode }[] = [];
+  // if (request.approvalStage) statusNotes.push({ key: 'stage', node: stageLabel(request.approvalStage) });
+  if (age !== null) statusNotes.push({ key: 'age', node: <>open for {age}</> });
+  if (closedLine !== null) statusNotes.push({ key: 'closed', node: closedLine });
+  if (!isBlank(request.profitCenterName)) statusNotes.push({ key: 'profit-centre', node: request.profitCenterName });
 
   return (
     <>
@@ -105,28 +117,71 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
         <ErrorState title="The request could not be refreshed" message={reloadError} onRetry={() => void reload()} />
       ) : null}
 
-      {/* The header is a card, as on Equipment detail (UI-1, D-104). */}
-      <header className={`${card} space-y-200 p-400 sm:px-600`}>
-        <p className="flex flex-wrap items-center gap-200">
-          <span className="id-plate">{request.requestRef}</span>
-          <StatusBadge status={request.requestStatus} />
-          {request.approvalStage ? <span className="text-200 text-muted-foreground">{stageLabel(request.approvalStage)}</span> : null}
-          {age !== null ? <span className="text-200 text-muted-foreground">open for {age}</span> : null}
-        </p>
-        <h1 className="break-words text-600 font-semibold leading-600">{requestTitle(request)}</h1>
-        <p className="flex flex-wrap items-center gap-200">
-          {request.equipmentNumber ? <span className="id-plate" title="Equipment number">{request.equipmentNumber}</span> : null}
-          {request.equipmentTagNumber ? <span className="id-plate" title="Engineering tag">{request.equipmentTagNumber}</span> : null}
-          {request.functionalLocation ? <span className="id-plate" title="Functional location">{request.functionalLocation}</span> : null}
-          {request.columnName ? <span className="id-plate" title="Gold column this changes">{request.columnName}</span> : null}
-        </p>
-        {request.atlasEntityId !== null && request.entityType === 'EQUIPMENT' ? (
-          <p>
-            <a className="text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/equipment/${request.atlasEntityId}`)}>
-              Open the equipment
-            </a>
-          </p>
-        ) : null}
+      {/* The header sits on the page, as in the mock-up: title, status, the identifiers, and the decision at the top right. */}
+      <header className="flex flex-wrap items-start justify-between gap-x-400 gap-y-300">
+        {/* basis: beside the buttons this block would shrink to a few letters; with it, the buttons wrap below on a narrow screen. */}
+        <div className="min-w-0 flex-1 basis-[18rem] space-y-300">
+          <h1 className="break-words text-500 font-semibold">{requestTitle(request)}</h1>
+          {request.columnName ? (
+            <p className="text-200">
+              <span className="id-plate" title="Gold column this changes">{request.columnName}</span>
+            </p>
+          ) : null}
+          {request.atlasEntityId !== null && request.entityType === 'EQUIPMENT' ? (
+            <p>
+              <a className="text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/equipment/${request.atlasEntityId}`)}>
+                Open the equipment
+              </a>
+            </p>
+          ) : null}
+        </div>
+
+        {/* The buttons land in the header's top right; what explains them is one full-width row under it. */}
+        <DecisionPanel
+          request={request}
+          viewer={view.viewer}
+          checks={checks}
+          returnCandidates={view.returnCandidates}
+          onDone={onDone}
+          approveBlockedNote={newRecord && request.requestStatus === 'PENDING_ACCOUNTABLE' && missing.length > 0 ? `Complete "Details for SAP" first: ${missing.join(', ')}.` : null}
+          resubmitHref={newRecord ? hrefFor('/new-heater', { request: request.requestId }) : newField ? hrefFor('/new-field', { request: request.requestId }) : null}
+        />
+
+        {/* Everything about the request in one row, full width under the title and the buttons (order-1: after the buttons,
+            before the decision's explanations, which are order-last). It wraps to a second line only when it must. */}
+        <div className="order-1 flex w-full flex-wrap items-center gap-x-500 gap-y-200">
+          {/* <StatusBadge status={request.requestStatus} /> */}
+          {statusNotes.length > 0 ? (
+            <span className="inline-flex flex-wrap items-center gap-x-100 text-300 text-muted-foreground">
+              {statusNotes.map((note, index) => (
+                <Fragment key={note.key}>
+                  {index > 0 ? <span aria-hidden="true">·</span> : null}
+                  <span>{note.node}</span>
+                </Fragment>
+              ))}
+            </span>
+          ) : null}
+          <dl className="flex flex-wrap items-center gap-x-500 gap-y-200 text-200">
+            <Identifier label="Request">
+              <span className="id-plate">{request.requestRef}</span>
+            </Identifier>
+            {request.equipmentNumber ? (
+              <Identifier label="Equipment">
+                <span className="id-plate" title="Equipment number">{request.equipmentNumber}</span>
+              </Identifier>
+            ) : null}
+            {request.equipmentTagNumber ? (
+              <Identifier label="Tag">
+                <span className="id-plate" title="Engineering tag">{request.equipmentTagNumber}</span>
+              </Identifier>
+            ) : null}
+            {request.functionalLocation ? (
+              <Identifier label="FLOC">
+                <span className="id-plate" title="Functional location">{request.functionalLocation}</span>
+              </Identifier>
+            ) : null}
+          </dl>
+        </div>
       </header>
 
       {/* D-95: approved, waiting for the data engineer's build. Not repeated while the decision banner says it. */}
@@ -143,15 +198,7 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
         </p>
       ) : null}
 
-      <DecisionPanel
-        request={request}
-        viewer={view.viewer}
-        checks={checks}
-        returnCandidates={view.returnCandidates}
-        onDone={onDone}
-        approveBlockedNote={newRecord && request.requestStatus === 'PENDING_ACCOUNTABLE' && missing.length > 0 ? `Complete "Details for SAP" first: ${missing.join(', ')}.` : null}
-        resubmitHref={newRecord ? hrefFor('/new-heater', { request: request.requestId }) : newField ? hrefFor('/new-field', { request: request.requestId }) : null}
-      />
+      <RequestProgress request={request} events={view.events} />
 
       {newRecord ? (
         <NewRecordPanel
@@ -167,8 +214,21 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
 
       {newField ? <NewFieldPanel requestId={requestId} version={`${request.requestStatus}|${panelVersion}`} /> : null}
 
+      <ProposedChange view={view} checks={checks} />
+      <WhyChange request={request} />
+
       <RequestTabs view={view} checks={checks} onRecheck={onRecheck} />
     </>
+  );
+}
+
+/** One labelled identifier of the header: "Equipment  SYN-EQ-0018". */
+function Identifier({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-200">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 

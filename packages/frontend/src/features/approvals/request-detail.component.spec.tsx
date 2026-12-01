@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { fetchRequest, refreshChecks, decide, withdraw } = vi.hoisted(() => ({
@@ -74,11 +74,36 @@ describe('the page', () => {
     expect(screen.queryByText(/open for/)).toBeNull();
   });
 
-  it('shows the decision panel above the tabs, and the four tabs by their names', async () => {
+  it('puts the decision in the header, the two cards above the tabs, and the four tabs by their names', async () => {
     await show();
-    expect(screen.getByRole('region', { name: 'Decision' })).toBeInTheDocument();
+    const header = screen.getByRole('heading', { level: 1 }).closest('header');
+    expect(header).not.toBeNull();
+    expect(within(header as HTMLElement).getByRole('group', { name: 'Your decision' })).toBeInTheDocument();
+    const proposed = screen.getByRole('region', { name: 'What is proposed' });
+    const why = screen.getByRole('region', { name: 'Why this change' });
+    const tabs = screen.getByRole('tablist', { name: 'Request sections' });
+    expect(proposed.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(why.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Request & related', 'Equipment & FLOC', 'Evidence', 'Audit & routing']);
     expect(screen.getByRole('tab', { name: 'Request & related' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('labels the identifiers in the header and ends the status line with the profit centre', async () => {
+    await show();
+    const header = within(screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement);
+    for (const label of ['Request', 'Equipment', 'Tag', 'FLOC']) expect(header.getByText(label)).toBeInTheDocument();
+    expect(header.getByText('SYN PROFIT CENTRE')).toBeInTheDocument();
+    expect(header.queryByText(/^Closed/)).toBeNull();
+  });
+
+  it('says in the header who closed a closed request and when', async () => {
+    await show(
+      requestView({
+        request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, lastDecisionBy: 't3.accountable@example.test', lastDecisionAtUtc: '2026-11-17T11:00:00.000Z' }),
+      })
+    );
+    const header = within(screen.getByRole('heading', { level: 1 }).closest('header') as HTMLElement);
+    expect(header.getByText('Closed 17 Nov 2026, 11:00 UTC by t3.accountable@example.test')).toBeInTheDocument();
   });
 
   it('moves between the tabs with the arrow keys, Home and End', async () => {
@@ -96,20 +121,134 @@ describe('the page', () => {
   });
 });
 
+describe('the request progress', () => {
+  const stepper = () => screen.getByRole('navigation', { name: 'Request progress' });
+  const waitingStep = () => Array.from(stepper().querySelectorAll('[aria-current="step"]'));
+
+  it('marks the step that is waiting, with who submitted the request and the group that must act', async () => {
+    await show();
+    const nav = within(stepper());
+    // drawn twice (a list for narrow screens and a track for wide ones); the stylesheet shows one of them
+    expect(nav.getAllByText('1. Submitted')).toHaveLength(2);
+    expect(nav.getAllByText('t3.requester@example.test · 17 Nov, 09:30')).toHaveLength(2);
+    expect(nav.getAllByText('2. Responsible (first stage)')).toHaveLength(2);
+    expect(nav.getAllByText('SYN-RESPONSIBLE-GROUP')).toHaveLength(2);
+    expect(nav.getAllByText('3. Accountable (second stage)')).toHaveLength(2);
+    expect(nav.getAllByText('4. SAP export')).toHaveLength(2);
+    expect(nav.getAllByText('Not in the SAP flow yet')).toHaveLength(2);
+    expect(waitingStep()).toHaveLength(2);
+    for (const step of waitingStep()) expect(step).toHaveTextContent('2. Responsible (first stage)');
+  });
+
+  it('shows who approved a stage once it is done, and moves on to the next', async () => {
+    await show(
+      requestView({
+        request: detailRow({ requestStatus: 'PENDING_ACCOUNTABLE', approvalStage: 'ACCOUNTABLE' }),
+        events: [eventRow(1), eventRow(2, { eventType: 'RESPONSIBLE_APPROVED', actor: 't3.responsible@example.test', occurredAtUtc: '2026-11-17T10:00:00.000Z' })],
+      })
+    );
+    expect(within(stepper()).getAllByText('t3.responsible@example.test · 17 Nov, 10:00')).toHaveLength(2);
+    expect(within(stepper()).getAllByText('SYN-ACCOUNTABLE-GROUP')).toHaveLength(2);
+    for (const step of waitingStep()) expect(step).toHaveTextContent('3. Accountable (second stage)');
+  });
+
+  it('waits on the SAP export once approved, in the words gold gives', async () => {
+    await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, sapSyncStatus: 'Submitted' }) }));
+    expect(within(stepper()).getAllByText('In an EVOLVE file')).toHaveLength(2);
+    for (const step of waitingStep()) expect(step).toHaveTextContent('4. SAP export');
+  });
+
+  it('has nothing left to wait for once SAP matches', async () => {
+    await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, sapSyncStatus: 'InSync' }) }));
+    expect(within(stepper()).getAllByText('SAP matches')).toHaveLength(2);
+    expect(waitingStep()).toHaveLength(0);
+  });
+
+  it('is left out for a request that is not moving through the approval', async () => {
+    for (const requestStatus of ['RETURNED', 'REJECTED', 'CANCELLED', 'DRAFT']) {
+      await show(requestView({ request: detailRow({ requestStatus, approvalStage: null }) }));
+      expect(screen.queryByRole('navigation', { name: 'Request progress' })).toBeNull();
+      cleanup();
+    }
+  });
+});
+
+describe('the cards above the tabs', () => {
+  const proposed = () => within(screen.getByRole('region', { name: 'What is proposed' }));
+  const why = () => within(screen.getByRole('region', { name: 'Why this change' }));
+
+  it('shows what is proposed: the field and its column, where it came from, the value the requester saw and the proposed value', async () => {
+    await show(requestView({ request: detailRow({ sourceLabel: 'Rule HEATER_CLASS_FIRED v1' }) }));
+    const card = proposed();
+    expect(card.getByText('Manufacturer')).toBeInTheDocument();
+    expect(card.getByTitle('The gold column or class characteristic this changes')).toHaveTextContent('manufacturer');
+    expect(card.getByTitle('Where the request came from')).toHaveTextContent('Rule HEATER_CLASS_FIRED v1');
+    expect(card.getByText('Value the requester saw')).toBeInTheDocument();
+    expect(card.getByText('SYNTHETIC MFR A')).toBeInTheDocument();
+    expect(card.getByText('Proposed value')).toBeInTheDocument();
+    expect(card.getByText('SYNTHETIC MFR B')).toBeInTheDocument();
+    expect(card.getByRole('img', { name: 'changes to' })).toBeInTheDocument();
+  });
+
+  it('puts the unit after both values', async () => {
+    await show(requestView({ gold: goldRow({ targetUnit: 'MMBTU/hr' }), request: detailRow({ oldValue: '2.5', newValue: '3' }) }));
+    expect(proposed().getByText('2.5 MMBTU/hr')).toBeInTheDocument();
+    expect(proposed().getByText('3 MMBTU/hr')).toBeInTheDocument();
+  });
+
+  it('shows the approval checks as chips with how many passed, and marks a failed one', async () => {
+    await show(requestView({ checks: checkRows({ VALUE_ALLOWED: { checkStatus: 'FAIL', message: 'the value is not in the allowed list' }, UNITS_EXPLICIT: { checkStatus: 'NOT_CHECKED' } }) }));
+    const card = proposed();
+    expect(card.getByText('4 of 6 passed')).toBeInTheDocument();
+    const chips = within(card.getByRole('list', { name: 'Approval checks' })).getAllByRole('listitem');
+    expect(chips).toHaveLength(6);
+    expect(chips[0]).toHaveTextContent('Heater is still at the same location (FLOC): passed');
+    expect(chips[2]).toHaveTextContent('Proposed value is allowed: failed');
+    expect(within(chips[2] as HTMLElement).getByTitle('the value is not in the allowed list')).toHaveClass('bg-danger-bg');
+    expect(chips[3]).toHaveTextContent('Unit is stated for a numeric field: not checked');
+    // the table and "Check again" stay on the Equipment & FLOC tab
+    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+  });
+
+  it('warns, in the server\'s words, when the golden value moved on since the request was raised', async () => {
+    const message = 'the current value is "SYNTHETIC MFR C", the request expected "SYNTHETIC MFR A"';
+    await show(requestView({ checks: checkRows({ OLD_VALUE_CURRENT: { checkStatus: 'FAIL', message } }) }));
+    expect(proposed().getByRole('alert')).toHaveTextContent('The golden value changed after this request was raised');
+    expect(proposed().getByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('has no warning while the golden value is the one the requester saw', async () => {
+    await show();
+    expect(proposed().queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the reason as a quotation, then who raised it and when', async () => {
+    await show(requestView({ request: detailRow({ detectedAtUtc: '2026-11-17T06:00:00.000Z', sourceLabel: 'Rule HEATER_CLASS_FIRED v1', requestedBy: 'system:rule-run' }) }));
+    const card = why();
+    expect(card.getByText('“Nameplate photo shows a different maker”')).toBeInTheDocument();
+    expect(card.getByText('Rule HEATER_CLASS_FIRED v1')).toBeInTheDocument();
+    expect(card.getByText(/by Rule run \(system\)/)).toBeInTheDocument();
+    expect(card.getByText('17 Nov 2026, 09:30 UTC')).toBeInTheDocument();
+    expect(card.getByText('17 Nov 2026, 06:00 UTC')).toBeInTheDocument();
+  });
+
+  it('says so when no rule found the request, and shows a blank reason as a blank', async () => {
+    await show(requestView({ request: detailRow({ reason: null }) }));
+    expect(why().getByText('Not from a rule')).toBeInTheDocument();
+    expect(why().queryByText(/^“/)).toBeNull();
+    expect(why().getByText('—')).toBeInTheDocument();
+  });
+});
+
 describe('tab "Request & related"', () => {
-  it('shows the current and the proposed value, the reason, the note, who raised it and when', async () => {
-    await show(requestView({ request: detailRow({ note: 'TBD', detectedAtUtc: '2026-11-17T06:00:00.000Z', sourceLabel: 'Rule HEATER_CLASS_FIRED v1', requestedBy: 'system:rule-run' }) }));
+  it('keeps the note, the comment from when the request was created and the profit centre', async () => {
+    await show(requestView({ request: detailRow({ note: 'TBD' }) }));
     const tab = within(panel());
-    expect(tab.getByText('SYNTHETIC MFR A')).toBeInTheDocument();
-    expect(tab.getByText('SYNTHETIC MFR B')).toBeInTheDocument();
-    expect(tab.getByText('Nameplate photo shows a different maker')).toBeInTheDocument();
     expect(tab.getByText('TBD')).toBeInTheDocument();
-    expect(tab.getByText('Rule HEATER_CLASS_FIRED v1')).toBeInTheDocument();
-    expect(tab.getByText(/by Rule run \(system\)/)).toBeInTheDocument();
-    // the submission time is shown twice on purpose: on the request and as the time of the evidence snapshot
-    expect(tab.getAllByText('17 Nov 2026, 09:30 UTC')).toHaveLength(2);
-    expect(tab.getByText('17 Nov 2026, 06:00 UTC')).toBeInTheDocument();
     expect(tab.getByText('Checked on site')).toBeInTheDocument();
+    expect(tab.getByText('SYN PROFIT CENTRE')).toBeInTheDocument();
+    // the submission time stays here as the time of the evidence snapshot
+    expect(tab.getByText('17 Nov 2026, 09:30 UTC')).toBeInTheDocument();
   });
 
   it('shows the evidence snapshot with its watermark facts and what was attached', async () => {
@@ -139,7 +278,7 @@ describe('tab "Request & related"', () => {
     await show(requestView({ evidence: null, evidenceError: 'The evidence is not available.' }));
     expect(within(panel()).getByText(/The evidence snapshot could not be read \(The evidence is not available\.\)/)).toBeInTheDocument();
     // the rest still works
-    expect(within(panel()).getByText('SYNTHETIC MFR B')).toBeInTheDocument();
+    expect(screen.getByText('SYNTHETIC MFR B')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
   });
 

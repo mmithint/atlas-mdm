@@ -15,12 +15,12 @@ export function NewHeaterPage({ resendText }: { resendText: string | null }) {
   const state = useLoad(`new-heater:${resendId ?? 0}`, () => (resendId !== null ? loadNewRecord(resendId) : Promise.resolve(null)));
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-400 p-400">
+    <div className="mx-auto flex w-full flex-col gap-400 p-400">
       <header>
         <h1 className="text-600 font-semibold">{resendId !== null ? 'Correct and send again' : 'New heater request'}</h1>
-        <p className="text-300 text-muted-foreground">
+        {/* <p className="text-300 text-muted-foreground">
           Ask for a heater that exists on site but is missing from SAP. It goes through the same two approvals as any change.
-        </p>
+        </p> */}
       </header>
       {resendId === null ? <NewHeaterForm lockedParent={null} /> : null}
       {resendId !== null && state.status === 'loading' ? <LoadingState rows={6} label="Loading the request" /> : null}
