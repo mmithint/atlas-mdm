@@ -3,6 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Root } from './Root';
+import {
+  beginLeavingForSignIn,
+  cancelLeavingForSignIn,
+} from './hooks/use-leaving-for-sign-in';
 import type { AuthConfig, IAuthService } from './services/rayfin-auth.service';
 
 // Once signed in, the app asks the server who the person is; here the server is a stub.
@@ -169,6 +173,25 @@ describe('protected app content with standalone sign-in', () => {
       screen.queryByRole('navigation', { name: 'Main' })
     ).toBeNull();
     expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('shows only "Signing you out…" while Logout is on its way to Fabric’s sign-in page, then the app again if it did not leave', async () => {
+    const auth = service();
+    auth.resolveSession = vi.fn(async () => authenticated);
+    render(<Root rayfinAuthService={auth} />);
+    expect(
+      await screen.findByRole('navigation', { name: 'Main' })
+    ).toBeVisible();
+
+    act(() => beginLeavingForSignIn());
+    expect(screen.getByRole('status')).toHaveTextContent('Signing you out…');
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in with Microsoft' })).toBeNull();
+
+    act(() => cancelLeavingForSignIn());
+    expect(
+      await screen.findByRole('navigation', { name: 'Main' })
+    ).toBeVisible();
   });
 
   it.each<AuthConfig>([

@@ -5,9 +5,13 @@
 // </copyright>
 //-----------------------------------------------------------------------
 
+import clsx from 'clsx';
 import { type ReactNode } from 'react';
 
+import { SIGN_IN_VIA } from '@/components/sign-in-route';
+import { button, card } from '@/components/ui';
 import { useAuth } from '@/hooks/auth.context';
+import { useLeavingForSignIn } from '@/hooks/use-leaving-for-sign-in';
 
 interface AuthGateProps {
   children: ReactNode;
@@ -24,6 +28,18 @@ export function AuthGate({ children }: AuthGateProps) {
     config,
     error,
   } = useAuth();
+  const leavingForSignIn = useLeavingForSignIn();
+
+  // Logout in the deployed app is on its way to Fabric's sign-in page: show nothing of the app or the signed-out screen.
+  if (leavingForSignIn) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div role="status" className="text-sm text-muted-foreground">
+          Signing you out…
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -102,39 +118,31 @@ export function AuthGate({ children }: AuthGateProps) {
     );
   }
 
+  // Signed out with the app open and no Logout click: the session ended, or the silent sign-in failed. In the deployed app
+  // Fabric signs people in before any of the app loads, so signing in again is a reload into Fabric's own sign-in page
+  // (and back to the same screen); in development it is the SDK's sign-in window. See `sign-in-route.ts`.
   if (!isAuthenticated && canSignIn) {
+    const viaHost = SIGN_IN_VIA === 'host';
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 text-center shadow-elevated">
-          <div
-            aria-hidden="true"
-            className="mx-auto mb-4 grid h-10 w-10 grid-cols-2 gap-0.5"
-          >
-            <span className="bg-primary" />
-            <span className="bg-primary/80" />
-            <span className="bg-primary/70" />
-            <span className="bg-primary/90" />
-          </div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-primary">
-            Fabric App
-          </p>
-          <h2 className="mb-2 text-xl font-semibold text-card-foreground">
-            {error ? "Couldn't sign you in automatically" : 'Welcome back'}
-          </h2>
+      <div className="flex min-h-screen items-center justify-center bg-background p-400">
+        <div className={clsx(card, 'w-full max-w-md p-600 text-center shadow-elevated')}>
+          <h1 className="text-500 font-semibold">
+            {error ? "Couldn't sign you in automatically" : "You're signed out"}
+          </h1>
           {error ? (
-            <p role="alert" className="mb-4 text-sm text-destructive">
+            <p role="alert" className="mt-200 text-300 text-destructive">
               {error.message}
             </p>
           ) : (
-            <p className="mb-6 text-sm text-muted-foreground">
-              Sign in with your Microsoft account to open this Fabric app.
+            <p className="mt-200 text-300 text-muted-foreground">
+              Sign in again to continue in ATLAS.
             </p>
           )}
           <button
             type="button"
-            className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className={clsx(button.large, 'mt-500 w-full')}
             disabled={isSigningIn}
-            onClick={() => void signIn()}
+            onClick={viaHost ? () => window.location.reload() : () => void signIn()}
           >
             {isSigningIn
               ? 'Signing in…'
@@ -143,7 +151,7 @@ export function AuthGate({ children }: AuthGateProps) {
                 : 'Sign in with Microsoft'}
           </button>
           {signInError ? (
-            <p role="alert" className="mt-4 text-sm text-destructive">
+            <p role="alert" className="mt-400 text-300 text-destructive">
               {signInError.message}
             </p>
           ) : null}
