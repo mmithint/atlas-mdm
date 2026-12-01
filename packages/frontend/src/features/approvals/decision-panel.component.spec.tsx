@@ -109,6 +109,80 @@ describe('which buttons are on', () => {
   });
 });
 
+describe('the "i" before the buttons', () => {
+  const NOTE = 'Approved, sent to SAP governance. Nothing further is tracked in the app.';
+
+  it('is the first thing in the decision group, ahead of every button, and says the note in its popover', () => {
+    renderPanel({ infoNote: NOTE, viewer: viewer({ canCancel: true }) });
+    const group = screen.getByRole('group', { name: 'Your decision' });
+    const [first, ...rest] = within(group).getAllByRole('button');
+    expect(first).toHaveAccessibleName('More information');
+    expect(first).toHaveAccessibleDescription(NOTE);
+    expect(rest.map((b) => b.textContent)).toEqual(['Withdraw request', 'Reject', 'Return for correction', 'Approve']);
+    fireEvent.mouseEnter(first);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(NOTE);
+  });
+
+  it('is not there without a note, a reason or an error', () => {
+    renderPanel();
+    expect(screen.queryByRole('button', { name: 'More information' })).toBeNull();
+    renderPanel({ infoNote: null });
+    expect(screen.queryByRole('button', { name: 'More information' })).toBeNull();
+  });
+
+  it('holds the reason a button is off, in the same paragraph and classes as before, and is tinted while it does', () => {
+    const reason = 'You are not an active member of the group for this stage (SYN-RESPONSIBLE-GROUP).';
+    renderPanel({ viewer: viewer({ canDecide: false, decideBlockedReason: reason, canApprove: false, approveBlockedReason: reason }) });
+    const icon = screen.getByRole('button', { name: 'More information' });
+    expect(icon).toHaveClass('bg-warning', 'text-warning-foreground');
+    fireEvent.mouseEnter(icon);
+    const paragraph = within(screen.getByRole('tooltip')).getByText(reason).closest('p') as HTMLElement;
+    expect(paragraph).toHaveClass('text-300', 'text-muted-foreground');
+    expect(within(paragraph).getByText('Approve, Reject and Return are off:')).toHaveClass('font-medium', 'text-foreground');
+    // the buttons still point at the paragraph, now inside the popover
+    expect(screen.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(`Approve, Reject and Return are off: ${reason}`);
+  });
+
+  it('says the approved note first, then the paragraphs of the panel', () => {
+    renderPanel({
+      infoNote: 'The approved note.',
+      viewer: viewer({ canApprove: false, approveBlockedReason: 'Only Approve is stopped.', decidedAs: 'ADMIN' }),
+    });
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'More information' }));
+    const paragraphs = within(screen.getByRole('tooltip')).getAllByText(/./, { selector: 'p' }).map((p) => p.textContent);
+    expect(paragraphs).toEqual([
+      'The approved note.',
+      expect.stringMatching(/^You may decide this stage as an admin: you are not a member of\s+SYN-RESPONSIBLE-GROUP/),
+      'Approve is off: Only Approve is stopped.',
+    ]);
+  });
+
+  it('stays grey when it only informs: the approved note, or the admin note', () => {
+    renderPanel({ infoNote: 'The approved note.', viewer: viewer({ decidedAs: 'ADMIN' }) });
+    const icon = screen.getByRole('button', { name: 'More information' });
+    expect(icon).toHaveClass('text-muted-foreground');
+    expect(icon).not.toHaveClass('bg-warning');
+  });
+
+  it('shows the admin note on its own, for a person who decides as an admin', () => {
+    renderPanel({ viewer: viewer({ decidedAs: 'ADMIN' }) });
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'More information' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/as an admin: you are not a member of\s+SYN-RESPONSIBLE-GROUP/);
+  });
+
+  it('opens by itself with the error, and tints the icon, when an action that has no dialog is refused', async () => {
+    retryApply.mockRejectedValue(new Error('Only an admin may retry the apply of an approved change.'));
+    renderPanel({ request: detailRow({ requestStatus: 'APPROVED' }), viewer: viewer({ canRetryApply: true }) });
+    expect(screen.queryByRole('button', { name: 'More information' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry apply in gold' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The change was not applied: Only an admin may retry the apply of an approved change.');
+    expect(alert).toHaveClass('text-300', 'text-destructive');
+    expect(screen.getByRole('tooltip')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'More information' })).toHaveClass('bg-warning');
+  });
+});
+
 describe('Approve', () => {
   it('says the request goes to the accountable group at the responsible stage, and the comment is optional', async () => {
     decide.mockResolvedValue(approved);

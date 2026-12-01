@@ -1,4 +1,5 @@
-import { CircleCheck, Clock, TriangleAlert, X } from 'lucide-react';
+// Clock is not imported while the inline "waiting for the build" note is commented out below (its text is the info icon's now).
+import { CircleCheck, TriangleAlert, X } from 'lucide-react';
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 
 import { hrefFor } from '@/app/router';
@@ -110,6 +111,11 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
   if (age !== null) statusNotes.push({ key: 'age', node: <>open for {age}</> });
   if (closedLine !== null) statusNotes.push({ key: 'closed', node: closedLine });
   if (!isBlank(request.profitCenterName)) statusNotes.push({ key: 'profit-centre', node: request.profitCenterName });
+  // The "i" before the decision buttons says what an approved request waits for: SAP governance for a new field (APP-12,
+  // D-81), the data engineer's build for any other (D-95; waitsForGold is false for a new field). These two sentences
+  // were green notes above the progress card. The popover does not depend on the decision banner: it is always there.
+  const infoNote =
+    newField && request.requestStatus === 'APPROVED' ? SENT_TO_GOVERNANCE_NOTE : waitsForGold(request) ? APPROVED_WAITING_NOTE : null;
 
   return (
     <>
@@ -137,7 +143,7 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
           ) : null}
         </div>
 
-        {/* The buttons land in the header's top right; what explains them is one full-width row under it. */}
+        {/* The buttons land in the header's top right; what explains them is the popover of the "i" that starts the row. */}
         <DecisionPanel
           request={request}
           viewer={view.viewer}
@@ -146,10 +152,11 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
           onDone={onDone}
           approveBlockedNote={newRecord && request.requestStatus === 'PENDING_ACCOUNTABLE' && missing.length > 0 ? `Complete "Details for SAP" first: ${missing.join(', ')}.` : null}
           resubmitHref={newRecord ? hrefFor('/new-heater', { request: request.requestId }) : newField ? hrefFor('/new-field', { request: request.requestId }) : null}
+          infoNote={infoNote}
         />
 
-        {/* Everything about the request in one row, full width under the title and the buttons (order-1: after the buttons,
-            before the decision's explanations, which are order-last). It wraps to a second line only when it must. */}
+        {/* Everything about the request in one row, full width under the title and the buttons (order-1: after the buttons).
+            It wraps to a second line only when it must. */}
         <div className="order-1 flex w-full flex-wrap items-center gap-x-500 gap-y-200">
           {/* <StatusBadge status={request.requestStatus} /> */}
           {statusNotes.length > 0 ? (
@@ -185,7 +192,8 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
         </div>
       </header>
 
-      {/* D-95: approved, waiting for the data engineer's build. Not repeated while the decision banner says it. */}
+      {/* These two notes are the "i" popover before the decision buttons now (infoNote above); kept here, commented out.
+          D-95: the second one was approved, waiting for the data engineer's build, and not repeated while the decision banner said it.
       {newField && request.requestStatus === 'APPROVED' ? (
         <p role="note" className="flex items-start gap-300 rounded-lg border border-success-border bg-success px-400 py-300 text-300 text-success-foreground">
           <CircleCheck aria-hidden="true" className="icon-size-300 mt-100 shrink-0" />
@@ -198,6 +206,7 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
           <span>{APPROVED_WAITING_NOTE}</span>
         </p>
       ) : null}
+      */}
 
       <RequestProgress request={request} events={view.events} />
 

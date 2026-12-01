@@ -11,6 +11,8 @@ vi.mock('./request-api', () => ({ fetchRequest, refreshChecks, decide, withdraw 
 // APP-7a: the Evidence tab's gallery reads through the Field view's calls
 const { loadPhotos } = vi.hoisted(() => ({ loadPhotos: vi.fn() }));
 vi.mock('@/features/field/field-api', () => ({ loadPhotos, loadPhotoUrl: vi.fn().mockResolvedValue('data:image/jpeg;base64,') }));
+// a new field request shows its own panel (its calls are not what these tests are about)
+vi.mock('../new-field/new-field-panel', () => ({ NewFieldPanel: () => null }));
 
 import { RequestDetail } from './request-detail.component';
 import { checkRows, detailRow, eventRow, goldRow, relatedRow, requestView, viewer } from './request-fixtures';
@@ -57,16 +59,34 @@ describe('the page', () => {
     expect(screen.getByRole('link', { name: 'Open the equipment' })).toHaveAttribute('href', '#/equipment/-7');
   });
 
-  it('shows the waiting note for an approved request that is not in gold yet (D-95)', async () => {
+  it('explains an approved request that is not in gold yet in the "i" before the decision buttons, not in a note (D-95)', async () => {
     await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null }) }));
     // Both approval stages are done; what is left is the SAP export.
     expect(currentStep()).toHaveTextContent('SAP export');
-    expect(screen.getByRole('note')).toHaveTextContent("Approved by both stages. It is applied when the data engineer's build is connected.");
-    expect(screen.getByRole('note')).toHaveClass('bg-success');
+    expect(screen.queryByRole('note')).toBeNull();
+    const group = screen.getByRole('group', { name: 'Your decision' });
+    const hint = within(group).getAllByRole('button')[0];
+    expect(hint).toHaveAccessibleName('More information');
+    expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent("Approved by both stages. It is applied when the data engineer's build is connected.");
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.mouseEnter(hint);
+    expect(screen.getByRole('tooltip')).toHaveTextContent("Approved by both stages. It is applied when the data engineer's build is connected.");
   });
 
-  it('does not show the waiting note once an apply was tried and failed', async () => {
+  it('says in the "i" that an approved new field request went to SAP governance (APP-12)', async () => {
+    await show(requestView({ request: detailRow({ sourceType: 'NEW_CHARACTERISTIC', requestStatus: 'APPROVED', approvalStage: null }) }));
+    const hint = within(screen.getByRole('group', { name: 'Your decision' })).getAllByRole('button')[0];
+    expect(hint).toHaveAccessibleName('More information');
+    expect(hint).toHaveAccessibleDescription('Approved, sent to SAP governance. Nothing further is tracked in the app.');
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('has no "i" while the request waits for a decision, or once an apply was tried and failed', async () => {
+    await show();
+    expect(screen.queryByRole('button', { name: 'More information' })).toBeNull();
+    cleanup();
     await show(requestView({ request: detailRow({ requestStatus: 'APPROVED', approvalStage: null, applyOutcome: 'ERROR' }) }));
+    expect(screen.queryByRole('button', { name: 'More information' })).toBeNull();
     expect(screen.queryByRole('note')).toBeNull();
   });
 
@@ -584,10 +604,12 @@ describe('the decision panel on the page', () => {
     expect(banner).toHaveClass('bg-success');
     expect(banner).not.toHaveTextContent(/pending|stands/);
     await waitFor(() => expect(fetchRequest).toHaveBeenCalledTimes(2));
-    // the banner says it; the note does not repeat it until the banner is dismissed
+    // the "i" beside the buttons appears with the reloaded request and stays, whether or not the banner is showing
+    expect(await screen.findByRole('button', { name: 'More information' })).toBeInTheDocument();
     expect(screen.queryByRole('note')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss this message' }));
-    expect(await screen.findByRole('note')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: 'More information' })).toBeInTheDocument();
   });
 
   it('refuses to reject without a comment and shows the server\'s refusal inside the dialog', async () => {

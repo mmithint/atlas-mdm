@@ -1,6 +1,7 @@
 import { Check, CornerUpLeft, PenLine, RotateCw, Send, Undo2, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 
+import { InfoHint } from '@/components/info-hint.component';
 import { Modal } from '@/components/modal.component';
 import { button, input } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
@@ -38,16 +39,22 @@ export interface DecisionPanelProps {
   approveBlockedNote?: string | null;
   /** APP-7b (D-118): a returned new heater request is corrected on its own form, not in the resubmit dialog. */
   resubmitHref?: string | null;
+  /**
+   * What happens to the request next, for requests that are approved and wait on something outside the app (the data
+   * engineer's build, SAP governance). Shown first in the "i" popover before the buttons, above the reasons the panel
+   * itself has; the icon is there while there is any text, from this or from the panel.
+   */
+  infoNote?: string | null;
 }
 
 /**
  * The decision of S-3: Approve, Reject, Return, (for the requester) Withdraw, and (REQ-07, D-76) Resubmit for a
  * returned request or Provide value for a "Needs a value" one, shown to the person the request is held by. It sits in
- * the page header (top right), with its explanations in one row under the header.
+ * the page header (top right), with its explanations in the popover of an "i" icon that starts the button row.
  *
  * What a person may do comes from the server (`viewer`, worked out by T-SQL from the same rules the decision
- * procedure enforces); this component only shows it. A button that is off always says why, next to the buttons,
- * and the same reason is attached to the button for screen readers. Reject and Return are gated by `canDecide`,
+ * procedure enforces); this component only shows it. A button that is off always says why, in that popover (the
+ * icon is tinted while it does), and the same reason is attached to the button for screen readers. Reject and Return are gated by `canDecide`,
  * Approve by `canApprove` (the same since 18 Nov 2026, when the client allowed one person to approve both stages;
  * kept apart so a future rule can split them again).
  *
@@ -56,7 +63,7 @@ export interface DecisionPanelProps {
  * Retry apply (admins): on while a build is connected; greyed out with the server's reason while it is not (D-95,
  * `retryApplyBlockedReason`); hidden otherwise.
  */
-export function DecisionPanel({ request, viewer, checks, returnCandidates = [], onDone, approveBlockedNote = null, resubmitHref = null }: DecisionPanelProps) {
+export function DecisionPanel({ request, viewer, checks, returnCandidates = [], onDone, approveBlockedNote = null, resubmitHref = null, infoNote = null }: DecisionPanelProps) {
   const reasonId = useId();
   const approveReasonId = useId();
   const commentId = useId();
@@ -81,6 +88,14 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
   const showRetry = viewer.canRetryApply || retryBlocked !== null;
   // can_provide_value is can_resubmit on a NEEDS_VALUE request (app.fn_request_actions): one button, never both.
   const resubmitChoice: ResubmitMode | null = viewer.canProvideValue ? 'PROVIDE' : viewer.canResubmit ? 'RESUBMIT' : null;
+
+  // What the "i" before the buttons holds (it is there only when something below is true). A refusal of an action that has
+  // no dialog open (Retry apply) is `showError`: it opens the popover by itself, so it is not missed. The icon is tinted
+  // while the popover says why a button is off, or an error; the admin note and `infoNote` are information only.
+  const showError = action === null && error !== null;
+  const showAdminNote = viewer.canDecide && viewer.decidedAs === 'ADMIN';
+  const hasReason = showError || retryBlocked !== null || approveReason !== null || rejectReason !== null;
+  const hasHint = Boolean(infoNote) || showAdminNote || hasReason;
 
   const open = (next: Action) => {
     setAction(next);
@@ -137,12 +152,63 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
     }
   };
 
-  // The page header (request-detail) is a wrapping flex row. This returns its two decision parts as direct children:
-  // the button group (top right, as in the mock-up) and one full-width row under the header for what explains them.
+  // The page header (request-detail) is a wrapping flex row. This returns the button group (top right, as in the mock-up)
+  // as a direct child; what explains the buttons is the popover of the "i" that starts the group.
   return (
     <>
       <div className="sm:self-start">
         <div role="group" aria-label="Your decision" className="flex flex-wrap items-center gap-200">
+          {hasHint ? (
+            <InfoHint label="More information" tone={hasReason ? 'warning' : 'neutral'} attention={showError}>
+              {/* What explains the buttons used to be a full-width row under the header (order-last); it is the popover now,
+                  with the same paragraphs, classes and ids (the buttons' aria-describedby still points at them). */}
+              <div className="space-y-200">
+                {infoNote ? <p className="text-300">{infoNote}</p> : null}
+
+                {/* <p className="text-200 text-muted-foreground">
+                  A decision applies to the submitted value, not to a different suggestion. Reject and Return need a comment.
+                </p> */}
+
+                {showError ? (
+                  <p role="alert" className="text-300 text-destructive">
+                    The change was not applied: {error}
+                  </p>
+                ) : null}
+
+                {retryBlocked !== null ? (
+                  <p id={retryReasonId} className="text-300 text-muted-foreground">
+                    <span className="font-medium text-foreground">Retry apply is off:</span> {retryBlocked}
+                  </p>
+                ) : null}
+
+                {showAdminNote ? (
+                  <p className="text-300 text-muted-foreground">
+                    You may decide this stage as an admin: you are not a member of{' '}
+                    {stage === 'ACCOUNTABLE' ? request.accountableGroup : request.responsibleGroup}. The history will say so.
+                  </p>
+                ) : null}
+
+                {sameReason ? (
+                  <p id={reasonId} className="text-300 text-muted-foreground">
+                    <span className="font-medium text-foreground">Approve, Reject and Return are off:</span> {approveReason}
+                  </p>
+                ) : (
+                  <>
+                    {approveReason !== null ? (
+                      <p id={approveReasonId} className="text-300 text-muted-foreground">
+                        <span className="font-medium text-foreground">Approve is off:</span> {approveReason}
+                      </p>
+                    ) : null}
+                    {rejectReason !== null ? (
+                      <p id={reasonId} className="text-300 text-muted-foreground">
+                        <span className="font-medium text-foreground">Reject and Return are off:</span> {rejectReason}
+                      </p>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            </InfoHint>
+          ) : null}
           {showRetry ? (
             <button
               type="button"
@@ -205,51 +271,6 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
             </button>
           ) : null}
         </div>
-      </div>
-
-      {/* order-last: under the header's one-row summary, which the page puts at order-1 */}
-      <div className="order-last w-full space-y-200">
-        {/* <p className="text-200 text-muted-foreground">
-          A decision applies to the submitted value, not to a different suggestion. Reject and Return need a comment.
-        </p> */}
-
-        {action === null && error !== null ? (
-          <p role="alert" className="text-300 text-destructive">
-            The change was not applied: {error}
-          </p>
-        ) : null}
-
-        {retryBlocked !== null ? (
-          <p id={retryReasonId} className="text-300 text-muted-foreground">
-            <span className="font-medium text-foreground">Retry apply is off:</span> {retryBlocked}
-          </p>
-        ) : null}
-
-        {viewer.canDecide && viewer.decidedAs === 'ADMIN' ? (
-          <p className="text-300 text-muted-foreground">
-            You may decide this stage as an admin: you are not a member of{' '}
-            {stage === 'ACCOUNTABLE' ? request.accountableGroup : request.responsibleGroup}. The history will say so.
-          </p>
-        ) : null}
-
-        {sameReason ? (
-          <p id={reasonId} className="text-300 text-muted-foreground">
-            <span className="font-medium text-foreground">Approve, Reject and Return are off:</span> {approveReason}
-          </p>
-        ) : (
-          <>
-            {approveReason !== null ? (
-              <p id={approveReasonId} className="text-300 text-muted-foreground">
-                <span className="font-medium text-foreground">Approve is off:</span> {approveReason}
-              </p>
-            ) : null}
-            {rejectReason !== null ? (
-              <p id={reasonId} className="text-300 text-muted-foreground">
-                <span className="font-medium text-foreground">Reject and Return are off:</span> {rejectReason}
-              </p>
-            ) : null}
-          </>
-        )}
       </div>
 
       {resubmitMode !== null ? (
