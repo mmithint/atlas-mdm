@@ -47,6 +47,14 @@ BEGIN
     PRINT 'FAIL t_rule_results_to_requests wrong editor: connected to "' + DB_NAME() + '". Open the item named ATLAS_SQL_DB whose type is SQL database. Nothing was run.';
     RETURN;
 END
+-- V4-5 (D-150 F): this test exercises the rules stand-in in dev; once the app calls his engine it cannot run. Rewritten or
+-- retired in APP-10.
+IF EXISTS (SELECT 1 FROM app.app_setting WHERE setting_key = N'RULES_SOURCE' AND setting_value = N'RULES')
+BEGIN
+    PRINT 'SKIP t_rule_results_to_requests RULES_SOURCE is RULES: the app calls the data engineer''s engine (D-150 F); acceptance is on screen';
+    PRINT 't_rule_results_to_requests RESULT: SKIP';
+    RETURN;
+END
 IF OBJECT_ID(N'app.usp_request_from_rule_results', N'P') IS NULL OR OBJECT_ID(N'app.rule_result_request', N'U') IS NULL
    OR OBJECT_ID(N'app.fn_request_targets', N'IF') IS NULL OR COL_LENGTH(N'dev.rules_business_rule', N'fixture_status') IS NULL
 BEGIN

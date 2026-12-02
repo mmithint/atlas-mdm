@@ -57,7 +57,7 @@ RETURN
                      AND v.val COLLATE Latin1_General_BIN2 <> t.class_name COLLATE Latin1_General_BIN2
                     THEN N'the value must be the class to add (' + t.class_name + N')'
                 WHEN t.change_action = N'ADD_CLASS'
-                     AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class_characteristic_def AS d
+                     AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class AS d
                                      WHERE d.class_type = t.class_type_code AND ISNULL(d.is_currently_valid, 1) = 1
                                        AND d.class COLLATE Latin1_General_BIN2 = v.val COLLATE Latin1_General_BIN2)
                     THEN N'"' + LEFT(v.val, 40) + N'" is not a class of class type ' + ISNULL(t.class_type_code, N'?')
@@ -68,7 +68,7 @@ RETURN
                                      WHERE @entity_type = N'FLOC' AND c.atlas_floc_id = @atlas_entity_id AND c.floc_class = v.val))
                     THEN N'class ' + LEFT(v.val, 40) + N' is already assigned'
                 WHEN t.change_action = N'REPLACE_CLASS'
-                     AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class_characteristic_def AS d
+                     AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class AS d
                                      WHERE d.class_type = t.class_type_code AND ISNULL(d.is_currently_valid, 1) = 1
                                        AND d.class COLLATE Latin1_General_BIN2 = v.val COLLATE Latin1_General_BIN2)
                     THEN N'"' + LEFT(v.val, 40) + N'" is not a class of class type ' + ISNULL(t.class_type_code, N'?')
@@ -108,6 +108,11 @@ RETURN
                                        AND cv.characteristic = t.characteristic_name
                                        AND cv.characteristic_value COLLATE Latin1_General_BIN2 = v.val COLLATE Latin1_General_BIN2)
                     THEN N'"' + LEFT(v.val, 40) + N'" is not in the value list of ' + ISNULL(t.characteristic_name, N'the characteristic')
+                -- V4-5 (D-154): his ATLAS attribute FIRED_UNFIRED has no value list in a table yet (handoff v0.4 5.2: value_domain
+                -- NULL, "the value lists are app constants for now"); its three constants are checked here until APP-10
+                WHEN t.characteristic_name = N'FIRED_UNFIRED' AND t.class_name IS NULL
+                     AND v.val COLLATE Latin1_General_BIN2 NOT IN (N'FIRED', N'UNFIRED', N'UNKNOWN')
+                    THEN N'"' + LEFT(v.val, 40) + N'" is not allowed for fired / unfired: use FIRED, UNFIRED or UNKNOWN'
                 ELSE NULL
             END AS nvarchar(400)) AS problem
     FROM (SELECT LTRIM(RTRIM(@new_value)) AS val) AS v

@@ -38,7 +38,7 @@ BEGIN
     /* 2 */
     IF @only_set IS NULL OR @only_set = 2
     SELECT c.class_seq, c.floc_class AS class_name,
-           CAST((SELECT TOP (1) d.class_description FROM app.vw_ref_class_characteristic_def AS d
+           CAST((SELECT TOP (1) d.class_description FROM app.vw_ref_class AS d
                  WHERE d.class_type = N'003' AND d.class = c.floc_class) AS nvarchar(40)) AS class_description,
            CAST(CASE WHEN c.floc_class = pc.primary_class THEN 1 ELSE 0 END AS bit) AS is_primary,
            c.sap_sync_status

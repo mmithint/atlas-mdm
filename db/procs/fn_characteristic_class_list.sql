@@ -18,7 +18,7 @@ RETURN
 (
     SELECT CAST(d.class AS nvarchar(20)) AS class_code,
            CAST(MAX(d.class_description) AS nvarchar(40)) AS class_description
-    FROM app.vw_ref_class_characteristic_def AS d
+    FROM app.vw_ref_class AS d
     WHERE d.class_type = CASE UPPER(@object_type) WHEN N'EQUIPMENT' THEN N'002' WHEN N'FLOC' THEN N'003' END
       AND d.is_currently_valid = 1
       AND LEN(d.class) <= 18

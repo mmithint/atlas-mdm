@@ -10,6 +10,8 @@
    Read cutover (PLAN_3.0 step 2.2, 26 Nov): his column names (D-89): technical columns start with '_' and are never a
    target, nor his primary-class columns; a NULL is_currently_valid counts as valid (DL-12); the field map narrows the
    catalogue's header fields once it has rows (D-88, PLAN_3.0/03 section 3.3).
+   V4-5 fix (2 Dec, D-153): his map writes source_table with its schema (gold.equipment, gold.floc); both forms match now.
+   Before the fix no map row matched, so the catalogue fallback stayed on and no H: target existed.
 
    Target codes (03 section 4.2):
      F:<field_code>          a catalogued field (app.field_catalog: active, editable, with a target). APP-7a: class rule
@@ -114,7 +116,7 @@ fmap AS
     SELECT m.source_column AS column_name, MIN(m.column_header) AS header, MIN(m.column_order) AS column_order
     FROM app.vw_cfg_evolve_field_map AS m
     CROSS JOIN obj
-    WHERE m.entity_type = obj.entity_type AND m.source_table = obj.tbl AND m.is_active = 1 AND m.is_key = 0 AND m.source_column IS NOT NULL
+    WHERE m.entity_type = obj.entity_type AND (m.source_table = obj.tbl OR m.source_table LIKE N'%.' + obj.tbl) AND m.is_active = 1 AND m.is_key = 0 AND m.source_column IS NOT NULL
     GROUP BY m.source_column
 ),
 cat AS
@@ -246,7 +248,7 @@ allt AS
            CAST(NULL AS nvarchar(128)), k.class, CAST(NULL AS nvarchar(30)), CAST(N'ADD_CLASS' AS nvarchar(10)), N'CLASS', 20, NULL,
            CAST(NULL AS nvarchar(20)), N'CLASS', CAST(NULL AS nvarchar(40)), CAST(NULL AS nvarchar(128)), k.class, CAST(0 AS bit),
            CAST(0 AS bit), CAST(0 AS bit), CAST(N'ADDITIONAL' AS nvarchar(12)), 900, CAST(0 AS bit)
-    FROM (SELECT DISTINCT d.class FROM app.vw_ref_class_characteristic_def AS d CROSS JOIN obj
+    FROM (SELECT DISTINCT d.class FROM app.vw_ref_class AS d CROSS JOIN obj
           WHERE d.class_type = obj.ctype AND ISNULL(d.is_currently_valid, 1) = 1) AS k
     CROSS JOIN obj
     WHERE NOT EXISTS (SELECT 1 FROM assigned AS a WHERE a.class_name = k.class)

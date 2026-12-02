@@ -27,11 +27,11 @@ BEGIN
         WHERE d.domain = @status_domain AND ISNULL(d.parent_code, N'') = N'' AND d.is_active = 1 AND d.allowed_in_template = 1
         UNION ALL
         SELECT N'EQUIP_CLASS', CAST(k.class AS nvarchar(70)), CAST(k.class AS nvarchar(100)), 0
-        FROM (SELECT DISTINCT d.class FROM app.vw_ref_class_characteristic_def AS d
+        FROM (SELECT DISTINCT d.class FROM app.vw_ref_class AS d
               WHERE d.class_type = N'002' AND ISNULL(d.is_currently_valid, 1) = 1) AS k
         UNION ALL
         SELECT N'FLOC_CLASS', CAST(k.class AS nvarchar(70)), CAST(k.class AS nvarchar(100)), 0
-        FROM (SELECT DISTINCT d.class FROM app.vw_ref_class_characteristic_def AS d
+        FROM (SELECT DISTINCT d.class FROM app.vw_ref_class AS d
               WHERE d.class_type = N'003' AND ISNULL(d.is_currently_valid, 1) = 1) AS k
         UNION ALL
         SELECT N'GOLD_MANUFACTURER', CAST(m.v AS nvarchar(70)), CAST(m.v AS nvarchar(100)), 0

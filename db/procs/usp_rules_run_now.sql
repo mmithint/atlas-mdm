@@ -9,7 +9,8 @@
      1  admin only (50276); the real engine is never called inside an open transaction (50277)
      2  the engine's DETECT run of every rule in force (or of @rule_id), trigger APP: one run id for the call
      3  app.usp_request_from_rule_results for that run, as the admin: CREATE_REQUEST results become requests, with
-        de-duplication, rejection memory and one digest per group (MIG-4)
+        de-duplication, rejection memory and one digest per group (MIG-4); skipped while app.app_setting
+        RULE_RUN_REQUESTS = OFF (V4-5, D-150 D): the run is stored and counted, requests_created stays 0
    MIG-9: the engine is called with HIS parameters and OUTPUT (handoff v0.3 5.3: only @o_run_id; no @emit_result);
    rules_run, rules_failed and results are counted from app.vw_rules_rule_run for that run (DETECT rows).
    Result: ONE row (run_id, rules_run, rules_failed, results, requests_created, requests_suppressed) when
@@ -43,7 +44,12 @@ BEGIN
         FROM app.vw_rules_rule_run AS r
         WHERE r.run_id = @run AND r.mode = N'DETECT';
 
-    IF @run IS NOT NULL
+    -- V4-5 (D-150 D): requests are made from the run only when RULE_RUN_REQUESTS = ON. OFF since the switch to his engine:
+    -- his CREATE_REQUEST rules would make about 2,113 requests before he and Oxy confirm them (handoff v0.4 section 9).
+    -- A missing setting counts as OFF (D-151). app.usp_request_from_rule_results checks the same setting itself, for every caller.
+    DECLARE @make bit = CASE WHEN EXISTS (SELECT 1 FROM app.app_setting AS s
+                                          WHERE s.setting_key = N'RULE_RUN_REQUESTS' AND s.setting_value IN (N'ON', N'SAMPLE')) THEN 1 ELSE 0 END;
+    IF @run IS NOT NULL AND @make = 1
         EXEC app.usp_request_from_rule_results @run_id = @run, @actor = @by, @emit_result = @zero,
              @o_requests_created = @created OUTPUT, @o_requests_suppressed = @suppressed OUTPUT;
 

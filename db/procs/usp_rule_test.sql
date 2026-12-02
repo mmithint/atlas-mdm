@@ -55,9 +55,14 @@ BEGIN
                @o_run_id = @run OUTPUT, @o_status = @run_status OUTPUT, @o_row_count = @rows OUTPUT,
                @o_check_status = @cstatus OUTPUT, @o_check_message = @cmsg OUTPUT, @o_results_json = @json OUTPUT;
 
-    DECLARE @status nvarchar(10) = CASE WHEN @run_status = N'SUCCEEDED' AND @cstatus = N'PASSED' THEN N'SUCCEEDED' ELSE N'FAILED' END;
     DECLARE @ms int = (SELECT TOP (1) r.duration_ms FROM app.vw_rules_rule_run AS r WHERE r.run_id = @run AND r.rule_id = @id AND r.rule_version = @rule_version);
     DECLARE @fstatus nvarchar(10) = (SELECT b.fixture_status FROM app.vw_rules_business_rule AS b WHERE b.rule_id = @id AND b.rule_version = @rule_version);
+    -- V4-5 (D-150 C): the stand-in answers SUCCEEDED / FAILED with the fixtures inside its check status; his engine answers
+    -- TESTED (checks and fixtures passed) or DRAFT, and his check status covers C1-C4 only (handoff v0.4 8.2, DA-58).
+    DECLARE @status nvarchar(10) = CASE
+        WHEN @src = N'RULES' AND @run_status = N'TESTED' AND @cstatus = N'PASSED' AND @fstatus = N'PASSED' THEN N'SUCCEEDED'
+        WHEN @src <> N'RULES' AND @run_status = N'SUCCEEDED' AND @cstatus = N'PASSED' THEN N'SUCCEEDED'
+        ELSE N'FAILED' END;
     SELECT @o_run_id = @run, @o_status = @status, @o_row_count = @rows, @o_error_message = @cmsg;
     IF @emit_result = 1
     BEGIN

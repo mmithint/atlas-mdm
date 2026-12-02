@@ -9,6 +9,9 @@
    rules.usp_run_rules DETECT, @actor = system:pipeline) and later by app.usp_rules_run_now (MIG-7, an admin).
 
      1  who: @actor is system:... or a person with can_manage_admin (50245); the run must exist (50246, 50247)
+     1b only when app.app_setting RULE_RUN_REQUESTS = ON or SAMPLE (missing = OFF; D-150 D, D-151, D-152): otherwise it
+        returns 0 for every count and records nothing, whoever calls it. SAMPLE: only the first RULE_RUN_REQUEST_SAMPLE_SIZE
+        objects (default 3) of each rule, lowest ATLAS id first; the rest are not recorded, so ON picks them up later
      2  reads app.vw_rules_rule_result for the run, request_mode = CREATE_REQUEST only (REPORT_ONLY results are
         exceptions only: never read, never recorded), in result_id order
      3  skips a result already in app.rule_result_request for this source (GOLD or DEV): a rerun creates nothing new
@@ -60,6 +63,22 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM app.vw_rules_rule_run AS r WHERE r.run_id = @run_id)
         THROW 50247, N'That rule run does not exist.', 1;
 
+    /* ---- 1b the switch (V4-5, D-150 D, D-151): requests are made only when RULE_RUN_REQUESTS = ON ---------------------- */
+    -- Guards EVERY caller: "Run rules now", the data engineer's nightly pipeline (step 6) and a call by hand (e.g. his run 57,
+    -- handoff v0.4 section 9). A missing setting counts as OFF. Nothing is recorded, so the same results can be turned into
+    -- requests later, once the setting is ON.
+    DECLARE @req_mode nvarchar(10) = ISNULL((SELECT s.setting_value FROM app.app_setting AS s WHERE s.setting_key = N'RULE_RUN_REQUESTS'), N'OFF');
+    DECLARE @sample int = ISNULL(TRY_CAST((SELECT s.setting_value FROM app.app_setting AS s
+                                           WHERE s.setting_key = N'RULE_RUN_REQUEST_SAMPLE_SIZE') AS int), 3);
+    IF @req_mode NOT IN (N'ON', N'SAMPLE')
+    BEGIN
+        SELECT @o_requests_created = 0, @o_requests_suppressed = 0;
+        IF @emit_result = 1
+            SELECT @run_id AS run_id, 0 AS results_read, 0 AS created, 0 AS needs_value, 0 AS suppressed, 0 AS invalid,
+                   0 AS errors, 0 AS already_processed;
+        RETURN;
+    END
+
     DECLARE @src nvarchar(10) = (SELECT g.result_source_key FROM app.fn_rules_source() AS g);   -- label of the results (D-90)
     DECLARE @digest bit = CASE WHEN EXISTS (SELECT 1 FROM app.app_setting AS s WHERE s.setting_key = N'RULE_REQUEST_NOTIFY' AND s.setting_value = N'DIGEST')
                                THEN 1 ELSE 0 END;
@@ -89,6 +108,17 @@ BEGIN
 
     DECLARE @read int = (SELECT COUNT(*) FROM @res);
     DECLARE @already int = (SELECT COUNT(*) FROM @res WHERE done = 1);
+
+    -- SAMPLE (D-152): only the results of the first @sample objects of each rule (lowest ATLAS id) become requests. The others
+    -- are left untouched and NOT recorded, so a later call with RULE_RUN_REQUESTS = ON still turns them into requests.
+    IF @req_mode = N'SAMPLE'
+        UPDATE r SET r.done = 1
+        FROM @res AS r
+        JOIN (SELECT d.rule_id, d.atlas_entity_id,
+                     DENSE_RANK() OVER (PARTITION BY d.rule_id ORDER BY d.atlas_entity_id) AS rk
+              FROM (SELECT DISTINCT y.rule_id, y.atlas_entity_id FROM @res AS y) AS d) AS k
+          ON k.rule_id = r.rule_id AND k.atlas_entity_id = r.atlas_entity_id
+        WHERE r.done = 0 AND k.rk > @sample;
     DECLARE @created int = 0, @needs int = 0, @dup int = 0, @memory int = 0, @blocked int = 0, @invalid int = 0, @errors int = 0;
     DECLARE @made TABLE (request_id bigint NOT NULL PRIMARY KEY);
 

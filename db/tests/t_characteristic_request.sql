@@ -86,6 +86,9 @@ BEGIN TRY
     SELECT @n2 = COUNT(*) FROM app.fn_characteristic_class_list(N'FLOC');
     IF @n = 0 SET @txt += N' no equipment class in the list;';
     IF EXISTS (SELECT 1 FROM app.fn_characteristic_class_list(N'PUMP')) SET @txt += N' an unknown object type gives classes;';
+    -- V4-3b (D-156): the list is his ref.class (622 classes, the 14 without characteristics included), not ref.class_characteristic_def
+    IF @n <> (SELECT COUNT(*) FROM app.vw_ref_class AS r WHERE r.class_type = N'002' AND r.is_currently_valid = 1 AND LEN(r.class) <= 18)
+        SET @txt += N' the equipment class list is not ref.class;';
     INSERT INTO @list EXEC app.usp_characteristic_request_form @object_type = @eq;
     IF (SELECT COUNT(*) FROM @list) <> @n SET @txt += N' the form procedure gives another count;';
     IF @txt = N'' PRINT 'OK   C1 class list: equipment ' + CAST(@n AS varchar(12)) + ' classes, FLOC ' + CAST(@n2 AS varchar(12)) + '; unknown type none; form procedure agrees';

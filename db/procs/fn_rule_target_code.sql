@@ -46,6 +46,17 @@ SELECT
         WHEN ISNULL(@change_action, N'SET') = N'SET' AND @column_name IS NOT NULL
              AND ((@entity_type = N'EQUIPMENT' AND @target_table = N'equipment') OR (@entity_type = N'FLOC' AND @target_table = N'floc'))
             THEN N'H:' + @target_table + N'.' + @column_name
+        -- V4-5 (D-154): his ATLAS attribute named without a class (e.g. HEATER_FIRED_MISSING on FIRED_UNFIRED) is the
+        -- catalogued ATTRIBUTE field, not a SAP characteristic: his build resolves it (handoff v0.4 5.4, 6.1)
+        WHEN ISNULL(@change_action, N'SET') = N'SET' AND @characteristic_name IS NOT NULL AND @class_name IS NULL
+             AND @entity_type = N'EQUIPMENT' AND @target_table = N'equipment_characteristic'
+             AND EXISTS (SELECT 1 FROM app.field_catalog AS fc
+                         WHERE fc.entity_type = N'EQUIPMENT' AND fc.class_rule = N'ATTRIBUTE' AND fc.is_active = 1 AND fc.is_editable = 1
+                           AND fc.characteristic_name = @characteristic_name)
+            THEN (SELECT TOP (1) N'F:' + fc.field_code FROM app.field_catalog AS fc
+                  WHERE fc.entity_type = N'EQUIPMENT' AND fc.class_rule = N'ATTRIBUTE' AND fc.is_active = 1 AND fc.is_editable = 1
+                    AND fc.characteristic_name = @characteristic_name
+                  ORDER BY fc.field_code)
         WHEN ISNULL(@change_action, N'SET') = N'SET' AND @characteristic_name IS NOT NULL
              AND ((@entity_type = N'EQUIPMENT' AND @target_table = N'equipment_characteristic') OR (@entity_type = N'FLOC' AND @target_table = N'floc_characteristic'))
             THEN N'C:' + ISNULL(@class_name, N'*') + N':' + @characteristic_name

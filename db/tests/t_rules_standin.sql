@@ -45,6 +45,14 @@ BEGIN
     PRINT 'FAIL t_rules_standin wrong editor: connected to "' + DB_NAME() + '". Open the item named ATLAS_SQL_DB whose type is SQL database. Nothing was run.';
     RETURN;
 END
+-- V4-5 (D-150 F): this test exercises the rules stand-in in dev; once the app calls his engine it cannot run. Rewritten or
+-- retired in APP-10.
+IF EXISTS (SELECT 1 FROM app.app_setting WHERE setting_key = N'RULES_SOURCE' AND setting_value = N'RULES')
+BEGIN
+    PRINT 'SKIP t_rules_standin RULES_SOURCE is RULES: the app calls the data engineer''s engine (D-150 F); acceptance is on screen';
+    PRINT 't_rules_standin RESULT: SKIP';
+    RETURN;
+END
 IF OBJECT_ID(N'dev.usp_rules_exec', N'P') IS NULL OR OBJECT_ID(N'dev.usp_rules_validate_change', N'P') IS NULL
    OR COL_LENGTH(N'dev.rules_rule_fixture', N'expected_outcome') IS NULL OR COL_LENGTH(N'dev.rules_business_rule', N'fixture_status') IS NULL
    OR OBJECT_ID(N'app.vw_gold_equipment', N'V') IS NULL OR OBJECT_ID(N'app.vw_rules_rule_fixture', N'V') IS NULL

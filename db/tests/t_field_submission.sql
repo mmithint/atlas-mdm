@@ -84,6 +84,9 @@ BEGIN TRY
     JOIN app.vw_gold_population_member AS pm ON pm.entity_type = N'EQUIPMENT' AND pm.atlas_entity_id = e.atlas_equipment_id AND pm.population_code = N'POV_HEATER'
     JOIN app.vw_gold_floc AS f ON f.atlas_floc_id = e.atlas_floc_id AND f.parent_atlas_floc_id IS NOT NULL
     WHERE NULLIF(e.profit_center_name, N'') IS NOT NULL AND e.primary_equip_class IS NOT NULL
+      -- V4-3b (2 Dec): his POV_HEATER definition 1 includes deletion-flagged equipment (handoff v0.4 section 2); the field
+      -- form leaves those out (usp_field_equipment), so the test heater must not be one
+      AND ISNULL(e.is_deleted, 0) = 0
       AND NOT EXISTS (SELECT 1 FROM app.change_request AS r
                       WHERE (r.entity_type = N'EQUIPMENT' AND r.atlas_entity_id = e.atlas_equipment_id) OR (r.entity_type = N'FLOC' AND r.atlas_entity_id = e.atlas_floc_id))
       AND NOT EXISTS (SELECT 1 FROM app.field_verification AS v WHERE v.atlas_equipment_id = e.atlas_equipment_id)

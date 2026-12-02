@@ -49,7 +49,7 @@ RETURN
                      AND (v.val NOT LIKE N'[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]' OR TRY_CONVERT(date, v.val, 23) IS NULL)
                     THEN f.label + N' must be a date written yyyy-mm-dd'
                 WHEN f.list_kind = N'CLASS'
-                     AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class_characteristic_def AS d
+                     AND NOT EXISTS (SELECT 1 FROM app.vw_ref_class AS d
                                      WHERE d.class_type = N'002' AND ISNULL(d.is_currently_valid, 1) = 1
                                        AND d.class COLLATE Latin1_General_BIN2 = v.val COLLATE Latin1_General_BIN2)
                     THEN N'"' + LEFT(v.val, 40) + N'" is not a currently valid equipment class'

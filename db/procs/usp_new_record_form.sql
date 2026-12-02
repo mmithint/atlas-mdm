@@ -48,7 +48,7 @@ BEGIN
         SELECT CAST(N'CLASS' AS nvarchar(10)) AS list_kind, CAST(NULL AS nvarchar(40)) AS domain_name, CAST(N'' AS nvarchar(40)) AS parent_code,
                CAST(k.class AS nvarchar(40)) AS code, CAST(ISNULL(k.class_description, k.class) AS nvarchar(100)) AS label, 0 AS sort_order
         FROM (SELECT d.class, MIN(d.class_description) AS class_description
-              FROM app.vw_ref_class_characteristic_def AS d
+              FROM app.vw_ref_class AS d
               WHERE d.class_type = N'002' AND ISNULL(d.is_currently_valid, 1) = 1
               GROUP BY d.class) AS k
         UNION ALL

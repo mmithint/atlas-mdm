@@ -33,7 +33,8 @@ L1 = ROOT / "db" / "views" / "l1"
 TEST = ROOT / "db" / "tests" / "t_view_layer.sql"
 DE_SCHEMAS = ("sap", "ref", "gold", "rules", "evolve", "cfg")
 # The rules stand-in's track (D-77, D-92): views over these read dev until his engine lands; step 2.3 designs them.
-RULES_ENGINE = {"rules.business_rule", "rules.business_rule_class", "rules.rule_run", "rules.rule_result", "rules.rule_fixture"}
+# Since V4-5 (D-150) the rules-engine views read his tables like every other first-level view: the set is empty.
+RULES_ENGINE: set[str] = set()
 # T-SQL reserved words that could appear as column names: such a name is written in brackets.
 RESERVED = {"key", "user", "file", "plan", "public", "current", "order", "group", "function", "percent", "external", "identity",
             "index", "level", "option", "role", "rule", "schema", "table", "view", "column", "value", "values", "check"}
@@ -196,10 +197,19 @@ def do_import(path: str) -> int:
     rows = []
     with open(path, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f):
-            if r["schema_name"] in DE_SCHEMAS and r["object_type"] == "TABLE":
+            # His stage tables (sap.stg_*, ref.stg_*) are load-internal: no app views (handoff v0.4 section 4, D-149).
+            if (r["schema_name"] in DE_SCHEMAS and r["object_type"] == "TABLE"
+                    and not r["object_name"].lower().startswith("stg_")):
                 rows.append([r["schema_name"], r["object_name"], int(r["ordinal_position"]), r["column_name"], r["type_display"],
                              "1" if r["is_nullable"] == "True" else "0", "1" if r["is_identity"] == "True" else "0", r["pk_position"]])
     rows.sort(key=lambda x: (x[0], x[1], x[2]))
+    # Renumber 1..n per table: SQL Server keeps gaps in column_id after a column is dropped (rules.class_combination_map,
+    # 1 Dec), while t_view_layer numbers the live columns with ROW_NUMBER. Without this, V4 fails on any table with gaps.
+    pos: dict[tuple[str, str], int] = {}
+    for r in rows:
+        key = (r[0], r[1])
+        pos[key] = pos.get(key, 0) + 1
+        r[2] = pos[key]
     with open(SPEC, "w", encoding="utf-8", newline="\n") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(FIELDS)

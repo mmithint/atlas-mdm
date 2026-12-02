@@ -20,7 +20,8 @@
    (not sent, D-117) and never an identity column (already required to submit). A required column that is a catalogued
    field (user_status_primary = EQUIPMENT_USER_STATUS) keeps the catalogue's code.
    A column the field map names but gold.equipment (app.vw_gold_equipment) does not have is left out. The catalog profile
-   is failure_catalog; the ABC indicator has no confirmed column (D-114, DA-64).
+   is failure_catalog; the ABC indicator has no confirmed column (D-114, DA-64). V4-3a (2 Dec, D-155): his rows decide; the
+   ABC indicator is criticality_code (DA-64), catalog profile is not required (v0.4 5.1); the fallback setting is unused.
 
    Lists: EQUIP_CLASS = list CLASS (class type 002, currently valid); a catalogued field with a domain, or a header column
    that the data engineer's cfg.column_domain names (target_table 'equipment' or '<schema>.equipment' [INFERRED]) = list
@@ -66,7 +67,10 @@ req_ok AS
     SELECT r.column_name
     FROM req AS r
     WHERE r.column_name NOT IN (N'profit_center', N'profit_center_name', N'functional_location', N'equipment_description',
-                                N'equipment_tag_number', N'atlas_equipment_id', N'equipment_number', N'record_origin')
+                                N'equipment_tag_number', N'atlas_equipment_id', N'equipment_number', N'record_origin',
+                                -- V4-3a (D-155): his "Standard Class" is the class picked in the identity part: the first ADD_CLASS
+                                -- value row becomes the standard class (handoff v0.4 6.2), so it is never asked for twice
+                                N'primary_equip_class')
       AND EXISTS (SELECT 1 FROM hcols AS h WHERE h.column_name = r.column_name)
 ),
 sapcols AS

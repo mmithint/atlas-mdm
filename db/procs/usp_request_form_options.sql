@@ -112,7 +112,7 @@ BEGIN
         SELECT t.target_code, CAST(k.class_name AS nvarchar(70)), CAST(cd.class_description AS nvarchar(100)), 0
         FROM @t AS t
         JOIN @k AS k ON t.list_source = N'CLASS' AND (t.class_name IS NULL OR t.change_action = N'REPLACE_CLASS')
-        OUTER APPLY (SELECT TOP (1) d.class_description FROM app.vw_ref_class_characteristic_def AS d
+        OUTER APPLY (SELECT TOP (1) d.class_description FROM app.vw_ref_class AS d
                      WHERE d.class_type = t.class_type_code AND d.class = k.class_name) AS cd
     ) AS x
     ORDER BY x.target_code, x.sort_order, x.value;

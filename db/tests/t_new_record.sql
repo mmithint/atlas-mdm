@@ -97,6 +97,8 @@ BEGIN TRY
     SET @checks += 1; SET @txt = N'';
     IF (SELECT COUNT(*) FROM app.fn_new_record_fields() WHERE section = N'IDENTITY') <> 4 SET @txt += N' not 4 identity fields;';
     IF NOT EXISTS (SELECT 1 FROM app.fn_new_record_fields() WHERE is_required_final = 1) SET @txt += N' nothing required before the final approval;';
+    -- V4-3a (D-155): his Standard Class is the identity class picker, never a second required field
+    IF EXISTS (SELECT 1 FROM app.fn_new_record_fields() WHERE column_name = N'primary_equip_class') SET @txt += N' the standard class is asked for twice (primary_equip_class);';
     IF EXISTS (SELECT 1 FROM app.fn_new_record_fields() WHERE column_name IN (N'functional_location', N'profit_center', N'profit_center_name'))
         SET @txt += N' a field targets the FLOC or the profit centre;';
     IF EXISTS (SELECT 1 FROM app.fn_new_record_fields() GROUP BY field_code HAVING COUNT(*) > 1) SET @txt += N' a field code twice;';

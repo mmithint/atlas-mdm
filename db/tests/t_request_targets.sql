@@ -188,14 +188,17 @@ BEGIN TRY
         SELECT @n = COUNT(*) FROM @t AS t
         WHERE t.target_kind = N'K'
           AND (   EXISTS (SELECT 1 FROM @cls AS c WHERE c.class_name = t.class_name)
-               OR NOT EXISTS (SELECT 1 FROM app.vw_ref_class_characteristic_def AS d WHERE d.class_type = N'002' AND d.class = t.class_name));
+               OR NOT EXISTS (SELECT 1 FROM app.vw_ref_class AS d WHERE d.class_type = N'002' AND d.class = t.class_name));
         IF @n > 0 SET @txt += N' ' + CAST(@n AS nvarchar(5)) + N' K row(s) for an assigned class or not of class type 002;';
         IF @fmap_rows = 0 AND EXISTS (SELECT 1 FROM @t WHERE target_kind = N'H')
             SET @txt += N' H targets offered although his field map has no active rows;';
         IF @fmap_rows > 0 AND EXISTS (SELECT 1 FROM @t AS t WHERE t.target_kind = N'H'
-                                      AND NOT EXISTS (SELECT 1 FROM app.vw_cfg_evolve_field_map AS f WHERE f.entity_type = N'EQUIPMENT' AND f.source_table = N'equipment'
+                                      AND NOT EXISTS (SELECT 1 FROM app.vw_cfg_evolve_field_map AS f WHERE f.entity_type = N'EQUIPMENT' AND (f.source_table = N'equipment' OR f.source_table LIKE N'%.equipment')
                                                       AND f.source_column = t.column_name AND f.is_active = 1 AND f.is_key = 0))
             SET @txt += N' an H row is not an active, non-key column of his field map;';
+        -- V4-5 (D-153): his map names the table with its schema (gold.equipment); once it has active rows, H targets must exist
+        IF @fmap_rows > 0 AND NOT EXISTS (SELECT 1 FROM @t WHERE target_kind = N'H')
+            SET @txt += N' his field map has active rows but no H target is offered (source_table not matched?);';
         SELECT @n = COUNT(*)
         FROM @t AS t
         JOIN app.field_catalog AS fc ON fc.field_code = t.field_code

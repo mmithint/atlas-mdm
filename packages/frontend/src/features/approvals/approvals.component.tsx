@@ -575,13 +575,13 @@ function Line({
 
       <td className="px-200 py-300">
         {source.label}
-        {source.by ? <div className="mt-100 break-all text-200 text-muted-foreground">by {source.by}</div> : null}
+        {/* {source.by ? <div className="mt-100 break-all text-200 text-muted-foreground">by {source.by}</div> : null} */}
       </td>
 
       <td className="whitespace-nowrap px-200 py-300 text-200">
-        <div className="text-muted-foreground">{time.label}</div>
+        {/* <div className="text-muted-foreground">{time.label}</div> */}
         <div>{formatUtc(time.iso)}</div>
-        {age ? <div className="mt-100 text-muted-foreground">open {age}</div> : null}
+        {/* {age ? <div className="mt-100 text-muted-foreground">open {age}</div> : null} */}
       </td>
     </tr>
   );

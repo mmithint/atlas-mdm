@@ -46,6 +46,14 @@ BEGIN
     PRINT 'FAIL t_rule_reads wrong editor: connected to "' + DB_NAME() + '". Open the item named ATLAS_SQL_DB whose type is SQL database. Nothing was run.';
     RETURN;
 END
+-- V4-5 (D-150 F): this test exercises the rules stand-in in dev; once the app calls his engine it cannot run. Rewritten or
+-- retired in APP-10.
+IF EXISTS (SELECT 1 FROM app.app_setting WHERE setting_key = N'RULES_SOURCE' AND setting_value = N'RULES')
+BEGIN
+    PRINT 'SKIP t_rule_reads RULES_SOURCE is RULES: the app calls the data engineer''s engine (D-150 F); acceptance is on screen';
+    PRINT 't_rule_reads RESULT: SKIP';
+    RETURN;
+END
 IF OBJECT_ID(N'app.vw_equipment_rule_status', N'V') IS NULL OR OBJECT_ID(N'app.usp_rule_results', N'P') IS NULL
    OR OBJECT_ID(N'app.fn_rule_target_code', N'IF') IS NULL OR OBJECT_ID(N'app.vw_rules_rule_fixture', N'V') IS NULL
    OR COL_LENGTH(N'dev.rules_business_rule', N'fixture_status') IS NULL
