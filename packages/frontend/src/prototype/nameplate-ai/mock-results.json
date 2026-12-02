@@ -1,0 +1,19 @@
+{
+  "_note": "PROTOTYPE. What the fake reader 'finds' on each sample plate. Boxes are x, y, w, h in % of the 1200x800 image (see plate-images.ts). Scripted for SYN-EQ-0004; other heaters are compared against their own SAP values.",
+  "clean": [
+    { "fieldKey": "manufacturer", "value": "DEMO THERMAL INC.", "confidence": 97, "box": { "x": 46.0, "y": 28.63, "w": 30.23, "h": 5.5 } },
+    { "fieldKey": "modelNumber", "value": "SYN-MODEL-1B", "confidence": 94, "box": { "x": 46.0, "y": 36.13, "w": 21.73, "h": 5.5 } },
+    { "fieldKey": "tag", "value": "SYN-TAG-0004", "confidence": 96, "box": { "x": 46.0, "y": 51.13, "w": 21.73, "h": 5.5 } },
+    { "fieldKey": "heatDuty", "value": "2.5", "confidence": 92, "box": { "x": 46.0, "y": 58.63, "w": 21.73, "h": 5.5 } },
+    { "fieldKey": "designPressure", "value": "150", "confidence": 95, "box": { "x": 46.0, "y": 66.13, "w": 14.93, "h": 5.5 } },
+    { "fieldKey": "designTemp", "value": "650", "confidence": 90, "box": { "x": 46.0, "y": 73.63, "w": 11.53, "h": 5.5 } }
+  ],
+  "glare": [
+    { "fieldKey": "manufacturer", "value": "DEMO THERMAL INC.", "confidence": 96, "box": { "x": 46.0, "y": 28.63, "w": 30.23, "h": 5.5 } },
+    { "fieldKey": "modelNumber", "value": "SYN-MODEL-1B", "confidence": 91, "box": { "x": 46.0, "y": 36.13, "w": 21.73, "h": 5.5 } },
+    { "fieldKey": "tag", "value": "SYN-TAG-0004", "confidence": 93, "box": { "x": 46.0, "y": 51.13, "w": 21.73, "h": 5.5 } },
+    { "fieldKey": "heatDuty", "value": "2.5", "confidence": 88, "box": { "x": 46.0, "y": 58.63, "w": 21.73, "h": 5.5 } },
+    { "fieldKey": "designPressure", "value": "150", "confidence": 84, "box": { "x": 46.0, "y": 66.13, "w": 14.93, "h": 5.5 } },
+    { "fieldKey": "designTemp", "value": "6?0", "confidence": 41, "box": { "x": 46.0, "y": 73.63, "w": 11.53, "h": 5.5 } }
+  ]
+}

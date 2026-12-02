@@ -1,0 +1,114 @@
+/* PROTOTYPE nameplate-ai: modal open, scanning shimmer, box and row highlights, the Verify list's one-time flash. */
+
+.npai-backdrop {
+  animation: npai-fade 180ms ease-out;
+}
+
+.npai-dialog {
+  animation: npai-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes npai-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes npai-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+/* A soft band of light sweeps down the photo while it is read. */
+.npai-scan::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, rgb(125 211 252 / 0) 38%, rgb(125 211 252 / 0.28) 50%, rgb(125 211 252 / 0) 62%, transparent 100%);
+  background-size: 100% 220%;
+  animation: npai-sweep 1.6s ease-in-out infinite;
+}
+
+.npai-scan::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(15 23 42 / 0.18);
+}
+
+@keyframes npai-sweep {
+  from {
+    background-position: 0 120%;
+  }
+  to {
+    background-position: 0 -20%;
+  }
+}
+
+.npai-step {
+  animation: npai-fade 200ms ease-out;
+}
+
+.npai-pulse {
+  animation: npai-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes npai-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.npai-box {
+  transition: opacity 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.npai-box-on,
+.npai-box:focus-visible {
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.55), 0 0 18px rgb(255 255 255 / 0.35);
+  transform: scale(1.02);
+  z-index: 2;
+}
+
+.npai-row-on {
+  box-shadow: inset 3px 0 0 var(--color-primary);
+  background-color: var(--color-primary-subtle-bg) !important;
+}
+
+/* The Verify list row a suggestion just filled: one soft flash. */
+.npai-flash {
+  animation: npai-flash 1.6s ease-out 1;
+}
+
+@keyframes npai-flash {
+  0%,
+  25% {
+    background-color: var(--color-primary-subtle-bg);
+    box-shadow: inset 3px 0 0 var(--color-primary);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+
+.npai-toast {
+  animation: npai-rise 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npai-backdrop,
+  .npai-dialog,
+  .npai-step,
+  .npai-pulse,
+  .npai-flash,
+  .npai-toast,
+  .npai-scan::after {
+    animation: none;
+  }
+  .npai-box {
+    transition: none;
+  }
+}

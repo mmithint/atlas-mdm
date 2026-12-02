@@ -1,6 +1,6 @@
 import { Moon, Sun, UserRound } from 'lucide-react';
 import clsx from 'clsx';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { useTheme } from '@/hooks/theme.context';
 
@@ -9,7 +9,7 @@ import { useTheme } from '@/hooks/theme.context';
  * light or dark theme. It opens beside the rail (on a phone, as a sheet along the foot of the screen), closes on
  * Escape or a click outside, and gives focus back to the avatar.
  */
-export function AccountMenu({ name, roleLine, initials, collapsed }: { name: string; roleLine: string; initials: string | null; collapsed: boolean }) {
+export function AccountMenu({ name, roleLine, initials, collapsed, extra }: { name: string; roleLine: string; initials: string | null; collapsed: boolean; extra?: ReactNode }) {
   const { isDark, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -87,6 +87,8 @@ export function AccountMenu({ name, roleLine, initials, collapsed }: { name: str
               <p className="truncate text-200 text-muted-foreground">{roleLine}</p>
             </div>
           </div>
+          {/* Demo build only: "View as" and Reset demo. */}
+          {extra ? <div className="border-b border-border p-200">{extra}</div> : null}
           <div className="p-100">
             <button
               ref={firstItem}

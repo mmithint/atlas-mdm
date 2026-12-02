@@ -1,11 +1,15 @@
 import clsx from 'clsx';
-import { Camera, Check, ChevronDown, LayoutGrid, List, Lock, PencilLine, ScanText, ShieldCheck, SkipForward, Star, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, LayoutGrid, List, Lock, PencilLine, ScanText, ShieldCheck, SkipForward, Sparkles, Star, X } from 'lucide-react';
 import { useId, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Pill } from '@/components/layout';
 import { button, card, input, inputCompact } from '@/components/ui';
 
-import { FIELDS, GROUPS, type FieldDef, type SampleHeater } from './config';
+// PROTOTYPE nameplate-ai: the AI read modal and its rail card (src/prototype/nameplate-ai).
+import { NameplateAiCard } from '@/prototype/nameplate-ai/nameplate-ai-card';
+import { NAMEPLATE_AI_PROTOTYPE, type Suggestion } from '@/prototype/nameplate-ai/read-model';
+
+import { FIELDS, GROUPS, LOCATIONS, type FieldDef, type SampleHeater } from './config';
 import { isReadOnly, keyProgress, requiredPhotos, valueProblem, type Answer, type Draft, type Photo, type Status } from './model';
 import { ChoiceChips } from './choice-controls.component';
 
@@ -52,8 +56,26 @@ export function VerifyTable({
 }) {
   const progress = keyProgress(draft, isAdmin);
   const [view, setView] = useState<View>('list');
-  const setAnswer = (key: string, change: Partial<Answer>) =>
+  // PROTOTYPE nameplate-ai: rows filled from the nameplate (an "AI" tag and a one-time flash, keyed by when).
+  const [ai, setAi] = useState<AiMarks>({});
+  const setAnswer = (key: string, change: Partial<Answer>) => {
     update((d) => ({ ...d, answers: { ...d.answers, [key]: { status: null, value: '', ...d.answers[key], ...change } } }));
+    if (ai[key]) setAi((marks) => Object.fromEntries(Object.entries(marks).filter(([k]) => k !== key)));
+  };
+  const applyFromNameplate = (suggestions: Suggestion[]) => {
+    const before = { answers: draft.answers, ai };
+    const at = Date.now();
+    update((d) => {
+      const answers = { ...d.answers };
+      for (const s of suggestions) answers[s.key] = { status: s.status, value: s.value };
+      return { ...d, answers };
+    });
+    setAi({ ...ai, ...Object.fromEntries(suggestions.map((s) => [s.key, { confidence: s.confidence, at }])) });
+    return () => {
+      update((d) => ({ ...d, answers: before.answers }));
+      setAi(before.ai);
+    };
+  };
   const markAllCorrect = () =>
     update((d) => {
       const answers = { ...d.answers };
@@ -106,13 +128,22 @@ export function VerifyTable({
         </div>
 
         {GROUPS.filter((g) => g.group !== 'SAP').map((g) => (
-          <Group key={g.group} title={g.label} view={view} fields={FIELDS.filter((f) => f.group === g.group)} draft={draft} heater={heater} isAdmin={isAdmin} setAnswer={setAnswer} />
+          <Group key={g.group} title={g.label} view={view} fields={FIELDS.filter((f) => f.group === g.group)} draft={draft} heater={heater} isAdmin={isAdmin} setAnswer={setAnswer} ai={ai} />
         ))}
       </div>
 
       <aside className="space-y-400 xl:sticky xl:top-0" aria-label="Verification tools">
         <Photos equipClass={heater.sap['equipClass']} photos={photos} setPhotos={setPhotos} />
-        <NameplateHelper heater={heater} onUse={(value) => setAnswer('manufacturer', value === heater.sap['manufacturer'] ? { status: 'CORRECT' } : { status: 'CORRECTION', value })} />
+        {NAMEPLATE_AI_PROTOTYPE ? (
+          <NameplateAiCard
+            heater={heater}
+            siteLabel={LOCATIONS.find((l) => l.id === heater.siteId)?.label ?? ''}
+            hasNameplatePhoto={photos.some((p) => p.label === 'Nameplate')}
+            onApply={applyFromNameplate}
+          />
+        ) : (
+          <NameplateHelper heater={heater} onUse={(value) => setAnswer('manufacturer', value === heater.sap['manufacturer'] ? { status: 'CORRECT' } : { status: 'CORRECTION', value })} />
+        )}
         <SapInformation heater={heater} />
       </aside>
     </div>
@@ -127,6 +158,7 @@ function Group({
   heater,
   isAdmin,
   setAnswer,
+  ai,
 }: {
   title: string;
   view: View;
@@ -135,6 +167,7 @@ function Group({
   heater: SampleHeater;
   isAdmin: boolean;
   setAnswer: (key: string, change: Partial<Answer>) => void;
+  ai: AiMarks;
 }) {
   const id = useId();
   const [open, setOpen] = useState(true);
@@ -165,7 +198,7 @@ function Group({
       {open && view === 'cards' ? (
         <ul id={`${id}-body`} className="grid gap-400 border-t border-border p-400 md:grid-cols-2">
           {fields.map((f) => (
-            <FieldCard key={f.key} field={f} sap={heater.sap[f.key] ?? null} answer={draft.answers[f.key]} readOnly={isReadOnly(f, isAdmin)} setAnswer={(c) => setAnswer(f.key, c)} />
+            <FieldCard key={`${f.key}-${ai[f.key]?.at ?? 0}`} field={f} sap={heater.sap[f.key] ?? null} answer={draft.answers[f.key]} readOnly={isReadOnly(f, isAdmin)} setAnswer={(c) => setAnswer(f.key, c)} ai={ai[f.key]} />
           ))}
         </ul>
       ) : null}
@@ -181,7 +214,7 @@ function Group({
           </thead>
           <tbody className={T.tbody}>
             {fields.map((f) => (
-              <Row key={f.key} field={f} sap={heater.sap[f.key] ?? null} answer={draft.answers[f.key]} readOnly={isReadOnly(f, isAdmin)} setAnswer={(c) => setAnswer(f.key, c)} />
+              <Row key={`${f.key}-${ai[f.key]?.at ?? 0}`} field={f} sap={heater.sap[f.key] ?? null} answer={draft.answers[f.key]} readOnly={isReadOnly(f, isAdmin)} setAnswer={(c) => setAnswer(f.key, c)} ai={ai[f.key]} />
             ))}
           </tbody>
         </table>
@@ -196,6 +229,27 @@ interface FieldProps {
   answer: Answer | undefined;
   readOnly: boolean;
   setAnswer: (c: Partial<Answer>) => void;
+  /** PROTOTYPE nameplate-ai: set when the value came from the nameplate read. */
+  ai?: AiMark;
+}
+
+interface AiMark {
+  confidence: number;
+  at: number;
+}
+type AiMarks = Record<string, AiMark>;
+
+/** PROTOTYPE nameplate-ai: the small "AI" tag on a row filled from the nameplate. */
+function AiTag({ mark }: { mark: AiMark }) {
+  return (
+    <span
+      title={`Filled from the nameplate photo (${mark.confidence}% confidence). Change it if it is wrong.`}
+      className="inline-flex items-center gap-[2px] rounded-full border border-primary-subtle-border bg-primary-subtle-bg px-100 text-[11px] font-semibold leading-[16px] text-primary"
+    >
+      <Sparkles aria-hidden="true" className="h-[10px] w-[10px]" />
+      AI<span className="sr-only">: filled from the nameplate photo, {mark.confidence}% confidence</span>
+    </span>
+  );
 }
 
 /** What a field's row and card share: its status, the error shown after blur, and the 1 / 2 / 3 shortcuts. */
@@ -218,10 +272,10 @@ function useFieldControls({ field, answer, readOnly, setAnswer }: FieldProps) {
 
 /** A compact verification card with the SAP value and field metadata clearly separated. */
 function FieldCard(props: FieldProps) {
-  const { field, sap, answer, readOnly, setAnswer } = props;
+  const { field, sap, answer, readOnly, setAnswer, ai } = props;
   const { id, status, problem, onKeyDown, touch } = useFieldControls(props);
   return (
-    <li id={`row-${field.key}`} onKeyDown={onKeyDown} className="relative flex flex-col gap-200 rounded-lg border border-border bg-muted/40 p-300">
+    <li id={`row-${field.key}`} onKeyDown={onKeyDown} className={clsx('relative flex flex-col gap-200 rounded-lg border border-border bg-muted/40 p-300', ai && 'npai-flash')}>
       {field.adminOnly || field.keyField ? (
         <div className="absolute right-300 top-300 flex flex-col items-center gap-100">
           {field.adminOnly ? <ShieldCheck aria-label="Admin change only" className="icon-size-200 text-muted-foreground" /> : null}
@@ -234,6 +288,7 @@ function FieldCard(props: FieldProps) {
           <p className="flex flex-wrap items-center gap-100 text-300 font-medium">
             {field.label}
             {field.unit ? <span className="font-normal text-muted-foreground">({field.unit})</span> : null}
+            {ai ? <AiTag mark={ai} /> : null}
           </p>
         </div>
         <div>
@@ -269,16 +324,17 @@ function FieldCard(props: FieldProps) {
 }
 
 function Row(props: FieldProps) {
-  const { field, sap, answer, readOnly, setAnswer } = props;
+  const { field, sap, answer, readOnly, setAnswer, ai } = props;
   const { id, status, problem, onKeyDown, touch } = useFieldControls(props);
 
   return (
-    <tr id={`row-${field.key}`} className={T.tr} onKeyDown={onKeyDown}>
+    <tr id={`row-${field.key}`} className={clsx(T.tr, ai && 'npai-flash')} onKeyDown={onKeyDown}>
       <th scope="row" data-label="Field" className={clsx(T.td, 'text-left font-medium')}>
         <span className="flex flex-wrap items-center gap-100">
           {field.label}
           {field.unit ? <span className="font-normal text-muted-foreground">({field.unit})</span> : null}
           {field.adminOnly ? <Pill tone="info">Admin change only</Pill> : null}
+          {ai ? <AiTag mark={ai} /> : null}
           {field.keyField ? <span className="sr-only">, key field</span> : null}
         </span>
       </th>

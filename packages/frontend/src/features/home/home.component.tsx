@@ -1,56 +1,104 @@
+/**
+ * S-1 Home, redesigned as an operations dashboard (PROTOTYPE, sample data from ./dashboard/sample-data.ts).
+ * Reading order: what needs attention, the KPIs with their trend, the insight charts, then activity and SAP sync.
+ * Every widget follows the scope (profit centre) and the period (7 / 30 / 90 days). "View as" changes the role:
+ * approver (default), field user, HSE lead.
+ */
 import clsx from 'clsx';
-import { ArrowRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowDown, ArrowRight, ArrowUp, CheckCircle2, CircleAlert, Clock, FileWarning, GitMerge, MapPin, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 
 import { hrefFor } from '@/app/router';
 import { useRegisteredProfile } from '@/app/profile.context';
-import { ErrorState, LoadingState } from '@/components/states';
 import { button, card } from '@/components/ui';
-import type { TabId } from '@/features/approvals/queue-model';
 import { StatIllustration } from '@/features/equipment/stat-illustrations';
+import type { TabId } from '@/features/approvals/queue-model';
 import { useLoad } from '@/hooks/use-load';
-import { formatUtc } from '@/lib/format';
 
-import { fetchHomeSummary, fetchMyCounts } from './home-api';
-import { UnverifiedNearMeCard } from '@/features/equipment/map/map-entry-cards';
-import type { DataQualitySummary, PipelineSummary, SeverityTier } from './home-types';
+import { AreaBars, ChartCard, GoalChart, Ring, SeverityBars, Sparkline } from './dashboard/charts';
+import { bottleneckOf, goalProjection, goalTakeaway } from './dashboard/model';
+import { RequestFlow } from './dashboard/request-flow';
+import { AREAS, PERIODS, TARGET, dashboard, type Activity, type Attention, type AttentionIcon, type Kpi, type Period, type Role } from './dashboard/sample-data';
+import { fetchMyCounts } from './home-api';
 
-/** The verification goal the bar's marker shows (agreed 20 Nov, FINAL PLAN/11 §6 S-1). */
-const VERIFICATION_TARGET = 75;
+const UnverifiedNearMeCard = lazy(() => import('@/features/equipment/map/map-entry-cards').then((m) => ({ default: m.UnverifiedNearMeCard })));
 
-/**
- * S-1 Home (APP-8; content agreed 20 Nov, FINAL PLAN/11 §6 S-1). Everyone sees "My work": four counts, each opening
- * Approvals on that tab. Approvers and admins also see Data quality, Request pipeline and Awaiting SAP export,
- * programme-wide; the server decides that (it sends no programme numbers to anyone else), the screen only hides
- * the empty sections. From 1080px the person's own work takes 30% on the left, never under 22rem, the programme the rest; below that they stack.
- */
+const firstName = (name: string | null | undefined) => (name ?? '').replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] ?? '';
+const unitText = (v: number, unit: Kpi['unit']) => (unit === '%' ? `${v}%` : unit === 'days' ? `${v} days` : String(v));
+const ago = (min: number) => (min < 60 ? `${min} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : `${Math.round(min / 1440)} d ago`);
+
 export function Home() {
   const profile = useRegisteredProfile();
-  const who = profile?.email ?? '';
-  const counts = useLoad(`home-counts|${who}`, fetchMyCounts);
-  const summary = useLoad(`home-summary|${who}`, fetchHomeSummary);
-  const dq = summary.status === 'ready' ? summary.data.dataQuality : null;
-  const pipeline = summary.status === 'ready' ? summary.data.pipeline : null;
-  const programme = summary.status !== 'ready' || dq !== null || pipeline !== null;
+  const counts = useLoad(`home-counts|${profile?.email ?? ''}`, fetchMyCounts);
+  const role: Role = profile?.roles.includes('HSESDS')
+    ? 'hse'
+    : profile && (profile.canResponsibleApprove || profile.canAccountableApprove || profile.canManageAdmin)
+      ? 'approver'
+      : 'field';
+  const [scope, setScope] = useState('All');
+  const [period, setPeriod] = useState<Period>(30);
+  const d = useMemo(() => dashboard(role, scope, period), [role, scope, period]);
+  const roleLabel = role === 'hse' ? 'HSE lead' : role === 'field' ? 'Field user' : 'Approver';
 
   return (
-    <div className="space-y-400">
-      <header className="flex flex-wrap items-start justify-between gap-400">
+    <div className="space-y-500">
+      {/* 1 Header */}
+      <header className="flex flex-wrap items-end justify-between gap-400">
         <div className="min-w-0">
-          <h1 className="break-words text-hero-700 font-semibold leading-hero-700">{profile?.displayName ? `Welcome, ${profile.displayName}` : 'Home'}</h1>
-          {profile?.roles.length ? <p className="mt-200 text-300 text-muted-foreground">Roles: {profile.roles.join(', ')}</p> : null}
+          <h1 className="text-hero-700 font-semibold leading-hero-700">Welcome, {firstName(profile?.displayName) || 'there'}</h1>
+          <p className="mt-100 flex flex-wrap items-center gap-x-300 gap-y-100 text-300 text-muted-foreground">
+            <span>
+              {roleLabel}
+              {profile?.roles.length ? ` · ${profile.roles.join(', ')}` : ''}
+            </span>
+          </p>
         </div>
-        <a href={hrefFor('/approvals')} className={`${button.large} px-400`}>
-          Review approvals
-          <ArrowRight aria-hidden="true" className="icon-size-300" />
-        </a>
+        <div className="flex flex-wrap items-center gap-300">
+          <label className="flex items-center gap-200 text-300 text-muted-foreground">
+            Profit centre
+            <select value={scope} onChange={(e) => setScope(e.target.value)} className="h-[36px] rounded-md border border-border bg-card px-200 text-300 text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              <option value="All">All</option>
+              {AREAS.map((a) => (
+                <option key={a.name}>{a.name}</option>
+              ))}
+            </select>
+          </label>
+          <div role="group" aria-label="Period" className="inline-flex rounded-md border border-border bg-muted p-[2px]">
+            {PERIODS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={period === p}
+                onClick={() => setPeriod(p)}
+                className={clsx('h-[30px] rounded-[5px] px-300 text-300 font-medium tabular-nums transition-colors duration-150', period === p ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+              >
+                {p}d
+              </button>
+            ))}
+          </div>
+          <a href={hrefFor('/approvals')} className={`${button.large} px-400`}>
+            Review approvals
+            <ArrowRight aria-hidden="true" className="icon-size-200" />
+          </a>
+        </div>
       </header>
 
-      <div className={clsx('grid items-start gap-400', programme && 'min-[1080px]:grid-cols-[minmax(22rem,3fr)_7fr]')}>
+      {/* 2 Needs your attention */}
+      <AttentionStrip items={d.attention} />
+
+      {/* 3 KPIs (the "Waiting for me" figures are the My work tiles below) */}
+      <ul className="grid gap-400 sm:grid-cols-2 xl:grid-cols-4" aria-label={`Key figures, last ${period} days`}>
+        {d.kpis
+          .filter((k) => k.id !== 'waiting')
+          .map((k) => (
+            <KpiCard key={k.id} k={k} period={period} />
+          ))}
+      </ul>
+
+      {/* The Home layout people know: their own work on the left (30%), the programme on the right. */}
+      <div className="grid items-start gap-400 min-[1080px]:grid-cols-[minmax(22rem,3fr)_7fr]">
         <div className="space-y-400">
           <Section title="My work" hint="Requests waiting for you. Select a tile to open the list.">
-            {counts.status === 'loading' ? <LoadingState rows={3} label="Loading your counts" /> : null}
-            {counts.status === 'error' ? <ErrorState message={counts.message} onRetry={counts.retry} /> : null}
             {counts.status === 'ready' ? (
               <div className="grid grid-cols-2 gap-300">
                 <WorkTile tab="RESPONSIBLE" label="Waiting for me, stage 1" hint="Responsible approval" n={counts.data.responsible} look="featured" />
@@ -58,31 +106,68 @@ export function Home() {
                 <WorkTile tab="RETURNED" label="Returned to me" hint="Needs correcting" n={counts.data.returned} />
                 <WorkTile tab="MY_REQUESTS" label="My requests" hint="Raised by me, any status" n={counts.data.mine} />
               </div>
-            ) : null}
+            ) : (
+              <div className="h-[12rem] animate-pulse rounded-lg bg-muted motion-reduce:animate-none" />
+            )}
           </Section>
-          {pipeline ? <AwaitingExport n={pipeline.awaitingExport} /> : null}
-          {/* Field users (no programme numbers): the unverified heaters around them, one tap from Map view. */}
-          {summary.status === 'ready' && !dq && !pipeline ? <UnverifiedNearMeCard /> : null}
+          <SapSync s={d.sap} />
+          {role === 'field' ? (
+            <Suspense fallback={<div className="h-[12rem] rounded-lg bg-muted" />}>
+              <UnverifiedNearMeCard />
+            </Suspense>
+          ) : null}
+          <ActivityFeed items={d.activity} />
         </div>
 
-        {programme ? (
-          <div className="min-w-0 space-y-400">
-            {summary.status === 'loading' ? <LoadingState rows={6} label="Loading the programme numbers" /> : null}
-            {summary.status === 'error' ? <ErrorState message={summary.message} onRetry={summary.retry} /> : null}
-            {dq ? <DataQuality dq={dq} /> : null}
-            {pipeline ? <Pipeline p={pipeline} /> : null}
+        <div className="min-w-0 space-y-400">
+          <div className="grid items-stretch gap-400 xl:grid-cols-[3fr_2fr]">
+            {role === 'hse' ? (
+              <Compliance items={d.compliance} />
+            ) : (
+              <ChartCard
+                title="Verification by area"
+                takeaway={
+                  d.areas.length > 1
+                    ? `${d.areas[0]!.name} is furthest from target (${d.areas[0]!.pct}%); ${d.areas.filter((x) => x.pct >= TARGET).length} of ${d.areas.length} areas meet it.`
+                    : `${d.areas[0]!.name} is at ${d.areas[0]!.pct}%, ${d.areas[0]!.pct >= TARGET ? 'meeting' : `${TARGET - d.areas[0]!.pct} pts below`} the target.`
+                }
+                table={{ head: ['Profit centre', 'Key fields verified', 'Against target'], rows: d.areas.map((x) => [x.name, `${x.pct}%`, x.pct >= TARGET ? 'Meets' : `${x.pct - TARGET} pts`]) }}
+              >
+                <AreaBars areas={d.areas} hrefFor={(x) => hrefFor('/equipment', { 'f.profitCenterName': x })} />
+              </ChartCard>
+            )}
+            <ChartCard
+              title="2027 goal tracker"
+              takeaway={`Fleet field-verified, last 12 months, projected at ${d.goal.monthlyGain} pts a month.`}
+              table={{ head: ['Month', 'Field-verified'], rows: [...d.goal.months.map((m) => [m.label, `${m.pct}%`]), ['Dec 2027 (projected)', `${goalProjection(d.goal.months, d.goal.monthlyGain).dec2027}%`]] }}
+            >
+              <GoalCallout months={d.goal.months} gain={d.goal.monthlyGain} />
+              <GoalChart months={d.goal.months} gain={d.goal.monthlyGain} />
+            </ChartCard>
           </div>
-        ) : null}
+          <div className="grid items-stretch gap-400 xl:grid-cols-[3fr_2fr]">
+            {role === 'hse' ? null : (
+              <ChartCard
+                title="Request pipeline"
+                takeaway={flowTakeaway(d.flow.waiting, period)}
+                table={{ head: ['From', 'To', 'Requests', 'Avg days'], rows: d.flow.links.map((l) => [l.source, l.target, l.value, `${l.days} days`]) }}
+              >
+                {d.flow.links.length ? <RequestFlow links={d.flow.links} waiting={d.flow.waiting} /> : <p className="text-300 text-muted-foreground">No requests in this scope and period.</p>}
+              </ChartCard>
+            )}
+            <DataQuality q={d.quality} />
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-function Section({ title, hint, children, divided = false }: { title: string; hint: string; children: ReactNode; divided?: boolean }) {
+function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section className={`${card} p-500`}>
       <h2 className="text-400 font-semibold leading-400">{title}</h2>
-      <p className={clsx('mt-100 text-300 text-muted-foreground', divided && 'border-b border-border pb-300')}>{hint}</p>
+      <p className="mt-100 text-300 text-muted-foreground">{hint}</p>
       <div className="mt-400">{children}</div>
     </section>
   );
@@ -100,284 +185,285 @@ function WorkTile({ tab, label, hint, n, look = 'plain' }: { tab: TabId; label: 
   return (
     <a
       href={hrefFor('/approvals', { tab: tab === 'RESPONSIBLE' ? undefined : tab })}
-      className={clsx(
-        'group relative isolate flex flex-col overflow-hidden rounded-lg border p-400 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        TILE[look]
-      )}
+      className={clsx('group relative isolate flex flex-col overflow-hidden rounded-lg border p-400 transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring', TILE[look])}
     >
-      {look === 'featured' ? (
-        <StatIllustration id="verified" tone="neutral" onSelected className="pointer-events-none absolute -right-200 -top-300 -z-10 w-28 rotate-12 opacity-30" />
-      ) : null}
+      {look === 'featured' ? <StatIllustration id="verified" tone="neutral" onSelected className="pointer-events-none absolute -right-200 -top-300 -z-10 w-28 rotate-12 opacity-30" /> : null}
       <span className={clsx('text-300', look === 'featured' ? 'text-card-selected-muted' : 'text-muted-foreground')}>{label}</span>
-      <span className={clsx('mt-200 font-semibold', strong ? 'text-hero-800 leading-hero-800' : 'text-600 leading-600')}>{n}</span>
+      <span className={clsx('mt-200 font-semibold tabular-nums', strong ? 'text-hero-800 leading-hero-800' : 'text-600 leading-600')}>{n}</span>
       <span className={clsx('mt-200 flex items-center justify-between gap-200 text-200', look === 'featured' ? 'text-card-selected-muted' : 'text-muted-foreground')}>
         {hint}
-        {strong ? <ArrowRight aria-hidden="true" className={clsx('icon-size-300 shrink-0 transition-transform duration-150 group-hover:translate-x-100 motion-reduce:transition-none', look === 'tinted' && 'text-link')} /> : null}
+        {strong ? <ArrowRight aria-hidden="true" className={clsx('icon-size-300 shrink-0 transition-transform duration-150 group-hover:translate-x-100', look === 'tinted' && 'text-link')} /> : null}
       </span>
     </a>
   );
 }
 
-/** HOME-03 (from mig/gold-v2, D-139): a link to EVOLVE export for admins, who alone may open it. */
-function AwaitingExport({ n }: { n: number }) {
-  const canOpen = useRegisteredProfile()?.canManageAdmin === true;
-  const look = 'block rounded-lg border border-info-border bg-info p-500';
-  const body = (
-    <>
-      <h2 className="text-300 font-semibold">Awaiting SAP export</h2>
-      <p className="mt-300 flex items-start gap-400">
-        <span className="text-hero-800 font-semibold leading-hero-800 text-link">{n}</span>
-        <span className="pt-200 text-300 text-muted-foreground">Approved, not yet in an EVOLVE file</span>
-        {canOpen ? <ArrowRight aria-hidden="true" className="ml-auto mt-200 icon-size-200 text-link" /> : null}
-      </p>
-    </>
-  );
-  return canOpen ? (
-    <a href={hrefFor('/export')} className={`${look} transition-colors hover:border-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring`}>
-      {body}
-    </a>
-  ) : (
-    <section className={look}>{body}</section>
-  );
-}
+/* ---- attention ------------------------------------------------------------------------------------------------ */
 
-const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
-
-const SEVERITY: Record<SeverityTier, { label: string; bar: string }> = {
-  HIGH: { label: 'High', bar: 'bg-danger-solid' },
-  MEDIUM: { label: 'Medium', bar: 'bg-warning-foreground' },
-  LOW: { label: 'Low', bar: 'bg-primary' },
+const ICONS: Record<AttentionIcon, ReactNode> = {
+  clock: <Clock aria-hidden="true" className="icon-size-200" />,
+  conflict: <GitMerge aria-hidden="true" className="icon-size-200" />,
+  export: <FileWarning aria-hidden="true" className="icon-size-200" />,
+  rule: <ShieldAlert aria-hidden="true" className="icon-size-200" />,
+  pin: <MapPin aria-hidden="true" className="icon-size-200" />,
+  return: <RotateCcw aria-hidden="true" className="icon-size-200" />,
+  shield: <ShieldAlert aria-hidden="true" className="icon-size-200" />,
 };
 
-function DataQuality({ dq }: { dq: DataQualitySummary }) {
-  const clean = pct(dq.cleanHeaters, dq.heaterCount);
-  const run = dq.lastRun;
+function AttentionStrip({ items }: { items: Attention[] }) {
   return (
-    <Section title="Data quality" hint="All heaters. Rule results come from the latest run of each published rule." divided>
-      <div className="grid gap-500 xl:grid-cols-[1fr_1fr] xl:divide-x xl:divide-border">
-        <div className="space-y-500 xl:pr-500">
-          <div className="flex items-center gap-500">
-            <Donut value={clean} />
-            <div className="min-w-0">
-              <h3 className="text-300 font-semibold">Clean heaters</h3>
-              <p className="mt-100 text-200 text-muted-foreground">
-                {dq.cleanHeaters} of {dq.heaterCount} pass every rule
-              </p>
-              <ul className="mt-200 space-y-100 text-200 text-muted-foreground">
-                <li className="flex items-center gap-200">
-                  <span aria-hidden="true" className="size-300 rounded-sm bg-success-foreground" />
-                  Pass every rule
-                </li>
-                <li className="flex items-center gap-200">
-                  <span aria-hidden="true" className="size-300 rounded-sm bg-muted" />
-                  {dq.heaterCount - dq.cleanHeaters} need attention
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline justify-between gap-300">
-              <h3 className="text-300 font-medium">Key fields verified</h3>
-              <span className="text-500 font-semibold">{dq.avgVerificationPct}%</span>
-            </div>
-            <div
-              className="relative mt-200 h-200 rounded-full bg-muted"
-              role="meter"
-              aria-label="Key fields verified"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={dq.avgVerificationPct}
-            >
-              <span className="block h-full rounded-full bg-primary" style={{ width: `${dq.avgVerificationPct}%` }} />
-              <span aria-hidden="true" className="absolute -top-200 h-600 w-[2px] rounded-full bg-foreground" style={{ left: `${VERIFICATION_TARGET}%` }} />
-            </div>
-            <p className="mt-200 text-200 text-muted-foreground">Average across heaters (target {VERIFICATION_TARGET}%)</p>
-          </div>
-        </div>
-
-        <div className="xl:pl-500">
-          {/* The count leads, with its name and meaning beside it, like the pipeline's figures. */}
-          <div className="flex items-center gap-300">
-            {/* 36px: the height of the two lines beside it (no scale step between 32 and 40). */}
-            <span className="text-[36px] font-semibold leading-none text-warning-foreground">{dq.openViolations}</span>
-            <div>
-              <h3 className="text-300 text-muted-foreground">Open rule violations</h3>
-              <p className="text-200 text-muted-foreground">Invalid rule results</p>
-            </div>
-          </div>
-          <ColumnChart
-            title="Open violations by severity"
-            unit="violations"
-            rows={dq.violationsBySeverity.map((r) => ({ label: SEVERITY[r.tier].label, count: r.count, bar: SEVERITY[r.tier].bar }))}
-          />
-        </div>
-      </div>
-
-      <p className="mt-500 flex flex-wrap items-center gap-x-600 gap-y-100 rounded-md bg-muted px-300 py-200 text-200 text-muted-foreground">
-        <span>Last rule run</span>
-        {run ? (
-          <>
-            <span className={clsx('font-semibold', run.status === 'SUCCEEDED' ? 'text-success-foreground' : 'text-destructive')}>
-              {run.status === 'SUCCEEDED' ? 'Succeeded' : 'Failed'}
-            </span>
-            <span>
-              {formatUtc(run.startedAtUtc)} · {run.violations} found
-            </span>
-          </>
-        ) : (
-          <span>Never run</span>
-        )}
-      </p>
-    </Section>
+    <section aria-labelledby="attn-h">
+      <h2 id="attn-h" className="mb-200 text-300 font-semibold text-muted-foreground">
+        Needs your attention
+      </h2>
+      {items.length === 0 ? (
+        <p className="flex items-center gap-200 rounded-lg border border-success-border bg-success px-400 py-300 text-300 font-medium text-success-foreground">
+          <CheckCircle2 aria-hidden="true" className="icon-size-200" />
+          All clear. Nothing needs you right now.
+        </p>
+      ) : (
+        <ul className="grid gap-300 sm:grid-cols-2 xl:grid-cols-4">
+          {items.map((a) => (
+            <li key={a.id}>
+              <a
+                href={a.href}
+                className="group flex h-full items-center gap-300 rounded-lg border border-warning-border bg-warning/60 px-300 py-200 transition-colors duration-150 hover:border-warning-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <span className="flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md bg-card text-warning-foreground">{ICONS[a.icon]}</span>
+                <span className="min-w-0 flex-1 text-300 leading-300">
+                  <span className="font-semibold tabular-nums">{a.count}</span> {a.text}
+                </span>
+                <ArrowRight aria-hidden="true" className="icon-size-200 shrink-0 text-warning-foreground transition-transform duration-150 group-hover:translate-x-[2px]" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
-/** The clean share as a ring: the share in green on a light track, the number in the middle. */
-function Donut({ value }: { value: number }) {
-  const r = 42;
-  const length = 2 * Math.PI * r;
+/* ---- KPI ------------------------------------------------------------------------------------------------------ */
+
+function KpiCard({ k, period }: { k: Kpi; period: Period }) {
+  const up = k.delta > 0;
+  const good = k.delta === 0 ? null : up === (k.goodWhen === 'up');
+  const change = `${Math.abs(k.delta)}${k.unit === '%' ? ' pts' : k.unit === 'days' ? ' days' : ''}`;
   return (
-    <svg viewBox="0 0 100 100" className="w-32 shrink-0" role="img" aria-label={`${value}% of heaters are clean`}>
-      <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-muted)" strokeWidth="9" />
-      <circle
-        cx="50"
-        cy="50"
-        r={r}
-        fill="none"
-        stroke="var(--color-success-foreground)"
-        strokeWidth="9"
-        strokeDasharray={`${(value / 100) * length} ${length}`}
-        transform="rotate(-90 50 50)"
-      />
-      <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className="fill-success-foreground text-[22px] font-semibold">
-        {value}%
-      </text>
-    </svg>
+    <li>
+      <a
+        href={k.href}
+        aria-label={`${k.label}: ${unitText(k.value, k.unit)}. ${k.delta === 0 ? 'No change' : `${up ? 'Up' : 'Down'} ${change}`} against the previous ${period} days. Open the list.`}
+        className={clsx(card, 'group relative isolate flex h-full flex-col overflow-hidden p-400 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
+      >
+        {k.illustrated ? <StatIllustration id="verified" tone="neutral" className="pointer-events-none absolute -right-300 -top-300 -z-10 w-24 rotate-12 opacity-15" /> : null}
+        <span className="flex items-center gap-200 text-300 text-muted-foreground">
+          {k.label}
+          {k.tag ? <span className="rounded-full border border-border bg-muted px-100 text-[11px] font-medium">{k.tag}</span> : null}
+        </span>
+        <span className="mt-200 flex items-baseline gap-200">
+          <span className="text-hero-700 font-semibold leading-hero-700 tabular-nums">{k.unit === '%' ? `${k.value}%` : k.value}</span>
+          {k.unit === 'days' ? <span className="text-300 text-muted-foreground">days</span> : null}
+        </span>
+        <span className="mt-100 flex min-h-[20px] flex-wrap items-center gap-200 text-200">
+          {good === null ? (
+            <span className="text-muted-foreground">No change</span>
+          ) : (
+            <span className={clsx('inline-flex items-center gap-[2px] rounded-full px-200 font-semibold tabular-nums', good ? 'bg-success text-success-foreground' : 'bg-danger-bg text-danger-text')}>
+              {up ? <ArrowUp aria-hidden="true" className="icon-size-100" /> : <ArrowDown aria-hidden="true" className="icon-size-100" />}
+              {change}
+            </span>
+          )}
+          <span className="text-muted-foreground">{k.sub ?? `vs previous ${period}d`}</span>
+        </span>
+        <span className="mt-auto pt-300">
+          <Sparkline series={k.series} tone={good === null ? 'flat' : good ? 'good' : 'bad'} label={`${k.label} over the last ${period} days, ending at ${unitText(k.value, k.unit)}`} />
+        </span>
+      </a>
+    </li>
   );
 }
 
-/** Ticks at 0, half and the top of a scale rounded up to a multiple of `step`. */
-const scaleOf = (max: number, step: number) => {
-  const top = Math.max(step, Math.ceil(max / step) * step);
-  return { top, ticks: [0, top / 2, top] };
-};
+/* ---- goal callout, flow takeaway ------------------------------------------------------------------------------ */
 
-/**
- * A small column chart: one column per row, the value above it (so nothing depends on colour), light gridlines,
- * and the same numbers as a list for screen readers.
- */
-function ColumnChart({ title, unit, rows }: { title: string; unit: string; rows: { label: string; count: number; bar: string }[] }) {
-  const { top, ticks } = scaleOf(Math.max(...rows.map((r) => r.count), 0), 10);
+function GoalCallout({ months, gain }: { months: { pct: number }[]; gain: number }) {
+  const p = goalProjection(months, gain);
   return (
-    <figure className="mt-400">
-      <figcaption className="text-300 font-semibold">{title}</figcaption>
-      <div className="mt-300 grid grid-cols-[2rem_1fr] gap-x-200" aria-hidden="true">
-        <div className="relative h-32 text-200 text-muted-foreground">
-          {ticks.map((t) => (
-            <span key={t} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(t / top) * 100}%` }}>
-              {t}
-            </span>
-          ))}
-        </div>
-        <div className="relative h-32">
-          {ticks.map((t) => (
-            <span key={t} className="absolute inset-x-0 border-t border-divider" style={{ bottom: `${(t / top) * 100}%` }} />
-          ))}
-          <div className="relative flex h-full items-end justify-around">
-            {rows.map((r) => (
-              <div key={r.label} className="flex h-full w-1/5 flex-col items-center justify-end" title={`${r.label}: ${r.count} ${unit}`}>
-                <span className="mb-100 text-200 font-semibold">{r.count}</span>
-                <span className={clsx('w-full rounded-t-md', r.bar)} style={{ height: `${(r.count / top) * 100}%` }} />
-              </div>
-            ))}
-          </div>
-        </div>
-        <span />
-        <div className="mt-200 flex justify-around text-200 text-muted-foreground">
-          {rows.map((r) => (
-            <span key={r.label} className="w-1/5 text-center">
-              {r.label}
-            </span>
-          ))}
-        </div>
+    <p className={clsx('mb-300 flex items-center gap-200 rounded-md px-300 py-200 text-400 font-semibold', p.onTrack ? 'bg-success text-success-foreground' : 'bg-warning text-warning-foreground')}>
+      {p.onTrack ? <CheckCircle2 aria-hidden="true" className="icon-size-200" /> : <CircleAlert aria-hidden="true" className="icon-size-200" />}
+      {goalTakeaway(months, gain)}
+    </p>
+  );
+}
+
+function flowTakeaway(waiting: Record<string, number>, period: number): string {
+  const neck = bottleneckOf(waiting);
+  return neck ? `${neck} holds the most waiting requests (${waiting[neck]}). Flows cover the last ${period} days.` : `Nothing is waiting. Flows cover the last ${period} days.`;
+}
+
+/* ---- data quality --------------------------------------------------------------------------------------------- */
+
+function DataQuality({ q }: { q: ReturnType<typeof dashboard>['quality'] }) {
+  const clean = q.heaters ? Math.round((q.clean / q.heaters) * 100) : 0;
+  const open = q.severity.reduce((n, s) => n + s.count, 0);
+  return (
+    <ChartCard
+      title="Data quality"
+      takeaway={`${clean}% of heaters pass every rule; ${open} open violations.`}
+      table={{ head: ['Measure', 'Count'], rows: [['Clean heaters', `${q.clean} of ${q.heaters}`], ...q.severity.map((s) => [`${s.tier} severity`, s.count]), ...q.topRules.map((r) => [r.ruleId, r.count])] }}
+    >
+      <div className="flex items-center gap-400">
+        <Ring value={clean} />
+        <p className="text-300">
+          <span className="block font-semibold">Clean heaters</span>
+          <span className="text-muted-foreground tabular-nums">
+            {q.clean} of {q.heaters} pass every rule
+          </span>
+        </p>
       </div>
-      <ul className="sr-only">
-        {rows.map((r) => (
-          <li key={r.label}>
-            {r.label}: {r.count} {unit}
+      <h3 className="mt-500 text-200 font-semibold text-muted-foreground">Open violations by severity</h3>
+      <div className="mt-200">
+        <SeverityBars rows={q.severity} />
+      </div>
+      <h3 className="mt-500 text-200 font-semibold text-muted-foreground">Top failing rules</h3>
+      <ul className="mt-200 divide-y divide-border">
+        {q.topRules.map((r) => (
+          <li key={r.ruleId}>
+            <a href={hrefFor(`/rules/${r.ruleId}`)} className="flex items-center gap-200 py-200 text-300 hover:text-link">
+              <span className="id-plate">{r.ruleId}</span>
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.name}</span>
+              <span className="font-semibold tabular-nums">{r.count}</span>
+            </a>
           </li>
         ))}
       </ul>
-    </figure>
+      <p className="mt-400 flex flex-wrap items-center gap-x-300 rounded-md bg-muted px-300 py-200 text-200 text-muted-foreground">
+        Last rule run
+        <span className={clsx('inline-flex items-center gap-100 font-semibold', q.lastRun.ok ? 'text-success-foreground' : 'text-destructive')}>
+          {q.lastRun.ok ? <ShieldCheck aria-hidden="true" className="icon-size-100" /> : <CircleAlert aria-hidden="true" className="icon-size-100" />}
+          {q.lastRun.ok ? 'Succeeded' : 'Failed'}
+        </span>
+        <span className="tabular-nums">
+          {ago(q.lastRun.minutesAgo)} · {q.lastRun.found} found
+        </span>
+      </p>
+    </ChartCard>
   );
 }
 
-const STAGE = {
-  RESPONSIBLE: { label: 'Stage 1, responsible', bar: 'bg-primary' },
-  ACCOUNTABLE: { label: 'Stage 2, accountable', bar: 'bg-primary/65' },
-  RETURNED: { label: 'Returned', bar: 'bg-warning-foreground' },
-} as const;
+/* ---- HSE: compliance ------------------------------------------------------------------------------------------ */
 
-function Pipeline({ p }: { p: PipelineSummary }) {
-  const total = Math.max(1, p.openByStage.reduce((n, r) => n + r.count, 0));
+function Compliance({ items }: { items: ReturnType<typeof dashboard>['compliance'] }) {
+  const soon = items.filter((i) => i.dueDays <= 7).length;
   return (
-    <Section title="Request pipeline" hint="All change requests, every profit centre." divided>
-      <div className="grid gap-500 xl:grid-cols-[1fr_1.2fr] xl:divide-x xl:divide-border">
-        <div className="space-y-400 xl:pr-500">
-          <Figure value={p.openTotal} label="Open requests" sub="Waiting at a stage or returned" />
-          <Figure value={p.ageing} label="Ageing" sub={`Open more than ${p.ageingDays} days`} tone={p.ageing === 0 ? 'good' : 'warn'} />
-          <Figure
-            value={p.avgCycleDays === null ? '—' : `${p.avgCycleDays} d`}
-            label="Cycle time"
-            sub={p.withinTargetPct === null ? 'No request finished yet' : `${p.withinTargetPct}% within ${p.targetDays} days`}
-          />
-        </div>
+    <section className={clsx(card, 'p-500')} aria-labelledby="comp-h">
+      <h2 id="comp-h" className="text-400 font-semibold">
+        Compliance due next 30 days
+      </h2>
+      <p className="mt-100 text-300 text-muted-foreground">
+        {items.length} items due; {soon} within a week.
+      </p>
+      <ul className="mt-400 divide-y divide-border">
+        {items.map((c) => (
+          <li key={c.id} className="flex items-center gap-300 py-300 text-300">
+            <span className={clsx('w-[4.5rem] shrink-0 rounded-md px-200 py-100 text-center text-200 font-semibold tabular-nums', c.dueDays <= 7 ? 'bg-danger-bg text-danger-text' : 'bg-muted text-muted-foreground')}>
+              {c.dueDays} days
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{c.what}</span>
+              <span className="text-200 text-muted-foreground">{c.where}</span>
+            </span>
+            {c.tag ? <span className="rounded-full border border-border bg-muted px-100 text-[11px] font-medium text-muted-foreground">{c.tag}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
-        <figure className="xl:pl-500">
-          <figcaption className="text-300 font-semibold">Open requests by stage</figcaption>
-          <ul className="mt-300 space-y-300">
-            {p.openByStage.map((r) => (
-              <li key={r.stage} title={`${STAGE[r.stage].label}: ${r.count} requests`}>
-                <div className="flex items-baseline justify-between text-200">
-                  <span className="text-muted-foreground">{STAGE[r.stage].label}</span>
-                  <span className="font-semibold">
-                    {r.count}
-                    <span className="sr-only"> requests</span>
-                  </span>
-                </div>
-                <span aria-hidden="true" className="mt-200 block h-200 rounded-full bg-muted">
-                  <span className={clsx('block h-full rounded-full', STAGE[r.stage].bar)} style={{ width: `${(r.count / total) * 100}%`, minWidth: r.count > 0 ? '4px' : 0 }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div aria-hidden="true" className="mt-300 flex justify-between text-200 text-muted-foreground">
-            <span>0</span>
-            <span>{Math.round(total / 2)}</span>
-            <span>{total} requests</span>
-          </div>
-        </figure>
+/* ---- activity and SAP sync ------------------------------------------------------------------------------------ */
+
+const KIND_STYLE: Record<Activity['kind'], string> = {
+  approval: 'bg-primary-subtle-bg text-primary',
+  verification: 'bg-success text-success-foreground',
+  sap: 'bg-muted text-muted-foreground',
+};
+
+function ActivityFeed({ items }: { items: Activity[] }) {
+  return (
+    <section className={clsx(card, 'p-500')} aria-labelledby="act-h">
+      <div className="flex items-baseline justify-between gap-300">
+        <h2 id="act-h" className="text-400 font-semibold">
+          Recent activity
+        </h2>
+        <a href={hrefFor('/approvals', { tab: 'APPROVED' })} className="text-300 font-medium text-link underline-offset-2 hover:underline">
+          View all
+        </a>
       </div>
-    </Section>
+      {items.length === 0 ? (
+        <p className="mt-300 text-300 text-muted-foreground">Nothing happened in this scope yet.</p>
+      ) : (
+        <ul className="mt-300 divide-y divide-border">
+          {items.slice(0, 8).map((a) => (
+            <li key={a.id}>
+              <a href={a.href} className="flex items-center gap-300 py-200 text-300 hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-ring">
+                <span aria-hidden="true" className={clsx('flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-200 font-semibold', KIND_STYLE[a.kind])}>
+                  {a.who
+                    .split(' ')
+                    .map((w) => w[0])
+                    .join('')
+                    .slice(0, 2)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{a.who}</span> <span className="text-muted-foreground">{a.text}</span>
+                </span>
+                <span className="shrink-0 text-200 text-muted-foreground tabular-nums">{ago(a.minutesAgo)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
-function Figure({ value, label, sub, tone }: { value: ReactNode; label: string; sub: string; tone?: 'good' | 'warn' }) {
+function SapSync({ s }: { s: ReturnType<typeof dashboard>['sap'] }) {
+  const steps = [
+    { label: 'Approved', n: s.approved, hint: 'awaiting export' },
+    { label: 'In file', n: s.inFile },
+    { label: 'Loaded', n: s.loaded },
+    { label: 'Confirmed', n: s.confirmed },
+  ];
+  const canOpen = useRegisteredProfile()?.canManageAdmin === true;
   return (
-    <div className="grid grid-cols-[6rem_1fr] items-start gap-300">
-      <p
-        className={clsx(
-          'text-hero-700 font-semibold leading-hero-700',
-          tone === 'good' ? 'text-success-foreground' : tone === 'warn' ? 'text-warning-foreground' : 'text-foreground'
-        )}
-      >
-        {value}
+    <section className={clsx(card, 'p-500')} aria-labelledby="sap-h">
+      <div className="flex items-baseline justify-between gap-300">
+        <h2 id="sap-h" className="text-400 font-semibold">
+          SAP sync
+        </h2>
+        {canOpen ? (
+          <a href={hrefFor('/export')} className="text-300 font-medium text-link underline-offset-2 hover:underline">
+            EVOLVE export
+          </a>
+        ) : null}
+      </div>
+      <ol className="mt-400 grid grid-cols-4 gap-100" aria-label="SAP sync status">
+        {steps.map((st, i) => (
+          <li key={st.label} className="relative rounded-md bg-muted px-200 py-200 text-center">
+            <span className="block text-500 font-semibold tabular-nums">{st.n}</span>
+            <span className="block text-200 text-muted-foreground">{st.label}</span>
+            {i < steps.length - 1 ? <ArrowRight aria-hidden="true" className="absolute -right-[10px] top-1/2 z-10 icon-size-100 -translate-y-1/2 rounded-full bg-card text-muted-foreground" /> : null}
+          </li>
+        ))}
+      </ol>
+      <p className="mt-400 flex items-center gap-200 text-200 text-muted-foreground">
+        {s.failed ? <span aria-hidden="true" className="h-[8px] w-[8px] rounded-full bg-danger-solid" /> : <span aria-hidden="true" className="h-[8px] w-[8px] rounded-full bg-success-solid" />}
+        <span>
+          Last batch {s.batch} {ago(s.minutesAgo)} ·{' '}
+          <span className={clsx('font-semibold', s.failed ? 'text-danger-text' : 'text-success-foreground')}>{s.failed ? 'failed' : 'loaded'}</span>
+        </span>
       </p>
-      <p className="pt-100">
-        <span className="block text-300 font-medium">{label}</span>
-        <span className="mt-100 block text-200 text-muted-foreground">{sub}</span>
-      </p>
-    </div>
+      <p className="mt-100 text-200 text-muted-foreground tabular-nums">{s.approved} approved changes are waiting for the next EVOLVE file.</p>
+    </section>
   );
 }

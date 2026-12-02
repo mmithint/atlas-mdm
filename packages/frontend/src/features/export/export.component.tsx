@@ -34,7 +34,7 @@ export function ExportPage() {
   return (
     <div className="space-y-600">
       <header>
-        <h1 className="text-700 font-semibold">EVOLVE export</h1>
+        <h1 className="text-600 font-semibold">EVOLVE export</h1>
         <p className="mt-100 max-w-3xl text-300 text-muted-foreground">
           The files built every night for the SAP loader from the approved changes in gold, what each line carried, which lines were held back and why,
           and the approved changes still waiting for a file.

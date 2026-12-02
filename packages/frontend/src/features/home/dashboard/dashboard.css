@@ -1,0 +1,50 @@
+/* PROTOTYPE Home dashboard: a calm 200 ms entry for bars, lines and rings; none with reduced motion. */
+
+.bar-grow {
+  transform-origin: left center;
+  animation: dash-grow 200ms ease-out both;
+}
+
+@keyframes dash-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.dash-draw {
+  stroke-dasharray: 1;
+  animation: dash-line 600ms ease-out both;
+}
+
+@keyframes dash-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ring-draw {
+  animation: dash-fade 200ms ease-out both;
+}
+
+.flow-band {
+  transition: stroke-opacity 150ms ease;
+  animation: dash-fade 200ms ease-out both;
+}
+
+@keyframes dash-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow,
+  .dash-draw,
+  .ring-draw,
+  .flow-band {
+    animation: none;
+  }
+}

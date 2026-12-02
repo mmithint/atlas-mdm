@@ -3,7 +3,7 @@
  * state, and the composer. The same panel sits in the docked drawer, the floating window and the full page.
  */
 import clsx from 'clsx';
-import { ArrowUp, Check, Copy, History, Maximize2, Mic, Minimize2, PanelRight, Paperclip, PictureInPicture2, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
+import { ArrowUp, BotMessageSquare, Check, Copy, History, Maximize2, Mic, Minimize2, PanelRight, Paperclip, PictureInPicture2, Plus, RotateCcw, Sparkles, Square, ThumbsDown, ThumbsUp, WifiOff, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
 import { navigate } from '@/app/router';
@@ -15,13 +15,16 @@ import { getAssistant } from './assistant-service';
 import { contextLabel, type AssistantMessage, type Attachment, type PageContext, type RecordHit, type UserMessage, type Viewer } from './assistant-types';
 import './assistant.css';
 
+/** EquipmentIQ's own colour: a deep navy, darker than the page's blue, so the assistant reads as its own thing. */
+const IQ_BG = 'bg-[linear-gradient(135deg,var(--oxy-blue-800),var(--oxy-slate-900))] text-white';
+
 const iconBtn =
   'inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-hover-overlay hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40';
 
 export function Avatar({ size = 24 }: { size?: number }) {
   return (
-    <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" style={{ width: size, height: size }}>
-      <Sparkles style={{ width: size * 0.55, height: size * 0.55 }} />
+    <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full ${IQ_BG}`} style={{ width: size, height: size }}>
+      <BotMessageSquare style={{ width: size * 0.58, height: size * 0.58 }} />
     </span>
   );
 }
@@ -531,36 +534,136 @@ function Composer() {
   );
 }
 
+const LAUNCHER_KEY = 'atlas.equipmentiq.launcher';
+const LAUNCHER_SIZE = 48;
+const MARGIN = 12;
+
+/** Where the button sits, as distances from the right and bottom edges, so it stays put when the window resizes. */
+function readLauncherSpot(): { right: number; bottom: number } {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(LAUNCHER_KEY) ?? 'null') as { right: number; bottom: number } | null;
+    if (v && Number.isFinite(v.right) && Number.isFinite(v.bottom)) return v;
+  } catch {
+    // Remembering the spot is a convenience only.
+  }
+  return { right: 24, bottom: 24 };
+}
+
+const clampSpot = (s: { right: number; bottom: number }) => ({
+  right: Math.min(Math.max(MARGIN, s.right), window.innerWidth - LAUNCHER_SIZE - MARGIN),
+  bottom: Math.min(Math.max(MARGIN, s.bottom), window.innerHeight - LAUNCHER_SIZE - MARGIN),
+});
+
 /**
- * "Ask EquipmentIQ": a floating button at the bottom right of every page, with the shortcut. It steps aside while the
- * panel is open (the panel's close button and Esc bring it back) and on the full-page view.
+ * "Ask EquipmentIQ": a round floating button, icon only, with a tooltip on hover or focus. Drag it anywhere (it
+ * remembers the spot); a click without a drag opens the panel. Arrow keys move it when focused. It steps aside while
+ * the panel is open and on the full-page view.
  */
 export function AssistantLauncher() {
   const a = useAssistantSafe();
-  const onPage = typeof window !== 'undefined' && window.location.hash.startsWith('#/assistant');
+  const [spot, setSpot] = useState(readLauncherSpot);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ x: number; y: number; right: number; bottom: number; moved: boolean } | null>(null);
+
+  useEffect(() => {
+    const onResize = () => setSpot((s) => clampSpot(s));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   if (!a) return null;
   const { registerLauncher, open, togglePanel } = a;
+  const onPage = window.location.hash.startsWith('#/assistant');
   const hidden = open || onPage;
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+  const shortcut = mac ? '⌘J' : 'Ctrl+J';
+
+  const save = (next: { right: number; bottom: number }) => {
+    try {
+      window.localStorage.setItem(LAUNCHER_KEY, JSON.stringify(next));
+    } catch {
+      // Remembering the spot is a convenience only.
+    }
+  };
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    drag.current = { x: e.clientX, y: e.clientY, right: spot.right, bottom: spot.bottom, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+    if (!d.moved) setDragging(true);
+    d.moved = true;
+    setSpot(clampSpot({ right: d.right - (e.clientX - d.x), bottom: d.bottom - (e.clientY - d.y) }));
+  };
+  const onPointerUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    setDragging(false);
+    if (d?.moved) save(spot);
+    else if (d) togglePanel();
+  };
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const step = e.shiftKey ? 48 : 16;
+    const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    const m = moves[e.key];
+    if (!m) return;
+    e.preventDefault();
+    const next = clampSpot({ right: spot.right + m[0], bottom: spot.bottom + m[1] });
+    setSpot(next);
+    save(next);
+  };
+  // The tooltip opens on the side with room.
+  const tipLeft = typeof window !== 'undefined' && spot.right > window.innerWidth / 2;
+
   return (
-    <button
-      ref={registerLauncher}
-      type="button"
-      aria-expanded={open}
-      aria-hidden={hidden || undefined}
-      tabIndex={hidden ? -1 : 0}
-      aria-keyshortcuts={mac ? 'Meta+J' : 'Control+J'}
-      title={`Ask EquipmentIQ (${mac ? '⌘J' : 'Ctrl+J'})`}
-      onClick={togglePanel}
-      className={clsx(
-        'fixed bottom-500 right-500 z-40 inline-flex h-[44px] items-center gap-200 rounded-full bg-primary pl-400 pr-300 text-300 font-semibold text-primary-foreground shadow-lg transition-[transform,opacity,box-shadow] duration-200 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
-        hidden ? 'pointer-events-none translate-y-300 opacity-0' : 'translate-y-0 opacity-100'
-      )}
+    <div
+      className={clsx('group fixed z-40 transition-opacity duration-200 motion-reduce:transition-none', hidden ? 'pointer-events-none opacity-0' : 'opacity-100')}
+      style={{ right: spot.right, bottom: spot.bottom }}
     >
-      <Sparkles aria-hidden="true" className="icon-size-200" />
-      <span className="hidden sm:inline">Ask EquipmentIQ</span>
-      <kbd className="hidden rounded-md bg-white/15 px-100 font-sans text-[11px] font-medium lg:inline">{mac ? '⌘J' : 'Ctrl J'}</kbd>
-    </button>
+      <button
+        ref={registerLauncher}
+        type="button"
+        aria-label={`Ask EquipmentIQ (${shortcut}). Drag to move.`}
+        aria-expanded={open}
+        aria-hidden={hidden || undefined}
+        tabIndex={hidden ? -1 : 0}
+        aria-keyshortcuts={mac ? 'Meta+J' : 'Control+J'}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onKeyDown={onKeyDown}
+        onClick={(e) => {
+          // Keyboard activation (Enter/Space) arrives as a click with no pointer; pointer clicks are handled on pointerup.
+          if (e.detail === 0) togglePanel();
+        }}
+        className={clsx(
+          'flex touch-none select-none items-center justify-center rounded-full shadow-lg ring-1 ring-white/10',
+          IQ_BG,
+          'transition-[transform,box-shadow] duration-150 hover:scale-105 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none',
+          dragging ? 'scale-105 cursor-grabbing shadow-2xl' : 'cursor-pointer'
+        )}
+        style={{ width: LAUNCHER_SIZE, height: LAUNCHER_SIZE }}
+      >
+        <BotMessageSquare aria-hidden="true" className="icon-size-300" />
+      </button>
+      {/* Tooltip: on hover or keyboard focus, never while dragging. */}
+      <span
+        role="tooltip"
+        aria-hidden="true"
+        className={clsx(
+          'pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-foreground px-200 py-100 text-200 font-medium text-card opacity-0 shadow-md transition-opacity duration-150',
+          tipLeft ? 'left-full ml-200' : 'right-full mr-200',
+          !dragging && !hidden && 'group-hover:opacity-100 group-has-[:focus-visible]:opacity-100'
+        )}
+      >
+        Ask EquipmentIQ <span className="opacity-70">{shortcut}</span>
+      </span>
+    </div>
   );
 }
 

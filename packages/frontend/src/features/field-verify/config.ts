@@ -69,6 +69,7 @@ const sap = (over: Record<string, string | null>): SapValues => ({
   classType: 'HEATER',
   tag: null,
   manufacturer: null,
+  modelNumber: null,
   equipStatus: 'In service',
   burnerCount: '1',
   heatDuty: '2.5',
@@ -95,7 +96,7 @@ const heater = (n: number, siteId: string, floc: string, manufacturer: string, v
     siteId,
     manufacturer,
     verifiedPct,
-    sap: sap({ tag, manufacturer, equipmentNo: no, floc: heaterFloc, ...over }),
+    sap: sap({ tag, manufacturer, modelNumber: `SYN-MODEL-${(n % 4) + 1}`, equipmentNo: no, floc: heaterFloc, ...over }),
     nameplate: { manufacturer: manufacturer.toUpperCase(), model: `SYN-MODEL-${(n % 4) + 1}`, serial: `SYN-SN-${String(n).padStart(4, '0')}` },
   };
 };
@@ -146,6 +147,7 @@ export const FIELDS: readonly FieldDef[] = [
   { key: 'classType', label: 'Class type', group: 'EQUIPMENT', control: 'list', options: CLASSES },
   { key: 'tag', label: 'Equipment tag number', group: 'EQUIPMENT', control: 'text', keyField: true },
   { key: 'manufacturer', label: 'Equipment manufacturer', group: 'EQUIPMENT', control: 'text', keyField: true },
+  { key: 'modelNumber', label: 'Model number', group: 'EQUIPMENT', control: 'text' },
   { key: 'equipStatus', label: 'Equipment status', group: 'EQUIPMENT', control: 'list', options: ['In service', 'Out of service', 'Removed'], keyField: true },
   { key: 'burnerCount', label: 'Burner count (internals)', group: 'CHARACTERISTICS', control: 'number' },
   { key: 'heatDuty', label: 'Heat duty', group: 'CHARACTERISTICS', control: 'number', unit: 'MMBTU/hr', keyField: true },

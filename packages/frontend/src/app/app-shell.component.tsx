@@ -88,7 +88,7 @@ export function AppShell() {
   const current = route.match?.route ?? null;
   const title = current?.title ?? 'Page not found';
   const fills = current !== null && FILL_SCREENS.has(current.id);
-  const fullWidth = fills || current?.id === 'equipment-detail' || current?.id === 'home' || current?.id === 'field' || current?.id === 'request' || current?.id === 'admin' || current?.id === 'assistant';
+  const fullWidth = fills || current?.id === 'equipment-detail' || current?.id === 'home' || current?.id === 'field' || current?.id === 'request' || current?.id === 'admin' || current?.id === 'assistant' || current?.id === 'export' || current?.id === 'rules' || current?.id === 'rule';
 
   useEffect(() => {
     document.title = `${title} · ATLAS`;
@@ -165,18 +165,27 @@ export function AppShell() {
         <Nav current={current?.id ?? null} canManageAdmin={canManageAdmin} onNavigate={() => setMenuOpen(false)} preview={PREVIEW_MODE} collapsed={collapsed} />
         <div
           className={clsx(
-            'shrink-0 border-t border-sidebar-border',
+            'shrink-0',
             collapsed ? 'flex flex-col items-center gap-200 p-200' : 'space-y-300 p-300'
           )}
         >
-          {!collapsed && DemoControls ? (
-            <Suspense fallback={null}>
-              <DemoControls onChange={onDemoChange} />
-            </Suspense>
-          ) : null}
           {/* Notifications, then the person: their avatar opens a menu with the light or dark theme. */}
           {profile ? <NotificationBell refreshKey={`${route.path}#${demoEpoch}`} placement="sidebar" showLabel={!collapsed} /> : null}
-          <AccountMenu name={name} roleLine={roleLine} initials={initials} collapsed={collapsed} />
+          {/* The divider sits between Notifications and the person. */}
+          <div aria-hidden="true" className="-mx-300 border-t border-sidebar-border" />
+          <AccountMenu
+            name={name}
+            roleLine={roleLine}
+            initials={initials}
+            collapsed={collapsed}
+            extra={
+              DemoControls ? (
+                <Suspense fallback={null}>
+                  <DemoControls onChange={onDemoChange} />
+                </Suspense>
+              ) : undefined
+            }
+          />
         </div>
       </aside>
 
