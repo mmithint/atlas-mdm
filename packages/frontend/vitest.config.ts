@@ -37,6 +37,12 @@ export default defineConfig({
      * is the part that matters.
      */
     passWithNoTests: true,
+    /**
+     * Node 25 switched on its own `localStorage`, which hides the one jsdom provides: `window.localStorage.clear` is then
+     * "not a function" and every spec that touches storage fails. The flag below turns Node's version off so the tests see
+     * jsdom's. It is passed only to a Node that knows the flag, because an older Node refuses to start on an unknown one.
+     */
+    execArgv: process.allowedNodeEnvironmentFlags.has('--experimental-webstorage') ? ['--no-experimental-webstorage'] : [],
   },
   resolve: {
     alias: { '@': resolve(import.meta.dirname, 'src') },

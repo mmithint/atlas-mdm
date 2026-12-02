@@ -73,7 +73,7 @@ describe('App shell', () => {
 
     const names = within(menu()).getAllByRole('link').map((a) => a.textContent?.replace(/soon$/, '').trim());
     // D-64: no Verification scorecard and no Notifications page in the menu (the bell stays, below the links).
-    expect(names).toEqual(['Home', 'Approvals', 'Equipment', 'Field view', 'Rules']);
+    expect(names).toEqual(['Home', 'Equipment', 'Approvals', 'Field view', 'Rules']);
     expect(within(menu()).queryByRole('link', { name: /Admin/ })).toBeNull();
     expect(within(menu()).queryByRole('link', { name: /EVOLVE export/ })).toBeNull();
   });

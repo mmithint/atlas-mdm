@@ -47,6 +47,9 @@ function renderDetail(idText = '-1', profile: ProfileState = READY) {
   );
 }
 
+/** The sections sit in tabs (an unselected tab's panel stays mounted but hidden), so a test opens the tab it reads, as a person would. */
+const openTab = async (name: string) => fireEvent.click(await screen.findByRole('tab', { name }));
+
 describe('S-5 Equipment detail', () => {
   beforeEach(() => {
     loadVerification.mockReset().mockResolvedValue({ keyFieldsTotal: 9, keyFieldsVerified: 0, verificationPct: 0, lastVerifiedAtUtc: null, visits: 0, lastVisitAtUtc: null, fields: [] });
@@ -70,6 +73,7 @@ describe('S-5 Equipment detail', () => {
 
   it('lists the field targets, key fields first, with the unit', async () => {
     renderDetail();
+    await openTab('Fields');
     const table = await screen.findByRole('table', { name: 'The fields of this equipment' });
     expect(within(table).getByText('Key fields')).toBeInTheDocument();
     const duty = within(table).getByRole('row', { name: /Heat duty/ });
@@ -81,6 +85,7 @@ describe('S-5 Equipment detail', () => {
 
   it('lists the characteristics with their class and value', async () => {
     renderDetail();
+    await openTab('Characteristics');
     const table = await screen.findByRole('table', { name: 'The characteristics of this equipment' });
     const row = within(table).getByRole('row', { name: /Fired or unfired/ });
     expect(within(row).getByText('SYN_HEATER_CLASS')).toBeInTheDocument();
@@ -101,9 +106,11 @@ describe('S-5 Equipment detail', () => {
     loadPhotos.mockResolvedValue([]);
     renderDetail();
     await screen.findByRole('heading', { level: 1 });
+    await openTab('Verification');
     const verification = screen.getByRole('region', { name: 'Verification' });
     expect(await within(verification).findByText('22%')).toBeInTheDocument();
     expect(within(verification).getByText(/2 of 9 key fields/)).toBeInTheDocument();
+    await openTab('Evidence');
     const evidence = screen.getByRole('region', { name: 'Evidence' });
     expect(await within(evidence).findByText('No photo of this heater has been taken in the field yet.')).toBeInTheDocument();
     expect(screen.queryByText('Coming later')).toBeNull();
@@ -130,6 +137,74 @@ describe('S-5 Equipment detail', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
+  describe('Sections as tabs', () => {
+    const NAMES = ['Rule checks', 'Fields', 'Characteristics', 'Verification', 'Evidence', 'Change requests'];
+    const tab = (name: string) => screen.getByRole('tab', { name });
+    /** The panel a tab controls. A hidden panel has no accessible name for the queries, so it is found through its tab. */
+    const panelOf = (name: string) => {
+      const panel = document.getElementById(tab(name).getAttribute('aria-controls') ?? '');
+      expect(panel).toHaveAttribute('role', 'tabpanel');
+      expect(panel).toHaveAttribute('aria-labelledby', tab(name).id);
+      return panel as HTMLElement;
+    };
+
+    it('puts each section in a tab named after it, and opens on the first', async () => {
+      renderDetail();
+      await screen.findByRole('heading', { level: 1 });
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs.map((t) => t.textContent)).toEqual(NAMES);
+      expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+      expect(panelOf('Rule checks')).toBeVisible();
+      for (const name of NAMES.slice(1)) expect(panelOf(name)).not.toBeVisible();
+    });
+
+    it('shows one section at a time when a tab is clicked', async () => {
+      renderDetail();
+      await openTab('Fields');
+      expect(tab('Fields')).toHaveAttribute('aria-selected', 'true');
+      expect(tab('Rule checks')).toHaveAttribute('aria-selected', 'false');
+      expect(panelOf('Fields')).toBeVisible();
+      for (const name of NAMES.filter((n) => n !== 'Fields')) expect(panelOf(name)).not.toBeVisible();
+    });
+
+    it('moves between tabs with the arrow keys, Home and End, wrapping at both ends', async () => {
+      renderDetail();
+      await screen.findByRole('tab', { name: 'Rule checks' });
+      const press = (from: string, key: string) => fireEvent.keyDown(tab(from), { key });
+
+      press('Rule checks', 'ArrowRight');
+      expect(tab('Fields')).toHaveAttribute('aria-selected', 'true');
+      expect(tab('Fields')).toHaveFocus();
+      press('Fields', 'End');
+      expect(tab('Change requests')).toHaveAttribute('aria-selected', 'true');
+      press('Change requests', 'ArrowRight');
+      expect(tab('Rule checks')).toHaveAttribute('aria-selected', 'true');
+      press('Rule checks', 'ArrowLeft');
+      expect(tab('Change requests')).toHaveAttribute('aria-selected', 'true');
+      press('Change requests', 'Home');
+      expect(tab('Rule checks')).toHaveAttribute('aria-selected', 'true');
+      // only the selected tab is in the tab order
+      expect(tab('Rule checks')).toHaveAttribute('tabindex', '0');
+      expect(tab('Fields')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('loads every section when the page opens and does not reload any when tabs are switched', async () => {
+      renderDetail();
+      await screen.findByRole('heading', { level: 1 });
+      await waitFor(() => {
+        expect(loadVerification).toHaveBeenCalled();
+        expect(loadPhotos).toHaveBeenCalled();
+        expect(fetchEquipmentRequests).toHaveBeenCalled();
+        expect(fetchFormOptions).toHaveBeenCalled();
+      });
+      const counts = () => [fetchEquipment, fetchFormOptions, fetchEquipmentRequests, loadVerification, loadPhotos].map((f) => f.mock.calls.length);
+      const before = counts();
+      for (const name of NAMES) await openTab(name);
+      await openTab('Rule checks');
+      expect(counts()).toEqual(before);
+    });
+  });
+
   describe('Request change', () => {
     const header = () => screen.getByRole('button', { name: 'Request change' });
     const rowButton = (label: string) => screen.getByRole('button', { name: `Request a change to ${label}` });
@@ -144,6 +219,7 @@ describe('S-5 Equipment detail', () => {
 
     it("opens the dialog from a row's pencil with that target chosen", async () => {
       renderDetail();
+      await openTab('Fields');
       await waitFor(() => expect(rowButton('Heat duty')).toBeEnabled());
       fireEvent.click(rowButton('Heat duty'));
       expect(within(screen.getByRole('dialog')).getByLabelText('What to change')).toHaveValue('F:HEAT_DUTY');
@@ -151,6 +227,7 @@ describe('S-5 Equipment detail', () => {
 
     it('opens the dialog from a characteristic', async () => {
       renderDetail();
+      await openTab('Characteristics');
       await waitFor(() => expect(rowButton('Fired or unfired')).toBeEnabled());
       fireEvent.click(rowButton('Fired or unfired'));
       expect(within(screen.getByRole('dialog')).getByLabelText('What to change')).toHaveValue('C:SYN_HEATER_CLASS:FIRED_UNFIRED');
@@ -161,6 +238,7 @@ describe('S-5 Equipment detail', () => {
         formOptions({ targets: [target(), target({ targetCode: 'F:HEAT_DUTY', fieldCode: 'HEAT_DUTY', label: 'Heat duty', isBlocked: true, blockedReason: 'Admins only.' })] })
       );
       renderDetail();
+      await openTab('Fields');
       await waitFor(() => expect(rowButton('Manufacturer')).toBeEnabled());
       expect(rowButton('Heat duty')).toBeDisabled();
       expect(rowButton('Heat duty')).toHaveAttribute('title', 'Admins only.');
@@ -171,6 +249,10 @@ describe('S-5 Equipment detail', () => {
       renderDetail();
       await waitFor(() => expect(header()).toHaveAttribute('title', 'You are not allowed to submit change requests.'));
       expect(header()).toBeDisabled();
+      // the pencils of both tables: the Fields tab, then the Characteristics tab
+      await openTab('Fields');
+      for (const b of screen.getAllByRole('button', { name: /Request a change to/ })) expect(b).toBeDisabled();
+      await openTab('Characteristics');
       for (const b of screen.getAllByRole('button', { name: /Request a change to/ })) expect(b).toBeDisabled();
     });
 
@@ -194,6 +276,7 @@ describe('S-5 Equipment detail', () => {
     it('shows the requests and asks by entity', async () => {
       fetchEquipmentRequests.mockResolvedValue({ totalCount: 1, rows: [requestRow(5)] });
       renderDetail();
+      await openTab('Change requests');
       expect(await screen.findByRole('link', { name: 'CR-000005' })).toHaveAttribute('href', '#/requests/5');
       expect(fetchEquipmentRequests).toHaveBeenCalledWith(ENTITY);
     });
@@ -217,6 +300,7 @@ describe('S-5 Equipment detail', () => {
       });
       fetchEquipmentRequests.mockResolvedValueOnce({ totalCount: 1, rows: [requestRow(8)] });
 
+      await openTab('Fields');
       fireEvent.click(screen.getByRole('button', { name: 'Request a change to Manufacturer' }));
       fireEvent.change(screen.getByLabelText('New value'), { target: { value: 'SYNTHETIC MFR B' } });
       fireEvent.change(screen.getByLabelText('Reason for the change'), { target: { value: 'nameplate' } });
@@ -228,6 +312,7 @@ describe('S-5 Equipment detail', () => {
         expect.objectContaining({ atlasEntityId: -1, targetCode: 'F:MANUFACTURER', newValue: 'SYNTHETIC MFR B' })
       );
       await waitFor(() => expect(fetchEquipmentRequests).toHaveBeenCalledTimes(2));
+      await openTab('Change requests');
       expect((await screen.findAllByRole('link', { name: 'CR-000008' })).length).toBeGreaterThan(1);
     });
   });
@@ -250,24 +335,94 @@ describe('S-5 Equipment detail', () => {
       requestStatus: 'PENDING_RESPONSIBLE', requestOutcome: 'CREATED',
     });
 
-    it('shows one card per rule with its verdict and a summary line', async () => {
+    /** Opens the detail row of one rule through its chevron button, as a keyboard user would. */
+    const openRule = async (ruleName: string) => {
+      const toggle = await screen.findByRole('button', { name: `Details of ${ruleName}` });
+      fireEvent.click(toggle);
+      return toggle;
+    };
+
+    it('shows one row per rule with its verdict, severity and finding, and a summary line', async () => {
       fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid, turned, badge({}), badge({ ruleId: 'SYN_RULE_D', ruleName: 'SYN rule D', ruleStatus: 'NOT_RUN' })] as never }));
       renderDetail();
       expect(await screen.findByRole('heading', { name: 'Rule checks' })).toBeInTheDocument();
       expect(screen.getByText('2 of 4 rules flag this equipment.', { exact: false })).toBeInTheDocument();
-      expect(screen.getByRole('article', { name: 'SYN rule A: Valid' })).toBeInTheDocument();
-      expect(screen.getByRole('article', { name: 'SYN rule D: Not run yet' })).toHaveTextContent('The rule has not run yet.');
-      const c = screen.getByRole('article', { name: 'SYN rule C: Invalid' });
-      expect(within(c).getByRole('link', { name: /CR-000009/ })).toHaveAttribute('href', '#/requests/9');
-      expect(within(c).queryByRole('button', { name: 'Fix' })).toBeNull();
-      expect(within(c).getByText('Auto-route')).toBeInTheDocument();
+      expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(expect.arrayContaining(['Rule', 'Verdict', 'Severity', 'Finding']));
+
+      const a = screen.getByRole('row', { name: /SYN rule A/ });
+      expect(within(a).getByText('Valid')).toBeInTheDocument();
+      expect(within(a).getByText('WARN')).toBeInTheDocument();
+      expect(within(a).getByRole('link', { name: 'SYN rule A' })).toHaveAttribute('href', '#/rules/SYN_RULE_A');
+
+      const b = screen.getByRole('row', { name: /SYN rule B/ });
+      expect(within(b).getByText('Invalid')).toBeInTheDocument();
+      expect(within(b).getByText('SYN manufacturer looks wrong')).toBeInTheDocument();
+    });
+
+    it('keeps the rest of each rule out of the table until its row is opened', async () => {
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid, turned, badge({}), badge({ ruleId: 'SYN_RULE_D', ruleName: 'SYN rule D', ruleStatus: 'NOT_RUN' })] as never }));
+      renderDetail();
+      await screen.findByRole('heading', { name: 'Rule checks' });
+      expect(screen.queryByText('Rule proposes')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Fix' })).toBeNull();
+      expect(screen.queryByText('The rule has not run yet.')).toBeNull();
+      expect(screen.queryByText(/^Checked /)).toBeNull();
+
+      const toggle = await openRule('SYN rule D');
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('The rule has not run yet.')).toBeInTheDocument();
+
+      await openRule('SYN rule A');
+      expect(screen.getByText(/^Checked /)).toBeInTheDocument();
+
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('The rule has not run yet.')).toBeNull();
+    });
+
+    it('opens and closes a rule when its row is clicked, but not when its link is', async () => {
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid] as never }));
+      renderDetail();
+      const row = await screen.findByRole('row', { name: /SYN rule B/ });
+      const toggle = screen.getByRole('button', { name: 'Details of SYN rule B' });
+
+      fireEvent.click(within(row).getByRole('link', { name: 'SYN rule B' }));
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(within(row).getByText('Invalid'));
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Rule proposes')).toBeInTheDocument();
+
+      fireEvent.click(within(row).getByText('Invalid'));
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('Rule proposes')).toBeNull();
+    });
+
+    it('shows the values, the field and "Fix" of an invalid rule once opened', async () => {
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [{ ...invalid, note: 'SYN note on the finding', resultCount: 3 }] as never }));
+      renderDetail();
+      expect(await screen.findByText('(3 findings; the first is shown)')).toBeInTheDocument();
+      await openRule('SYN rule B');
+      expect(screen.getByText('SYN note on the finding')).toBeInTheDocument();
+      expect(screen.getByText('Now').nextElementSibling).toHaveTextContent('SYNTHETIC MFR A');
+      expect(screen.getByText('Rule proposes').nextElementSibling).toHaveTextContent('SYNTHETIC MFR B');
+      expect(screen.getByText('Field: Manufacturer')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Fix' })).toBeInTheDocument();
+    });
+
+    it('shows the request a finding already became instead of "Fix"', async () => {
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [turned] as never }));
+      renderDetail();
+      await openRule('SYN rule C');
+      expect(screen.getByRole('link', { name: /CR-000009/ })).toHaveAttribute('href', '#/requests/9');
+      expect(screen.queryByRole('button', { name: 'Fix' })).toBeNull();
     });
 
     it('"Fix" opens the request dialog on the target of the rule, with its value and a reason', async () => {
       fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid] as never }));
       renderDetail();
-      const card = await screen.findByRole('article', { name: 'SYN rule B: Invalid' });
-      const fix = within(card).getByRole('button', { name: 'Fix' });
+      await openRule('SYN rule B');
+      const fix = screen.getByRole('button', { name: 'Fix' });
       await waitFor(() => expect(fix).toBeEnabled());
       fireEvent.click(fix);
       const dialog = screen.getByRole('dialog');
@@ -280,14 +435,25 @@ describe('S-5 Equipment detail', () => {
       fetchFormOptions.mockResolvedValue(formOptions({ targets: [target({ isBlocked: true, blockedReason: 'Only an admin may ask to change this by hand.' })] }));
       fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid] as never }));
       renderDetail();
-      const card = await screen.findByRole('article', { name: 'SYN rule B: Invalid' });
-      await waitFor(() => expect(within(card).getByRole('button', { name: 'Fix' })).toHaveAttribute('title', 'You may not request a change to this field.'));
-      expect(within(card).getByRole('button', { name: 'Fix' })).toBeDisabled();
+      await openRule('SYN rule B');
+      const fix = screen.getByRole('button', { name: 'Fix' });
+      await waitFor(() => expect(fix).toHaveAttribute('title', 'You may not request a change to this field.'));
+      expect(fix).toBeDisabled();
     });
 
     it('says so when no rule applies', async () => {
       renderDetail();
       expect(await screen.findByText('No rule in force applies to this equipment.', { exact: false })).toBeInTheDocument();
+    });
+
+    it('keeps an opened rule open while another tab is visited', async () => {
+      fetchEquipment.mockResolvedValue(equipmentDetail({ ruleStatus: [invalid] as never }));
+      renderDetail();
+      expect(await openRule('SYN rule B')).toHaveAttribute('aria-expanded', 'true');
+      await openTab('Fields');
+      await openTab('Rule checks');
+      expect(screen.getByRole('button', { name: 'Details of SYN rule B' })).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByText('Rule proposes')).toBeInTheDocument();
     });
   });
 });

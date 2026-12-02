@@ -15,7 +15,6 @@ import {
   AGE_OPTIONS,
   PAGE_SIZES,
   QUEUE_TABS,
-  ageText,
   allSelected,
   criteriaFromQuery,
   criteriaKey,
@@ -501,7 +500,7 @@ function Line({
   const note = noteView(row.note);
   const source = sourceView(row);
   const time = timeView(row);
-  const age = ageText(row.ageHours);
+  // const age = ageText(row.ageHours);
   const isFloc = row.entityType === 'FLOC';
 
   return (

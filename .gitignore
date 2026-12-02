@@ -57,3 +57,6 @@ db/seed/local/
 
 extra/
 MOCK-UP/
+# Python bytecode from the tools/ scripts (2 Dec: Python installed for the offline checks)
+__pycache__/
+*.pyc

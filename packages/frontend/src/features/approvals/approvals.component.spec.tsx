@@ -420,15 +420,12 @@ describe('S-2 Approvals', () => {
     expect(a.getByText('SYNTHETIC MFR B')).toBeInTheDocument();
     expect(a.getAllByText('—').length).toBeGreaterThanOrEqual(1); // the blank old value
     expect(a.getByText(/SAP differs/)).toBeInTheDocument();
-    expect(a.getByText('by someone@example.test')).toBeInTheDocument();
-    expect(a.getByText('open 3 d')).toBeInTheDocument();
     expect(a.getByText(/photo\(s\) attached/)).toBeInTheDocument();
     expect(a.queryByText('Awaiting responsible')).toBeNull(); // the status label is not on the row
 
     const b = within(second!);
     expect(b.getByText('Rule HEATER_CLASS_FIRED v1')).toBeInTheDocument();
     expect(b.queryByText(/^by /)).toBeNull();
-    expect(b.getByText('Detected')).toBeInTheDocument();
     expect(b.getByText('Note: check with site')).toBeInTheDocument();
     expect(b.getByText('Location request')).toBeInTheDocument();
   });

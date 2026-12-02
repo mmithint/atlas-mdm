@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useProfile } from '@/app/profile.context';
 import { hrefFor } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
+import { Tabs } from '@/components/tabs.component';
 import { badge, button, card } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
 import { BLANK, formatUtc, orBlank } from '@/lib/format';
@@ -171,37 +172,73 @@ function Equipment({ detail }: { detail: Detail }) {
         </SummaryCard>
       </div>
 
-      <RuleBadges
-        rows={detail.ruleStatus}
-        requestBlock={requestBlock}
-        offered={offered}
-        onFix={(start: FixStart) => setDialog({ targetCode: start.targetCode, value: start.value, reason: start.reason })}
+      {/* One tab per section, named as the section's own heading. Every panel stays mounted (hidden when not selected), so
+          each section loads and behaves exactly as it did when they were stacked on the page. */}
+      <Tabs
+        label="Equipment sections"
+        tabs={[
+          {
+            id: 'rule-checks',
+            label: 'Rule checks',
+            panel: (
+              <RuleBadges
+                rows={detail.ruleStatus}
+                requestBlock={requestBlock}
+                offered={offered}
+                onFix={(start: FixStart) => setDialog({ targetCode: start.targetCode, value: start.value, reason: start.reason })}
+              />
+            ),
+          },
+          {
+            id: 'fields',
+            label: 'Fields',
+            panel: (
+              <>
+                {options.status === 'loading' ? <LoadingState rows={4} label="Loading what can be changed" /> : null}
+                {options.status === 'error' ? (
+                  <ErrorState title="What can be changed could not be loaded" message={options.message} onRetry={options.retry} />
+                ) : null}
+                {options.status === 'ready' ? (
+                  <FieldsTable key_={fields.key} additional={fields.additional} requestBlock={requestBlock} onRequest={(code) => setDialog({ targetCode: code })} />
+                ) : null}
+              </>
+            ),
+          },
+          {
+            id: 'characteristics',
+            label: 'Characteristics',
+            panel: <CharacteristicsTable lines={characteristics} requestBlock={requestBlock} onRequest={(code) => setDialog({ targetCode: code })} />,
+          },
+          {
+            // APP-7a: DET-11 (POC-APP-20)
+            id: 'verification',
+            label: 'Verification',
+            panel: <VerificationCard atlasEquipmentId={e.atlasEquipmentId} />,
+          },
+          {
+            // APP-7a: FV-16 (POC-APP-20)
+            id: 'evidence',
+            label: 'Evidence',
+            panel: (
+              <section aria-labelledby="evidence-title" className="rounded-lg border border-border bg-card">
+                <h2 id="evidence-title" className="border-b border-border bg-muted px-400 py-300 text-400 font-semibold">
+                  Evidence
+                </h2>
+                <div className="px-400 py-300">
+                  <PhotoGallery atlasEquipmentId={e.atlasEquipmentId} emptyText="No photo of this heater has been taken in the field yet." />
+                </div>
+              </section>
+            ),
+          },
+          {
+            id: 'change-requests',
+            label: 'Change requests',
+            panel: <EquipmentRequests entity={entity} reloadKey={requestsReload} />,
+          },
+        ]}
       />
 
-      {options.status === 'loading' ? <LoadingState rows={4} label="Loading what can be changed" /> : null}
-      {options.status === 'error' ? (
-        <ErrorState title="What can be changed could not be loaded" message={options.message} onRetry={options.retry} />
-      ) : null}
-      {options.status === 'ready' ? (
-        <FieldsTable key_={fields.key} additional={fields.additional} requestBlock={requestBlock} onRequest={(code) => setDialog({ targetCode: code })} />
-      ) : null}
-
-      <CharacteristicsTable lines={characteristics} requestBlock={requestBlock} onRequest={(code) => setDialog({ targetCode: code })} />
-
       <p className="text-200 text-muted-foreground">Golden record rebuilt {formatUtc(e.rebuiltAtUtc)}.</p>
-
-      <EquipmentRequests entity={entity} reloadKey={requestsReload} />
-
-      {/* APP-7a: DET-11 and FV-16 (POC-APP-20) */}
-      <VerificationCard atlasEquipmentId={e.atlasEquipmentId} />
-      <section aria-labelledby="evidence-title" className="rounded-lg border border-border bg-card">
-        <h2 id="evidence-title" className="border-b border-border bg-muted px-400 py-300 text-400 font-semibold">
-          Evidence
-        </h2>
-        <div className="px-400 py-300">
-          <PhotoGallery atlasEquipmentId={e.atlasEquipmentId} emptyText="No photo of this heater has been taken in the field yet." />
-        </div>
-      </section>
 
       {dialog !== null && options.status === 'ready' ? (
         <RequestDialog
