@@ -37,48 +37,132 @@ const personRows = names.map((n, i) => ({
 }));
 
 const memberships = personRows.flatMap((p) =>
-  p.groupKeys.map((g) => ({ groupKey: g, email: p.email, displayName: p.displayName, isActive: p.status !== 'INACTIVE', personStatus: p.status, addedBy: 'alex.kim@example.com' as string | null, addedAtUtc: NOW as string | null }))
+  p.groupKeys.map((g) => ({
+    groupKey: g,
+    email: p.email,
+    displayName: p.displayName,
+    isActive: true,
+    personStatus: p.status,
+    addedBy: 'alex.kim@example.com' as string | null,
+    addedAtUtc: NOW as string | null,
+  })),
 );
 
 export const sample = {
   people: personRows,
   accessRequests: [
-    { accessRequestId: 1, userId: 'u-4411', reportedEmail: 'jordan.blake@example.com', reportedName: 'Jordan Blake (sample)' as string | null, requestedAtUtc: NOW as string | null, status: 'PENDING', matchedIdentityId: null as number | null, matchedEmail: null as string | null, decidedBy: null as string | null, decidedAtUtc: null as string | null, decisionNote: null as string | null },
-    { accessRequestId: 2, userId: 'u-4398', reportedEmail: 'ravi.patel@example.com', reportedName: 'Ravi Patel (sample)' as string | null, requestedAtUtc: NOW as string | null, status: 'PENDING', matchedIdentityId: 11 as number | null, matchedEmail: 'ravi.patel@example.com' as string | null, decidedBy: null as string | null, decidedAtUtc: null as string | null, decisionNote: null as string | null },
-    { accessRequestId: 3, userId: 'u-4302', reportedEmail: 'sam.ortiz@example.com', reportedName: 'Sam Ortiz (sample)' as string | null, requestedAtUtc: NOW as string | null, status: 'REJECTED', matchedIdentityId: null as number | null, matchedEmail: null as string | null, decidedBy: 'alex.kim@example.com' as string | null, decidedAtUtc: NOW as string | null, decisionNote: 'Not a contractor of this site.' as string | null },
+    {
+      accessRequestId: 1,
+      userId: 'u-4411',
+      reportedEmail: 'jordan.blake@example.com',
+      reportedName: 'Jordan Blake (sample)' as string | null,
+      requestedAtUtc: NOW as string | null,
+      status: 'PENDING',
+      matchedIdentityId: null as number | null,
+      matchedEmail: null as string | null,
+      decidedBy: null as string | null,
+      decidedAtUtc: null as string | null,
+      decisionNote: null as string | null,
+    },
+    {
+      accessRequestId: 2,
+      userId: 'u-4398',
+      reportedEmail: 'ravi.patel@example.com',
+      reportedName: 'Ravi Patel (sample)' as string | null,
+      requestedAtUtc: NOW as string | null,
+      status: 'PENDING',
+      matchedIdentityId: 11 as number | null,
+      matchedEmail: 'ravi.patel@example.com' as string | null,
+      decidedBy: null as string | null,
+      decidedAtUtc: null as string | null,
+      decisionNote: null as string | null,
+    },
+    {
+      accessRequestId: 3,
+      userId: 'u-4302',
+      reportedEmail: 'sam.ortiz@example.com',
+      reportedName: 'Sam Ortiz (sample)' as string | null,
+      requestedAtUtc: NOW as string | null,
+      status: 'REJECTED',
+      matchedIdentityId: null as number | null,
+      matchedEmail: null as string | null,
+      decidedBy: 'alex.kim@example.com' as string | null,
+      decidedAtUtc: NOW as string | null,
+      decisionNote: 'Not a contractor of this site.' as string | null,
+    },
   ],
   groups: GROUPS.map((g) => ({
     groupKey: g,
     displayName: g,
     groupSource: 'APP' as string | null,
     isActive: true,
-    roles: ASSIGNMENTS.filter((a) => a.groupKey === g).map((a) => a.roleName).join(', '),
+    roles: ASSIGNMENTS.filter((a) => a.groupKey === g)
+      .map((a) => a.roleName)
+      .join(', '),
     activeMemberCount: personRows.filter((p) => p.groupKeys.includes(g)).length,
     registeredMemberCount: personRows.filter((p) => p.groupKeys.includes(g) && p.isLinked).length,
   })),
   memberships,
-  assignments: ASSIGNMENTS.map((a, i) => ({
-    assignmentId: i + 1,
-    principalType: 'GROUP',
-    principalKey: a.groupKey,
-    principalDisplayName: a.groupKey as string | null,
-    roleName: a.roleName,
-    scopeType: a.area === 'All ORCM' ? 'ALL_ORCM' : 'PROFIT_CENTER_LIST',
-    profitCenters: a.area === 'All ORCM' ? [] : a.area.replace(/\(.*\)/, '').split(',').map((s) => s.trim()),
-    plannerGroupDescription: null as string | null,
-    isActive: true,
-  })),
+  assignments: [
+    ...ASSIGNMENTS.map((a, i) => ({
+      assignmentId: i + 1,
+      principalType: 'GROUP',
+      principalKey: a.groupKey,
+      principalDisplayName: a.groupKey as string | null,
+      roleName: a.roleName,
+      scopeType: a.area === 'All ORCM' ? 'ALL_ORCM' : 'PROFIT_CENTER_LIST',
+      profitCenters:
+        a.area === 'All ORCM'
+          ? []
+          : a.area
+              .replace(/\(.*\)/, '')
+              .split(',')
+              .map((s) => s.trim()),
+      plannerGroupDescription: null as string | null,
+      isActive: true,
+    })),
+    {
+      assignmentId: ASSIGNMENTS.length + 1,
+      principalType: 'USER',
+      principalKey: 'alex.kim@example.com',
+      principalDisplayName: 'Alex Kim (sample)' as string | null,
+      roleName: 'Admin',
+      scopeType: 'ALL_ORCM',
+      profitCenters: [] as string[],
+      plannerGroupDescription: null as string | null,
+      isActive: true,
+    },
+  ],
   profitCenters: PROFIT_CENTERS,
   roles: ROLES.map((r) => ({
     roleName: r.roleName,
     description: r.description as string | null,
     flags: FLAG_KEYS.filter(
-      (_, i) => [r.canView, r.canSubmitRequests, r.canRequestEditBusinessRules, r.canPublishBusinessRules, r.canRequestEditEvidenceGuidance, r.canPublishEvidenceGuidance, r.canResponsibleApprove, r.canAccountableApprove, r.canManageAdmin][i]
+      (_, i) =>
+        [
+          r.canView,
+          r.canSubmitRequests,
+          r.canRequestEditBusinessRules,
+          r.canPublishBusinessRules,
+          r.canRequestEditEvidenceGuidance,
+          r.canPublishEvidenceGuidance,
+          r.canResponsibleApprove,
+          r.canAccountableApprove,
+          r.canManageAdmin,
+        ][i],
     ),
     isActive: r.isActive,
     assignmentCount: ASSIGNMENTS.filter((a) => a.roleName === r.roleName).length,
   })),
-  aliases: [{ aliasName: 'Operations-IOC - NMD', roleName: 'Operations-IOC', isAssumption: true, relatedQuestion: 'Q-12' as string | null, note: "The regional Operations-IOC group of the heater's profit centre." as string | null }],
+  aliases: [
+    {
+      aliasName: 'Operations-IOC - NMD',
+      roleName: 'Operations-IOC',
+      isAssumption: true,
+      relatedQuestion: 'Q-12' as string | null,
+      note: "The regional Operations-IOC group of the heater's profit centre." as string | null,
+    },
+  ],
   routes: ROUTES.map((r) => ({
     routeId: r.routeId,
     routeKey: `R${r.routeId}` as string | null,
@@ -94,13 +178,15 @@ export const sample = {
   stageRoles: ROUTE_ROLES.map((n) => ({ name: n, kind: n.includes(' - ') ? 'ALIAS' : 'ROLE', roleName: n.replace(/ - .*/, ''), isActive: true })),
   allowedColumns: ['equipment_number', 'equipment_tag_number', 'equipment_description', 'class', 'functional_location', 'profit_center_name', 'manufacturer', 'model_number', 'operating_status'],
   searchColumns: ROLES.slice(0, 8).flatMap((r) =>
-    ['equipment_number', 'equipment_tag_number', 'equipment_description', 'functional_location', 'class'].slice(0, 3 + (r.roleName.length % 3)).map((c, p) => ({ roleName: r.roleName, columnKey: c, position: p + 1, updatedBy: 'alex.kim@example.com' as string | null, updatedAtUtc: NOW as string | null }))
+    ['equipment_number', 'equipment_tag_number', 'equipment_description', 'functional_location', 'class']
+      .slice(0, 3 + (r.roleName.length % 3))
+      .map((c, p) => ({ roleName: r.roleName, columnKey: c, position: p + 1, updatedBy: 'alex.kim@example.com' as string | null, updatedAtUtc: NOW as string | null })),
   ),
   audit: Array.from({ length: 24 }, (_, i) => ({
     auditId: 240 - i,
     changedAtUtc: `2026-11-${String(28 - (i % 12)).padStart(2, '0')}T${String(8 + (i % 9)).padStart(2, '0')}:15:00Z` as string | null,
     changedBy: 'alex.kim@example.com',
-    area: ['PEOPLE', 'GROUPS', 'ASSIGNMENTS', 'ROLES', 'ROUTES', 'SEARCH_COLUMNS'][i % 6],
+    area: ['PERSON', 'MEMBERSHIP', 'ROLE_ASSIGNMENT', 'ROLE', 'ROUTE', 'SEARCH_COLUMNS'][i % 6],
     objectKey: ['marcus.webb@example.com', 'HSESDS', 'Operations-IOC-Midland', 'GeneralViewer', 'route 3', 'Operations-PT'][i % 6],
     action: ['UPDATE', 'CREATE', 'DEACTIVATE', 'UPDATE', 'UPDATE', 'UPDATE'][i % 6],
     oldValueJson: '{"isActive":true}' as string | null,
@@ -133,10 +219,50 @@ export const sample = {
       { characteristic: 'DRAFT_TYPE', characteristic_value: 'FORCED', characteristic_value_description: 'Forced draft' },
     ] as Record<string, string | number | boolean | null>[],
     FIELD_MAP: [
-      { template_name: 'EQUIPMENT_UPDATE', sheet_name: 'Equipment', column_order: 1, column_header: 'Equipment number', source_table: 'equipment', source_column: 'equipment_number', is_key: true, is_required_on_create: false, is_active: true },
-      { template_name: 'EQUIPMENT_UPDATE', sheet_name: 'Equipment', column_order: 2, column_header: 'Description', source_table: 'equipment', source_column: 'description', is_key: false, is_required_on_create: true, is_active: true },
-      { template_name: 'EQUIPMENT_UPDATE', sheet_name: 'Equipment', column_order: 3, column_header: 'Manufacturer', source_table: 'equipment', source_column: 'manufacturer', is_key: false, is_required_on_create: true, is_active: true },
-      { template_name: 'EQUIPMENT_UPDATE', sheet_name: 'Equipment', column_order: 4, column_header: 'Model number', source_table: 'equipment', source_column: 'model_number', is_key: false, is_required_on_create: false, is_active: true },
+      {
+        template_name: 'EQUIPMENT_UPDATE',
+        sheet_name: 'Equipment',
+        column_order: 1,
+        column_header: 'Equipment number',
+        source_table: 'equipment',
+        source_column: 'equipment_number',
+        is_key: true,
+        is_required_on_create: false,
+        is_active: true,
+      },
+      {
+        template_name: 'EQUIPMENT_UPDATE',
+        sheet_name: 'Equipment',
+        column_order: 2,
+        column_header: 'Description',
+        source_table: 'equipment',
+        source_column: 'description',
+        is_key: false,
+        is_required_on_create: true,
+        is_active: true,
+      },
+      {
+        template_name: 'EQUIPMENT_UPDATE',
+        sheet_name: 'Equipment',
+        column_order: 3,
+        column_header: 'Manufacturer',
+        source_table: 'equipment',
+        source_column: 'manufacturer',
+        is_key: false,
+        is_required_on_create: true,
+        is_active: true,
+      },
+      {
+        template_name: 'EQUIPMENT_UPDATE',
+        sheet_name: 'Equipment',
+        column_order: 4,
+        column_header: 'Model number',
+        source_table: 'equipment',
+        source_column: 'model_number',
+        is_key: false,
+        is_required_on_create: false,
+        is_active: true,
+      },
     ] as Record<string, string | number | boolean | null>[],
   },
   gold: {
@@ -152,9 +278,39 @@ export const sample = {
     rulesSource: 'GOLD' as string | null,
     watermarks: [{ sourceKey: 'gold_events', lastEventId: 18420 as number | null, eventsIngested: 18420 as number | null, updatedBy: 'nightly' as string | null, updatedAtUtc: NOW as string | null }],
     buildRuns: [
-      { buildRunId: 311 as number | null, mode: 'NIGHTLY' as string | null, changeRequestId: null as number | null, runStatus: 'COMPLETED' as string | null, startedAtUtc: NOW as string | null, completedAtUtc: NOW as string | null, changesApplied: 42 as number | null, changesStale: 1 as number | null, errorMessage: null as string | null },
-      { buildRunId: 310 as number | null, mode: 'NIGHTLY' as string | null, changeRequestId: null as number | null, runStatus: 'COMPLETED' as string | null, startedAtUtc: NOW as string | null, completedAtUtc: NOW as string | null, changesApplied: 37 as number | null, changesStale: 0 as number | null, errorMessage: null as string | null },
-      { buildRunId: 309 as number | null, mode: 'MANUAL' as string | null, changeRequestId: 118 as number | null, runStatus: 'FAILED' as string | null, startedAtUtc: NOW as string | null, completedAtUtc: NOW as string | null, changesApplied: 0 as number | null, changesStale: 0 as number | null, errorMessage: 'The SAP system did not answer in time.' as string | null },
+      {
+        buildRunId: 311 as number | null,
+        mode: 'NIGHTLY' as string | null,
+        changeRequestId: null as number | null,
+        runStatus: 'COMPLETED' as string | null,
+        startedAtUtc: NOW as string | null,
+        completedAtUtc: NOW as string | null,
+        changesApplied: 42 as number | null,
+        changesStale: 1 as number | null,
+        errorMessage: null as string | null,
+      },
+      {
+        buildRunId: 310 as number | null,
+        mode: 'NIGHTLY' as string | null,
+        changeRequestId: null as number | null,
+        runStatus: 'COMPLETED' as string | null,
+        startedAtUtc: NOW as string | null,
+        completedAtUtc: NOW as string | null,
+        changesApplied: 37 as number | null,
+        changesStale: 0 as number | null,
+        errorMessage: null as string | null,
+      },
+      {
+        buildRunId: 309 as number | null,
+        mode: 'MANUAL' as string | null,
+        changeRequestId: 118 as number | null,
+        runStatus: 'FAILED' as string | null,
+        startedAtUtc: NOW as string | null,
+        completedAtUtc: NOW as string | null,
+        changesApplied: 0 as number | null,
+        changesStale: 0 as number | null,
+        errorMessage: 'The SAP system did not answer in time.' as string | null,
+      },
     ],
   },
 };

@@ -24,7 +24,15 @@ export type AdminRoles = { roles: typeof sample.roles; aliases: typeof sample.al
 export type AdminRole = (typeof sample.roles)[number];
 export type AdminRoutes = {
   routes: typeof sample.routes;
-  ownership: { fieldOwnershipKey: string; entityType: string | null; fieldCode: string | null; label: string | null; responsibleRole: string | null; accountableRole: string | null; routeId: number | null }[];
+  ownership: {
+    fieldOwnershipKey: string;
+    entityType: string | null;
+    fieldCode: string | null;
+    label: string | null;
+    responsibleRole: string | null;
+    accountableRole: string | null;
+    routeId: number | null;
+  }[];
   routeCheck: {
     routeCheckKey: string;
     routeId: number;
@@ -73,22 +81,36 @@ const later = <T>(value: T): Promise<T> => new Promise((resolve) => setTimeout((
 const done = { ok: true, key: null as string | null, isActive: null as boolean | null };
 
 // ---- reads -------------------------------------------------------------------------------------------------------
-export const loadPeople = (): Promise<AdminPeople> => later({ people: sample.people, accessRequests: sample.accessRequests });
+// A group's live members: active memberships of people who are not deactivated (deactivating keeps a person's groups).
+const liveMembers = (groupKey: string) => sample.memberships.filter((m) => m.groupKey === groupKey && m.isActive && sample.people.find((p) => p.email === m.email)?.status !== 'INACTIVE');
+
+// A person's direct roles are their active role assignments (principal type USER): derived here as the backend does, so a
+// change in Role assignments, or in the Direct roles dropdown, shows on both.
+export const loadPeople = (): Promise<AdminPeople> =>
+  later({
+    people: sample.people.map((p) => ({
+      ...p,
+      // Their groups are their active memberships, so the Groups section and the Groups dropdown here agree.
+      groupKeys: sample.memberships.filter((m) => m.email === p.email && m.isActive).map((m) => m.groupKey),
+      directRoles: sample.assignments.filter((a) => a.principalType === 'USER' && a.principalKey === p.email && a.isActive).map((a) => a.roleName),
+    })),
+    accessRequests: sample.accessRequests,
+  });
 export const loadGroups = (): Promise<AdminGroups> =>
   later({
     groups: sample.groups.map((g) => ({
       ...g,
-      activeMemberCount: sample.memberships.filter((m) => m.groupKey === g.groupKey && m.isActive).length,
-      registeredMemberCount: sample.memberships.filter((m) => m.groupKey === g.groupKey && m.isActive && sample.people.find((p) => p.email === m.email)?.isLinked).length,
+      activeMemberCount: liveMembers(g.groupKey).length,
+      registeredMemberCount: liveMembers(g.groupKey).filter((m) => sample.people.find((p) => p.email === m.email)?.isLinked).length,
     })),
-    memberships: sample.memberships,
+    memberships: sample.memberships.map((m) => ({ ...m, personStatus: sample.people.find((p) => p.email === m.email)?.status ?? m.personStatus })),
   });
 export const loadAssignments = (): Promise<AdminAssignments> => later({ assignments: sample.assignments, profitCenters: sample.profitCenters });
 export const loadRoles = (): Promise<AdminRoles> =>
   later({ roles: sample.roles.map((r) => ({ ...r, assignmentCount: sample.assignments.filter((a) => a.roleName === r.roleName && a.isActive).length })), aliases: sample.aliases });
 
 export const loadRoutes = (): Promise<AdminRoutes> => {
-  const memberCount = (group: string) => sample.memberships.filter((m) => m.groupKey === group && m.isActive).length;
+  const memberCount = (group: string) => liveMembers(group).length;
   const groupFor = (role: string, pc: string): string => {
     const base = role.replace(/ - .*/, '');
     const hit = sample.assignments.find((a) => a.roleName === base && a.isActive && (a.scopeType === 'ALL_ORCM' || a.profitCenters.includes(pc)));
@@ -121,10 +143,42 @@ export const loadRoutes = (): Promise<AdminRoutes> => {
     }
   }
   const ownership: AdminRoutes['ownership'] = [
-    { fieldOwnershipKey: 'EQUIPMENT|OEM_BSFC', entityType: 'EQUIPMENT', fieldCode: 'OEM_BSFC', label: 'OEM BSFC', responsibleRole: 'ReliabilityandMaintenance', accountableRole: 'AirQuality', routeId: 13 },
-    { fieldOwnershipKey: 'EQUIPMENT|MODEL_NUMBER', entityType: 'EQUIPMENT', fieldCode: 'MODEL_NUMBER', label: 'Model number', responsibleRole: 'Operations-IOC - NMD', accountableRole: 'SAPBusinessSupport', routeId: 3 },
-    { fieldOwnershipKey: 'EQUIPMENT|MANUFACTURER', entityType: 'EQUIPMENT', fieldCode: 'MANUFACTURER', label: 'Manufacturer', responsibleRole: 'Operations-IOC - NMD', accountableRole: 'SAPBusinessSupport', routeId: 3 },
-    { fieldOwnershipKey: 'FLOC|PLANNER_GROUP', entityType: 'FLOC', fieldCode: 'PLANNER_GROUP', label: 'Planner group', responsibleRole: 'Operations-IOC - NMD', accountableRole: 'SAPBusinessSupport', routeId: 4 },
+    {
+      fieldOwnershipKey: 'EQUIPMENT|OEM_BSFC',
+      entityType: 'EQUIPMENT',
+      fieldCode: 'OEM_BSFC',
+      label: 'OEM BSFC',
+      responsibleRole: 'ReliabilityandMaintenance',
+      accountableRole: 'AirQuality',
+      routeId: 13,
+    },
+    {
+      fieldOwnershipKey: 'EQUIPMENT|MODEL_NUMBER',
+      entityType: 'EQUIPMENT',
+      fieldCode: 'MODEL_NUMBER',
+      label: 'Model number',
+      responsibleRole: 'Operations-IOC - NMD',
+      accountableRole: 'SAPBusinessSupport',
+      routeId: 3,
+    },
+    {
+      fieldOwnershipKey: 'EQUIPMENT|MANUFACTURER',
+      entityType: 'EQUIPMENT',
+      fieldCode: 'MANUFACTURER',
+      label: 'Manufacturer',
+      responsibleRole: 'Operations-IOC - NMD',
+      accountableRole: 'SAPBusinessSupport',
+      routeId: 3,
+    },
+    {
+      fieldOwnershipKey: 'FLOC|PLANNER_GROUP',
+      entityType: 'FLOC',
+      fieldCode: 'PLANNER_GROUP',
+      label: 'Planner group',
+      responsibleRole: 'Operations-IOC - NMD',
+      accountableRole: 'SAPBusinessSupport',
+      routeId: 4,
+    },
   ];
   return later({ routes: sample.routes, ownership, routeCheck, stageRoles: sample.stageRoles });
 };
@@ -157,18 +211,42 @@ const audit = (area: string, objectKey: string, action: string) => {
   sample.audit.unshift({ auditId: (sample.audit[0]?.auditId ?? 0) + 1, changedAtUtc: NOW(), changedBy: 'alex.kim@example.com', area, objectKey, action, oldValueJson: null, newValueJson: null });
 };
 
+/** Puts the person in exactly these groups (adds the missing, switches off the others). */
+const syncGroups = (email: string, groupKeys: readonly string[]) => {
+  const p = sample.people.find((x) => x.email === email);
+  for (const m of sample.memberships) if (m.email === email) m.isActive = groupKeys.includes(m.groupKey);
+  for (const g of groupKeys)
+    if (!sample.memberships.some((m) => m.email === email && m.groupKey === g))
+      sample.memberships.push({ groupKey: g, email, displayName: p?.displayName ?? null, isActive: true, personStatus: p?.status ?? 'ACTIVE', addedBy: 'alex.kim@example.com', addedAtUtc: NOW() });
+};
+
 export const savePerson = async (mode: PersonMode, email: string, displayName = '', groupKeys: readonly string[] = []) => {
   const person = sample.people.find((p) => p.email === email);
   if (mode === 'INVITE') {
     if (person) throw new Error('That e-mail is already in the list.');
-    sample.people.push({ identityId: sample.people.length + 1, email, displayName: displayName || null, status: 'INVITED', isLinked: false, isAdmin: false, invitedBy: 'alex.kim@example.com', invitedAtUtc: NOW(), boundBy: null, boundAtUtc: null, groupKeys: [...groupKeys], directRoles: [] });
+    sample.people.push({
+      identityId: sample.people.length + 1,
+      email,
+      displayName: displayName || null,
+      status: 'INVITED',
+      isLinked: false,
+      isAdmin: false,
+      invitedBy: 'alex.kim@example.com',
+      invitedAtUtc: NOW(),
+      boundBy: null,
+      boundAtUtc: null,
+      groupKeys: [...groupKeys],
+      directRoles: [],
+    });
+    syncGroups(email, groupKeys);
   } else if (person) {
     if (mode === 'UPDATE') {
       person.displayName = displayName || person.displayName;
       person.groupKeys = [...groupKeys];
+      syncGroups(email, groupKeys);
     } else person.status = mode === 'DEACTIVATE' ? 'INACTIVE' : 'ACTIVE';
   }
-  audit('PEOPLE', email, mode);
+  audit('PERSON', email, mode);
   return later({ ...done, key: email });
 };
 
@@ -182,7 +260,7 @@ export const decideAccessRequest = async (accessRequestId: number, decision: 'CO
     req.decisionNote = note || null;
     if (decision === 'CONFIRM') req.matchedIdentityId = identityId || req.matchedIdentityId;
   }
-  audit('PEOPLE', req?.reportedEmail ?? String(accessRequestId), `ACCESS_${decision}`);
+  audit('ACCESS_REQUEST', req?.reportedEmail ?? String(accessRequestId), `ACCESS_${decision}`);
   return later({ ...done });
 };
 
@@ -193,7 +271,7 @@ export const setMembership = async (groupKey: string, email: string, isMember: b
     const p = sample.people.find((x) => x.email === email);
     sample.memberships.push({ groupKey, email, displayName: p?.displayName ?? null, isActive: true, personStatus: p?.status ?? 'ACTIVE', addedBy: 'alex.kim@example.com', addedAtUtc: NOW() });
   }
-  audit('GROUPS', `${groupKey}:${email}`, isMember ? 'ADD_MEMBER' : 'REMOVE_MEMBER');
+  audit('MEMBERSHIP', `${groupKey}:${email}`, isMember ? 'ADD_MEMBER' : 'REMOVE_MEMBER');
   return later({ ...done });
 };
 
@@ -210,12 +288,22 @@ export interface AssignmentInput {
 export const saveAssignment = async (mode: ChangeMode, a: AssignmentInput) => {
   const hit = sample.assignments.find((x) => x.assignmentId === a.assignmentId);
   if (mode === 'CREATE') {
-    sample.assignments.push({ assignmentId: sample.assignments.length + 1, principalType: a.principalType, principalKey: a.principalKey, principalDisplayName: a.principalKey, roleName: a.roleName, scopeType: a.scopeType, profitCenters: [...a.profitCenters], plannerGroupDescription: a.plannerGroup || null, isActive: true });
+    sample.assignments.push({
+      assignmentId: sample.assignments.length + 1,
+      principalType: a.principalType,
+      principalKey: a.principalKey,
+      principalDisplayName: (a.principalType === 'USER' ? sample.people.find((p) => p.email === a.principalKey)?.displayName : null) ?? a.principalKey,
+      roleName: a.roleName,
+      scopeType: a.scopeType,
+      profitCenters: [...a.profitCenters],
+      plannerGroupDescription: a.plannerGroup || null,
+      isActive: true,
+    });
   } else if (hit) {
     if (mode === 'UPDATE') Object.assign(hit, { roleName: a.roleName, scopeType: a.scopeType, profitCenters: [...a.profitCenters] });
     else hit.isActive = mode === 'REACTIVATE';
   }
-  audit('ASSIGNMENTS', `${a.principalKey}/${a.roleName}`, mode);
+  audit('ROLE_ASSIGNMENT', `${a.principalKey}/${a.roleName}`, mode);
   return later({ ...done });
 };
 
@@ -226,7 +314,7 @@ export const saveRole = async (mode: ChangeMode, roleName: string, description =
     if (mode === 'UPDATE') Object.assign(hit, { description, flags: [...flags] });
     else hit.isActive = mode === 'REACTIVATE';
   }
-  audit('ROLES', roleName, mode);
+  audit('ROLE', roleName, mode);
   return later({ ...done });
 };
 
@@ -243,12 +331,24 @@ export interface RouteInput {
 
 export const saveRoute = async (mode: ChangeMode, r: RouteInput) => {
   const hit = sample.routes.find((x) => x.routeId === r.routeId);
-  if (mode === 'CREATE') sample.routes.push({ routeId: Math.max(0, ...sample.routes.map((x) => x.routeId)) + 1, routeKey: null, entityType: r.entityType, requestAction: r.requestAction, fieldOrCharacteristic: r.fieldOrCharacteristic, classScope: r.classScope, classCodes: [...r.classCodes], responsibleRole: r.responsibleRole, accountableRole: r.accountableRole, isActive: true });
+  if (mode === 'CREATE')
+    sample.routes.push({
+      routeId: Math.max(0, ...sample.routes.map((x) => x.routeId)) + 1,
+      routeKey: null,
+      entityType: r.entityType,
+      requestAction: r.requestAction,
+      fieldOrCharacteristic: r.fieldOrCharacteristic,
+      classScope: r.classScope,
+      classCodes: [...r.classCodes],
+      responsibleRole: r.responsibleRole,
+      accountableRole: r.accountableRole,
+      isActive: true,
+    });
   else if (hit) {
     if (mode === 'UPDATE') Object.assign(hit, { ...r, classCodes: [...r.classCodes] });
     else hit.isActive = mode === 'REACTIVATE';
   }
-  audit('ROUTES', `route ${r.routeId}`, mode);
+  audit('ROUTE', `route ${r.routeId}`, mode);
   return later({ ...done });
 };
 

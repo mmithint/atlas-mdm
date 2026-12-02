@@ -1,35 +1,108 @@
-import { useState, type FormEvent } from 'react';
+import { Inbox, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
+import { useState } from 'react';
 
 import { button, input } from '@/components/ui';
 
-import { decideAccessRequest, loadGroups, loadPeople, savePerson, type AccessRequestRow, type AdminPerson } from './admin-api';
-import { Loaded, Panel, SaveError, StatusBadge, Table, cellClass, rowClass } from './admin-ui';
+import { decideAccessRequest, loadAssignments, loadGroups, loadPeople, loadRoles, savePerson, type AccessRequestRow, type AdminAssignment, type AdminPerson } from './admin-api';
+import { DirectRolesPicker, GroupsPicker, ProfitCentresPicker } from './chip-picker.component';
+import {
+  AdminModal,
+  CheckList,
+  Chips,
+  Field,
+  FilterSelect,
+  IconAction,
+  Loaded,
+  Notice,
+  Paged,
+  Panel,
+  SaveError,
+  SearchBox,
+  SectionHeader,
+  StatusBadge,
+  Table,
+  TwoLine,
+  actionCellClass,
+  cellClass,
+  fieldInput,
+  matches,
+  rowClass,
+  useConfirm,
+} from './admin-ui';
 import { useLoad, useSave, when } from './use-load';
 
 /**
- * ADM-01 People: the access requests to confirm, the invite form (groups only, D-106), and every person known to the
- * app. "Give a direct role" opens Role assignments with the person selected (D-106).
+ * ADM-01 People: the section header with "Invite person" (the form opens in a pop-up, groups only, D-106), the access
+ * requests to confirm, then every person known to the app. A person's direct roles are changed in their row (a
+ * checklist that saves as role assignments for that person, so Role assignments shows them too; D-106).
  */
 export function PeopleTab({ onGiveRole }: { onGiveRole: (email: string) => void }) {
   const people = useLoad(loadPeople);
   const groups = useLoad(loadGroups);
+  const assignments = useLoad(loadAssignments);
+  const roles = useLoad(loadRoles);
+  const [inviting, setInviting] = useState(false);
+  const [invited, setInvited] = useState<string | null>(null);
+  const groupKeys = groups.state.status === 'ready' ? groups.state.data.groups.filter((g) => g.isActive).map((g) => g.groupKey) : [];
 
   return (
-    <div className="space-y-600">
+    <>
+      <SectionHeader
+        title="User management" /* renamed label, was "People" */
+        description="Who can use ATLAS. Invite a person, confirm their access request, and manage their groups."
+        info="A person is invited by e-mail with their groups. They then open ATLAS and press Request access; you confirm it here."
+        actions={
+          <button type="button" className={button.primary} onClick={() => setInviting(true)}>
+            <UserPlus aria-hidden="true" className="icon-size-200" />
+            Invite person
+          </button>
+        }
+      />
+      {invited ? (
+        <Notice onDismiss={() => setInvited(null)}>
+          <span className="font-medium">{invited}</span> is invited.{' '}
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => onGiveRole(invited)}>
+            Give a direct role
+          </button>
+        </Notice>
+      ) : null}
       <Loaded state={people.state} onRetry={people.reload}>
         {(data) => (
           <>
             <AccessRequests rows={data.accessRequests} people={data.people} onChanged={people.reload} />
-            <InviteForm
-              groupKeys={groups.state.status === 'ready' ? groups.state.data.groups.filter((g) => g.isActive).map((g) => g.groupKey) : []}
-              onInvited={people.reload}
-              onGiveRole={onGiveRole}
+            <PeopleList
+              people={data.people}
+              onChanged={people.reload}
+              picker={
+                assignments.state.status === 'ready' && roles.state.status === 'ready' && groups.state.status === 'ready'
+                  ? {
+                      profitCenters: assignments.state.data.profitCenters,
+                      groups: groups.state.data.groups.filter((g) => g.isActive).map((g) => ({ groupKey: g.groupKey, displayName: g.displayName, roles: g.roles })),
+                      roles: roles.state.data.roles.filter((r) => r.isActive).map((r) => ({ roleName: r.roleName, description: r.description })),
+                      assignments: assignments.state.data.assignments,
+                      reload: () => {
+                        people.reload();
+                        assignments.reload();
+                      },
+                    }
+                  : null
+              }
             />
-            <PeopleList people={data.people} onChanged={people.reload} onGiveRole={onGiveRole} />
           </>
         )}
       </Loaded>
-    </div>
+      {inviting ? (
+        <InviteDialog
+          groupKeys={groupKeys}
+          onClose={() => setInviting(false)}
+          onInvited={(mail) => {
+            setInviting(false);
+            setInvited(mail);
+            people.reload();
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -46,56 +119,67 @@ function AccessRequests({ rows, people, onChanged }: { rows: readonly AccessRequ
 
   return (
     <Panel
-      title={`Access requests (${pending.length} open)`}
-      hint="A person who signed in but is not linked yet. The e-mail is what their browser reports: confirm only when it is the person you invited."
+      title="Access requests"
+      icon={<Inbox aria-hidden="true" className="icon-size-200" />}
+      count={`${pending.length} open`}
+      info="A person who signed in but is not linked yet. The e-mail is what their browser reports: confirm only when it is the person you invited."
     >
-      <div className="space-y-200 p-300">
-        <SaveError message={save.error} />
-      </div>
-      <Table head={['Requested', 'Reported e-mail and name', 'Sign-in user id', 'Matches', 'Decision']} empty={pending.length === 0 ? 'No open access requests.' : null}>
+      {save.error ? (
+        <div className="px-500 pb-300">
+          <SaveError message={save.error} />
+        </div>
+      ) : null}
+      <Table head={['Person', 'Requested', 'Sign-in user id', 'Matches', '']} empty={pending.length === 0 ? 'No open access requests.' : null}>
         {pending.map((r) => (
           <tr key={r.accessRequestId} className={rowClass}>
-            <td className={cellClass}>{when(r.requestedAtUtc)}</td>
             <td className={cellClass}>
-              {r.reportedEmail}
-              {r.reportedName ? <span className="block text-muted-foreground">{r.reportedName}</span> : null}
+              <TwoLine main={r.reportedName ?? r.reportedEmail} sub={r.reportedName ? r.reportedEmail : null} />
             </td>
+            <td className={`${cellClass} whitespace-nowrap text-muted-foreground`}>{when(r.requestedAtUtc)}</td>
             <td className={cellClass}>
               <span className="id-plate">{r.userId}</span>
             </td>
             <td className={cellClass}>
               {r.matchedEmail ? (
-                <>Invited person {r.matchedEmail}</>
+                <span>
+                  Invited as <span className="font-medium">{r.matchedEmail}</span>
+                </span>
               ) : (
-                <label className="block">
-                  <span className="text-muted-foreground">Matches nobody. Link to:</span>
-                  <select
-                    className={`${input} mt-100 block`}
-                    value={pick[r.accessRequestId] ?? 0}
-                    onChange={(e) => setPick((p) => ({ ...p, [r.accessRequestId]: Number(e.target.value) }))}
-                  >
-                    <option value={0}>Pick an invited person</option>
-                    {invited.map((p) => (
-                      <option key={p.identityId} value={p.identityId}>
-                        {p.email}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <select
+                  aria-label={`Link ${r.reportedEmail} to an invited person`}
+                  className={input}
+                  value={pick[r.accessRequestId] ?? 0}
+                  onChange={(e) =>
+                    setPick((p) => ({
+                      ...p,
+                      [r.accessRequestId]: Number(e.target.value),
+                    }))
+                  }
+                >
+                  <option value={0}>Matches nobody: link to…</option>
+                  {invited.map((p) => (
+                    <option key={p.identityId} value={p.identityId}>
+                      {p.email}
+                    </option>
+                  ))}
+                </select>
               )}
             </td>
-            <td className={`${cellClass} whitespace-nowrap`}>
-              <button
-                type="button"
-                className={button.small}
-                disabled={save.busy || (!r.matchedEmail && !pick[r.accessRequestId])}
-                onClick={() => void decide(r, 'CONFIRM')}
-              >
-                Confirm
-              </button>{' '}
-              <button type="button" className={button.dangerOutline} disabled={save.busy} onClick={() => void decide(r, 'REJECT')}>
-                Reject
-              </button>
+            <td className={`${cellClass} whitespace-nowrap text-right`}>
+              <span className="inline-flex gap-200">
+                <button type="button" className={button.dangerOutline} disabled={save.busy} onClick={() => void decide(r, 'REJECT')}>
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  className={button.primary}
+                  disabled={save.busy || (!r.matchedEmail && !pick[r.accessRequestId])}
+                  title={!r.matchedEmail && !pick[r.accessRequestId] ? 'Pick the invited person this request belongs to first.' : undefined}
+                  onClick={() => void decide(r, 'CONFIRM')}
+                >
+                  Confirm
+                </button>
+              </span>
             </td>
           </tr>
         ))}
@@ -104,106 +188,157 @@ function AccessRequests({ rows, people, onChanged }: { rows: readonly AccessRequ
   );
 }
 
-function InviteForm({ groupKeys, onInvited, onGiveRole }: { groupKeys: readonly string[]; onInvited: () => void; onGiveRole: (email: string) => void }) {
+const STATUS_FILTER = [
+  { value: '', label: 'All' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INVITED', label: 'Invited' },
+  { value: 'INACTIVE', label: 'Inactive' },
+];
+
+function PeopleList({
+  people,
+  onChanged,
+  picker,
+}: {
+  people: readonly AdminPerson[];
+  onChanged: () => void;
+  /** What the Groups and Direct roles dropdowns need; null until they have loaded (the chips show meanwhile). */
+  picker: {
+    profitCenters: readonly string[];
+    groups: readonly { groupKey: string; displayName: string; roles: string }[];
+    roles: readonly { roleName: string; description: string | null }[];
+    assignments: readonly AdminAssignment[];
+    reload: () => void;
+  } | null;
+}) {
   const save = useSave();
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [chosen, setChosen] = useState<readonly string[]>([]);
-  const [invited, setInvited] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const shown = people.filter((p) => (status === '' || p.status === status) && matches(query, p.email, p.displayName, ...p.groupKeys));
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const mail = email.trim().toLowerCase();
-    if (await save.run(() => savePerson('INVITE', mail, name, chosen))) {
-      setInvited(mail);
-      setEmail('');
-      setName('');
-      setChosen([]);
-      onInvited();
-    }
-  };
-
-  return (
-    <Panel title="Invite a person" hint="Enter the person's sign-in e-mail and pick their groups. They then open ATLAS and press Request access; you confirm it above.">
-      <form onSubmit={(e) => void submit(e)} className="space-y-300 p-400">
-        <div className="grid gap-300 md:grid-cols-2">
-          <label className="block text-300">
-            E-mail
-            <input className={`${input} mt-100 block w-full`} type="email" required maxLength={256} value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label className="block text-300">
-            Name
-            <input className={`${input} mt-100 block w-full`} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-        </div>
-        <fieldset>
-          <legend className="text-300">Groups</legend>
-          <div className="mt-100 flex flex-wrap gap-x-400 gap-y-100">
-            {groupKeys.map((g) => (
-              <label key={g} className="inline-flex items-center gap-100 text-300">
-                <input
-                  type="checkbox"
-                  checked={chosen.includes(g)}
-                  onChange={(e) => setChosen((c) => (e.target.checked ? [...c, g] : c.filter((x) => x !== g)))}
-                />
-                {g}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <SaveError message={save.error} />
-        <div className="flex flex-wrap items-center gap-300">
-          <button type="submit" className={button.primary} disabled={save.busy || email.trim() === ''}>
-            Invite
-          </button>
-          {invited ? (
-            <p role="status" className="text-300">
-              {invited} is invited.{' '}
-              <button type="button" className={button.small} onClick={() => onGiveRole(invited)}>
-                Give a direct role
-              </button>
-            </p>
-          ) : null}
-        </div>
-      </form>
-    </Panel>
-  );
-}
-
-function PeopleList({ people, onChanged, onGiveRole }: { people: readonly AdminPerson[]; onChanged: () => void; onGiveRole: (email: string) => void }) {
-  const save = useSave();
   const toggle = async (p: AdminPerson) => {
     if (await save.run(() => savePerson(p.status === 'INACTIVE' ? 'REACTIVATE' : 'DEACTIVATE', p.email))) onChanged();
   };
+
+  // Deactivating or reactivating someone asks first.
+  const askToggle = (p: AdminPerson) => {
+    const off = p.status !== 'INACTIVE';
+    const who = p.displayName ?? p.email;
+    confirm.ask({
+      title: off ? `Deactivate ${who}?` : `Reactivate ${who}?`,
+      body: off
+        ? `${who} will no longer be able to sign in to ATLAS. Their groups and roles are kept, so reactivating restores their access.`
+        : `${who} will be able to sign in again, with the groups and roles they had.`,
+      confirmLabel: off ? 'Deactivate user' : 'Reactivate user',
+      danger: off,
+      onConfirm: () => toggle(p),
+    });
+  };
+
   return (
-    <Panel title={`People (${people.length})`} hint="Deactivating keeps a person's groups and roles; reactivating restores them. The last active admin cannot be switched off.">
-      <div className="p-300">
-        <SaveError message={save.error} />
+    <>
+      {confirm.dialog}
+      <Panel
+        title="Users" /* renamed label, was "People" */
+        icon={<Users aria-hidden="true" className="icon-size-200" />}
+        count={shown.length === people.length ? people.length : `${shown.length} of ${people.length}`}
+        info="Deactivating keeps a person's groups and roles; reactivating restores them. The last active admin cannot be switched off."
+        toolbar={
+          <>
+            <SearchBox value={query} onChange={setQuery} placeholder="Search name, e-mail or group" />
+            <FilterSelect label="Status" value={status} onChange={setStatus} options={STATUS_FILTER} />
+          </>
+        }
+      >
+        {save.error ? (
+          <div className="px-500 pb-300">
+            <SaveError message={save.error} />
+          </div>
+        ) : null}
+        <Paged rows={shown} resetKey={`${query}|${status}`}>
+          {(pageRows, pager) => (
+            <>
+              <Table
+                head={['Person', 'Status', 'Groups', 'Direct roles', 'Profit centres', '']}
+                widths={['', '7rem', '19rem', '19rem', '17rem', '7rem']}
+                empty={people.length === 0 ? 'Nobody yet.' : shown.length === 0 ? 'Nobody matches the search.' : null}
+              >
+                {pageRows.map((p) => (
+                  <tr key={p.identityId} className={rowClass}>
+                    <td className={cellClass}>
+                      <TwoLine
+                        main={
+                          <span className="inline-flex flex-wrap items-center gap-200">
+                            {p.displayName ?? p.email}
+                            {p.isAdmin ? <span className="rounded-sm bg-info px-100 text-100 font-semibold uppercase tracking-wide text-info-foreground">Admin</span> : null}
+                          </span>
+                        }
+                        sub={p.displayName ? p.email : null}
+                      />
+                    </td>
+                    <td className={cellClass}>
+                      <StatusBadge status={p.status} />
+                    </td>
+                    <td className={cellClass}>
+                      {picker ? <GroupsPicker email={p.email} name={p.displayName ?? p.email} held={p.groupKeys} groups={picker.groups} onChanged={picker.reload} /> : <Chips items={p.groupKeys} />}
+                    </td>
+                    <td className={cellClass}>
+                      {picker ? (
+                        <DirectRolesPicker email={p.email} name={p.displayName ?? p.email} held={p.directRoles} roles={picker.roles} assignments={picker.assignments} onChanged={picker.reload} />
+                      ) : (
+                        <Chips items={p.directRoles} />
+                      )}
+                    </td>
+                    <td className={cellClass}>
+                      {picker ? (
+                        <ProfitCentresPicker email={p.email} name={p.displayName ?? p.email} assignments={picker.assignments} profitCenters={picker.profitCenters} onChanged={picker.reload} />
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </td>
+                    <td className={actionCellClass}>
+                      {p.status === 'INACTIVE' ? (
+                        <IconAction label="Reactivate user" icon={<UserCheck aria-hidden="true" className="icon-size-200" />} disabled={save.busy} onClick={() => askToggle(p)} />
+                      ) : (
+                        <IconAction label="Deactivate user" danger icon={<UserX aria-hidden="true" className="icon-size-200" />} disabled={save.busy} onClick={() => askToggle(p)} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+              {pager}
+            </>
+          )}
+        </Paged>
+      </Panel>
+    </>
+  );
+}
+
+function InviteDialog({ groupKeys, onClose, onInvited }: { groupKeys: readonly string[]; onClose: () => void; onInvited: (email: string) => void }) {
+  const save = useSave();
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
+
+  const submit = async () => {
+    const mail = email.trim().toLowerCase();
+    if (await save.run(() => savePerson('INVITE', mail, name, chosen))) onInvited(mail);
+  };
+
+  return (
+    <AdminModal title="Invite a person" submitLabel="Invite" onSubmit={() => void submit()} onClose={onClose} busy={save.busy} canSubmit={email.trim() !== ''} error={save.error} size="lg">
+      <p className="text-300 text-muted-foreground">They open ATLAS and press Request access; you then confirm it under Access requests.</p>
+      <div className="grid gap-400 sm:grid-cols-2">
+        <Field label="Sign-in e-mail">
+          <input data-autofocus className={fieldInput} type="email" required maxLength={256} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="Name">
+          <input className={fieldInput} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
       </div>
-      <Table head={['E-mail', 'Name', 'Status', 'Groups', 'Direct roles', '']} empty={people.length === 0 ? 'Nobody yet.' : null}>
-        {people.map((p) => (
-          <tr key={p.identityId} className={rowClass}>
-            <td className={cellClass}>
-              {p.email}
-              {p.isAdmin ? <span className="ml-200 text-200 text-muted-foreground">admin</span> : null}
-            </td>
-            <td className={cellClass}>{p.displayName}</td>
-            <td className={cellClass}>
-              <StatusBadge status={p.status} />
-            </td>
-            <td className={cellClass}>{p.groupKeys.join(', ')}</td>
-            <td className={cellClass}>{p.directRoles.join(', ')}</td>
-            <td className={`${cellClass} whitespace-nowrap`}>
-              <button type="button" className={button.small} onClick={() => onGiveRole(p.email)}>
-                Give a direct role
-              </button>{' '}
-              <button type="button" className={p.status === 'INACTIVE' ? button.small : button.dangerOutline} disabled={save.busy} onClick={() => void toggle(p)}>
-                {p.status === 'INACTIVE' ? 'Reactivate' : 'Deactivate'}
-              </button>
-            </td>
-          </tr>
-        ))}
-      </Table>
-    </Panel>
+      <CheckList legend={`Groups${chosen.length ? ` (${chosen.length})` : ''}`} items={groupKeys.map((g) => ({ value: g, label: g }))} chosen={chosen} onChange={setChosen} />
+    </AdminModal>
   );
 }

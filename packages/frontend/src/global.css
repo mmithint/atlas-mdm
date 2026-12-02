@@ -790,3 +790,33 @@ body,
 #root {
   height: 100%;
 }
+
+/* The custom dropdown (appearance: base-select) lays its value and chevron out in a row. Outside the layers on
+   purpose, so it wins over a `block` utility on a select: as a block box the chevron wrapped onto a second line and
+   the field grew to two lines (Admin pop-up forms, the Field view, any `${input} block` select). */
+@supports (appearance: base-select) {
+  select:not([hidden]):not(.hidden) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-200);
+    /* Every dropdown stays one line tall: a long value is cut with an ellipsis instead of wrapping. */
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  select > button,
+  select selectedcontent {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Browsers without the custom dropdown: the native control, also kept to one line. */
+select {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
