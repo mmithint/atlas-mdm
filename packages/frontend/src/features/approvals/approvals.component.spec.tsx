@@ -213,16 +213,16 @@ describe('S-2 Approvals', () => {
     render(<Approvals />);
     expect(await screen.findByText('No requests match these filters')).toBeInTheDocument();
 
-    // The Filters panel starts closed, so the empty state's button is the only one; opened, the panel has its own.
+    // The Filters dropdown starts closed, so the empty state's button is the only one; opened, the dropdown has its own.
     expect(screen.getAllByRole('button', { name: 'Clear filters' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Filters, 1 applied' }));
     const clear = screen.getAllByRole('button', { name: 'Clear filters' });
-    expect(clear).toHaveLength(2); // the empty state's (in the list, first) and the panel's (beside it)
-    fireEvent.click(clear[0]!);
+    expect(clear).toHaveLength(2); // the dropdown's (in the header, first) and the empty state's (in the list)
+    fireEvent.click(clear[1]!);
     await waitFor(() => expect(window.location.hash).toBe('#/approvals'));
   });
 
-  it('opens the filters from a button in the tab row, shows how many are applied, and closes them again', async () => {
+  it('opens the filters from a button in the header, shows how many are applied, and closes them again', async () => {
     window.location.hash = '#/approvals?pc=SYN+PROFIT+CENTRE&heaters=1';
     fetchQueue.mockResolvedValue(queuePage());
     render(<Approvals />);
@@ -236,28 +236,59 @@ describe('S-2 Approvals', () => {
     expect(open).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByLabelText('Profit centre')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close the filters' }));
+    fireEvent.click(open); // the same button shuts it again
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Profit centre')).toBeNull();
+  });
+
+  it('puts the title, the Filters button and Bulk approve in one header row', async () => {
+    fetchQueue.mockResolvedValue(queuePage());
+    render(<Approvals />);
+    await screen.findByRole('link', { name: 'CR-000001' });
+
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('heading', { level: 1, name: 'Approvals' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'Bulk approve (0)' })).toBeInTheDocument();
+  });
+
+  it('shows the filters in a dropdown under the button, not in a side panel, with a width the theme honours (never max-w-none: this theme turns it into max-width: 0)', async () => {
+    fetchQueue.mockResolvedValue(queuePage());
+    render(<Approvals />);
+    await screen.findByRole('link', { name: 'CR-000001' });
+    const open = screen.getByRole('button', { name: 'Filters' });
+    fireEvent.click(open);
+
+    expect(screen.queryByRole('complementary')).toBeNull();
+    const dropdown = document.getElementById(open.getAttribute('aria-controls') ?? '');
+    expect(dropdown).not.toBeNull();
+    expect(dropdown!.className).toContain('absolute');
+    expect(dropdown!.className).toContain('w-96');
+    expect(dropdown!.className).not.toMatch(/max-w-none/);
+  });
+
+  it('closes the filters with Escape and puts focus back on the Filters button', async () => {
+    fetchQueue.mockResolvedValue(queuePage());
+    render(<Approvals />);
+    await screen.findByRole('link', { name: 'CR-000001' });
+
+    const open = screen.getByRole('button', { name: 'Filters' });
+    fireEvent.click(open);
+    fireEvent.keyDown(screen.getByLabelText('Profit centre'), { key: 'Escape' });
     expect(screen.queryByLabelText('Profit centre')).toBeNull();
     expect(open).toHaveFocus();
   });
 
-  it('sizes the panel with the theme\'s width token, never max-w-none (this theme turns it into max-width: 0)', async () => {
-    fetchQueue.mockResolvedValue(queuePage());
-    render(<Approvals />);
-    await screen.findByRole('link', { name: 'CR-000001' });
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    const panel = screen.getByRole('complementary', { name: 'Filters' });
-    expect(panel.className).toContain('lg:w-filter-panel');
-    expect(panel.className).not.toMatch(/max-w-none/);
-  });
-
-  it('closes the filters with Escape', async () => {
+  it('closes the filters with a click outside them, but not with a click inside', async () => {
     fetchQueue.mockResolvedValue(queuePage());
     render(<Approvals />);
     await screen.findByRole('link', { name: 'CR-000001' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    fireEvent.keyDown(screen.getByLabelText('Profit centre'), { key: 'Escape' });
+    fireEvent.mouseDown(screen.getByLabelText('Profit centre'));
+    expect(screen.getByLabelText('Profit centre')).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole('heading', { level: 1, name: 'Approvals' }));
     expect(screen.queryByLabelText('Profit centre')).toBeNull();
   });
 
@@ -339,7 +370,7 @@ describe('S-2 Approvals', () => {
     fetchQueue.mockResolvedValue(queuePage([queueRow(1)], { totalMatches: 90, hasMore: true }));
     render(<Approvals />);
     await screen.findByRole('link', { name: 'CR-000001' });
-    // The page-size control sits in the footer bar, next to Next (the Filters panel is closed, so it is the only select).
+    // The page-size control sits in the footer bar, next to Next (the Filters dropdown is closed, so it is the only select).
     fireEvent.change(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('combobox'), { target: { value: '50' } });
     await waitFor(() => expect(fetchQueue).toHaveBeenLastCalledWith(expect.objectContaining({ pageSize: 50 }), 0));
     await waitFor(() => expect(window.location.hash).toBe('#/approvals?size=50'));

@@ -1,5 +1,5 @@
-import { ArrowRight, Camera, ChevronLeft, ChevronRight, ListFilter, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { ArrowRight, Camera, ChevronLeft, ChevronRight, ListFilter } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { hrefFor, navigate } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -88,15 +88,6 @@ export function Approvals() {
 
   const [dialog, setDialog] = useState<Dialog>({ kind: 'none' });
 
-  // The filters live in a panel the Filters button opens; closing it returns focus to that button.
-  const [panelOpen, setPanelOpen] = useState(false);
-  const panelId = useId();
-  const filterButton = useRef<HTMLButtonElement>(null);
-  const closePanel = () => {
-    setPanelOpen(false);
-    filterButton.current?.focus();
-  };
-
   const go = (next: QueueCriteria) => navigate('/approvals', queryFromCriteria(next));
   const select = (id: TabId) => go(switchTab(criteria, id));
 
@@ -108,78 +99,73 @@ export function Approvals() {
 
   return (
     <div className="space-y-400">
-      <header>
-        <h1 className="text-600 font-semibold">Approvals</h1>
-        {/* <p className="mt-100 text-300 text-muted-foreground">
-          The change requests waiting for you at each stage, and the ones you raised. Open a request to see its checks and history, or select
-          several and approve them together.
-        </p> */}
+      {/* Same header row as the Equipment page: the title on the left, the Filters dropdown and the bulk approval on the right. */}
+      <header className="flex flex-wrap items-start justify-between gap-300">
+        <div className="min-w-0 max-w-3xl">
+          <h1 className="text-600 font-semibold">Approvals</h1>
+          {/* <p className="mt-100 text-300 text-muted-foreground">
+            The change requests waiting for you at each stage, and the ones you raised. Open a request to see its checks and history, or select
+            several and approve them together.
+          </p> */}
+        </div>
+        <QueueActions
+          criteria={criteria}
+          facets={known?.facets ?? []}
+          onChange={go}
+          bulk={
+            tab.pending
+              ? { selectedCount: selected.size, onApprove: () => setDialog({ kind: 'confirm', ids: orderedSelection(selected, rows) }) }
+              : null
+          }
+        />
       </header>
 
-      {/* Look of the mock-up kit (UI-1, D-104): the list and the Filters panel side by side on a large screen, the panel over the page on a smaller one. */}
-      <div className="lg:flex lg:items-start lg:gap-400">
-        <section aria-label="Requests" className={`${card} overflow-hidden lg:min-w-0 lg:flex-1`}>
-          {/* The tabs and the actions share one row; the row owns the rule under them, the tabs stretch to its height. */}
-          <div className="flex flex-wrap items-stretch gap-x-200 border-b border-border pr-300">
-            <TabStrip active={tab} counts={known?.counts ?? null} onSelect={select} />
-            <div className="self-center py-300">
-              <QueueActions
-                criteria={criteria}
-                filterButton={filterButton}
-                filters={{ open: panelOpen, panelId, onToggle: () => (panelOpen ? closePanel() : setPanelOpen(true)) }}
-                bulk={
-                  tab.pending
-                    ? { selectedCount: selected.size, onApprove: () => setDialog({ kind: 'confirm', ids: orderedSelection(selected, rows) }) }
-                    : null
-                }
-              />
-            </div>
+      {/* Look of the mock-up kit (UI-1, D-104): the tabs on top of the list, the list edge to edge in its card. */}
+      <section aria-label="Requests" className={`${card} overflow-hidden`}>
+        <div className="flex border-b border-border">
+          <TabStrip active={tab} counts={known?.counts ?? null} onSelect={select} />
+        </div>
+
+        <div role="tabpanel" id={PANEL_ID} aria-labelledby={`tab-${tab.id}`}>
+          <div>
+            {state.status === 'loading' ? (
+              <div className="p-400">
+                <LoadingState rows={8} label="Loading requests" />
+              </div>
+            ) : null}
+            {state.status === 'error' ? (
+              <div className="p-400">
+                <ErrorState title="The requests could not be loaded" message={state.message} onRetry={state.retry} />
+              </div>
+            ) : null}
+            {state.status === 'ready' && state.data.rows.length === 0 ? (
+              <div className="p-400">
+                <NothingHere tab={tab} filtered={hasFilters(criteria)} onClear={() => go(withoutFilters(criteria))} />
+              </div>
+            ) : null}
+            {state.status === 'ready' && state.data.rows.length > 0 ? (
+              <>
+                <RequestTable
+                  rows={state.data.rows}
+                  selectable={tab.pending}
+                  selected={selected}
+                  onToggle={(id) => setSelection({ key: requestKey, ids: toggleId(selected, id) })}
+                  onToggleAll={() => setSelection({ key: requestKey, ids: toggleAll(selected, state.data.rows) })}
+                />
+                <Pager
+                  page={pageIndex + 1}
+                  hasPrevious={pageIndex > 0}
+                  hasNext={state.data.hasMore}
+                  pageSize={criteria.pageSize}
+                  onPrevious={() => setPageState({ key, index: Math.max(0, pageIndex - 1) })}
+                  onNext={() => setPageState({ key, index: pageIndex + 1 })}
+                  onPageSize={(size) => go({ ...criteria, pageSize: size })}
+                />
+              </>
+            ) : null}
           </div>
-  
-          <div role="tabpanel" id={PANEL_ID} aria-labelledby={`tab-${tab.id}`}>
-            <div>
-              {state.status === 'loading' ? (
-                <div className="p-400">
-                  <LoadingState rows={8} label="Loading requests" />
-                </div>
-              ) : null}
-              {state.status === 'error' ? (
-                <div className="p-400">
-                  <ErrorState title="The requests could not be loaded" message={state.message} onRetry={state.retry} />
-                </div>
-              ) : null}
-              {state.status === 'ready' && state.data.rows.length === 0 ? (
-                <div className="p-400">
-                  <NothingHere tab={tab} filtered={hasFilters(criteria)} onClear={() => go(withoutFilters(criteria))} />
-                </div>
-              ) : null}
-              {state.status === 'ready' && state.data.rows.length > 0 ? (
-                <>
-                  <RequestTable
-                    rows={state.data.rows}
-                    selectable={tab.pending}
-                    selected={selected}
-                    onToggle={(id) => setSelection({ key: requestKey, ids: toggleId(selected, id) })}
-                    onToggleAll={() => setSelection({ key: requestKey, ids: toggleAll(selected, state.data.rows) })}
-                  />
-                  <Pager
-                    page={pageIndex + 1}
-                    hasPrevious={pageIndex > 0}
-                    hasNext={state.data.hasMore}
-                    pageSize={criteria.pageSize}
-                    onPrevious={() => setPageState({ key, index: Math.max(0, pageIndex - 1) })}
-                    onNext={() => setPageState({ key, index: pageIndex + 1 })}
-                    onPageSize={(size) => go({ ...criteria, pageSize: size })}
-                  />
-                </>
-              ) : null}
-            </div>
-          </div>
-        </section>
-        {panelOpen ? (
-          <FilterPanel id={panelId} criteria={criteria} facets={known?.facets ?? []} onChange={go} onClose={closePanel} />
-        ) : null}
-      </div>
+        </div>
+      </section>
 
       {dialog.kind === 'confirm' ? (
         <BulkConfirmDialog
@@ -253,40 +239,22 @@ function TabStrip({
 
 // ---- actions and filters ----------------------------------------------------------------
 
-/** The Filters button (it opens the panel) and, on the tabs where a person acts, the bulk approval, side by side in one row. */
+/** The Filters dropdown and, on the tabs where a person acts, the bulk approval, side by side in one row (like the buttons of the Equipment header). */
 function QueueActions({
   criteria,
-  filterButton,
-  filters,
+  facets,
+  onChange,
   bulk,
 }: {
   criteria: QueueCriteria;
-  /** The Filters button, so focus can return to it when the panel closes. */
-  filterButton: RefObject<HTMLButtonElement | null>;
-  filters: { open: boolean; panelId: string; onToggle: () => void };
+  facets: QueuePage['facets'];
+  onChange: (next: QueueCriteria) => void;
   /** Null on a tab with nothing to approve. */
   bulk: { selectedCount: number; onApprove: () => void } | null;
 }) {
-  const applied = filterCount(criteria);
   return (
-    <div className="flex flex-row flex-wrap items-center gap-300">
-      <button
-        ref={filterButton}
-        type="button"
-        className={button.small}
-        aria-expanded={filters.open}
-        aria-controls={filters.open ? filters.panelId : undefined}
-        aria-label={applied > 0 ? `Filters, ${applied} applied` : undefined}
-        onClick={filters.onToggle}
-      >
-        <ListFilter aria-hidden="true" className="icon-size-200" />
-        Filters
-        {applied > 0 ? (
-          <span aria-hidden="true" className={badge.info}>
-            {applied}
-          </span>
-        ) : null}
-      </button>
+    <div className="flex flex-wrap items-center gap-300">
+      <FilterMenu criteria={criteria} facets={facets} onChange={onChange} />
       {bulk ? (
         <>
           {bulk.selectedCount > 0 ? <span className="text-200 text-muted-foreground">{bulk.selectedCount} selected</span> : null}
@@ -300,54 +268,72 @@ function QueueActions({
 }
 
 /**
- * The Filters panel: beside the list on a large screen, over the page (with a mask behind it) on a smaller one.
- * One element for both, so the controls inside keep their state when the window is resized. Escape and the
- * close button shut it; the page opens it again from the Filters button.
+ * The Filters button and the dropdown it opens, in the look of the Columns menu on the Equipment page: a popover
+ * under the button, right-aligned, holding the filter controls one under the other. The controls apply as they are
+ * changed, so there is no Apply button. The button toggles it; Escape (which returns focus to the button) and a click
+ * outside shut it.
  */
-function FilterPanel({
-  id,
+function FilterMenu({
   criteria,
   facets,
   onChange,
-  onClose,
 }: {
-  id: string;
   criteria: QueueCriteria;
   facets: QueuePage['facets'];
   onChange: (next: QueueCriteria) => void;
-  onClose: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const applied = filterCount(criteria);
+
+  // A click anywhere outside the button and the dropdown closes it; focus stays where the click put it.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [open]);
+
   return (
-    <>
-      {/* A mouse way out only: the close button and Escape are the keyboard's. */}
-      <div aria-hidden="true" className="fixed inset-0 z-20 bg-mask lg:hidden" onClick={onClose} />
-      <aside
-        id={id}
-        aria-label="Filters"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onClose();
-        }}
-        className={`${card} fixed inset-y-0 right-0 z-30 flex w-full flex-col overflow-hidden shadow-elevated max-lg:max-w-sm lg:static lg:z-auto lg:w-filter-panel lg:shrink-0 lg:shadow-none`}
+    <div
+      ref={root}
+      className="relative"
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className={button.small}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-label={applied > 0 ? `Filters, ${applied} applied` : undefined}
+        onClick={() => setOpen((was) => !was)}
       >
-        <div className="flex shrink-0 items-center justify-between gap-300 border-b border-border px-400 py-300">
-          <h2 className="flex items-center gap-200 text-400 font-semibold">
-            <ListFilter aria-hidden="true" className="icon-size-300 text-muted-foreground" />
-            Filters
-          </h2>
-          <button
-            type="button"
-            aria-label="Close the filters"
-            className="rounded-md p-100 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={onClose}
-          >
-            <X aria-hidden="true" className="icon-size-300" />
-          </button>
+        <ListFilter aria-hidden="true" className="icon-size-200" />
+        Filters
+        {applied > 0 ? (
+          <span aria-hidden="true" className={badge.info}>
+            {applied}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div id={panelId} className="absolute right-0 z-10 mt-100 w-96 rounded-lg border border-border bg-popover text-popover-foreground shadow-elevated">
+          <div className="max-h-[70vh] overflow-y-auto p-400">
+            <Filters criteria={criteria} facets={facets} onChange={onChange} />
+          </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-400">
-          <Filters criteria={criteria} facets={facets} onChange={onChange} />
-        </div>
-      </aside>
-    </>
+      ) : null}
+    </div>
   );
 }
 

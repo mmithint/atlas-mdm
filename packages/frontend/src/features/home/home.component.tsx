@@ -23,10 +23,10 @@ export function Home() {
   return (
     <div className="space-y-600">
       <header className="flex flex-wrap items-start justify-between gap-400">
-        <div>
-          <h1 className="text-700 font-semibold">Welcome, {name}</h1>
-          {/* <p className="mt-100 text-300 text-muted-foreground">Roles: {roles.length > 0 ? roles.join(', ') : 'none yet'}</p> */}
-        </div>
+        {/* <div> */}
+        <h1 className="font-semibold">Welcome, {name}</h1>
+        {/* <p className="mt-100 text-300 text-muted-foreground">Roles: {roles.length > 0 ? roles.join(', ') : 'none yet'}</p> */}
+        {/* </div> */}
         <a className={button.primary} href={hrefFor('/approvals')}>
           Review approvals <span aria-hidden="true">→</span>
         </a>
@@ -81,9 +81,11 @@ function WorkTile(props: { tab: string; title: string; count: number; note: stri
   return (
     <a
       href={hrefFor('/approvals', { tab: props.tab })}
-      className={`${props.wide ? 'col-span-2' : ''} block rounded-lg border p-400 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring ${look}`}
+      className={`${props.wide ? 'col-span-2' : ''} ${props.strong ? 'relative isolate overflow-hidden' : ''} block rounded-lg border p-400 transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring ${look}`}
       aria-label={`${props.title}: ${props.count}`}
     >
+      {/* The stage 1 tile is the only `strong` one; its decoration sits behind the text (isolate + -z-10). */}
+      {props.strong ? <ClipboardTickIllustration /> : null}
       <span className="block text-300">{props.title}</span>
       <span className="mt-200 block text-700 font-semibold tabular-nums">{props.count}</span>
       <span className={`mt-200 flex items-center justify-between text-200 ${props.strong ? '' : 'text-muted-foreground'}`}>
@@ -91,6 +93,32 @@ function WorkTile(props: { tab: string; title: string; count: number; note: stri
         <span aria-hidden="true">→</span>
       </span>
     </a>
+  );
+}
+
+/**
+ * Decorative clipboard-with-tick outline for the top-right of the stage 1 tile. White (the on-primary token) at 20%
+ * opacity, set on the whole SVG so crossing strokes do not double up. Taken out of the flow (absolute), so it cannot
+ * change the tile's height; hidden from assistive technology and never focusable.
+ */
+function ClipboardTickIllustration() {
+  return (
+    <svg
+      viewBox="0 0 80 80"
+      aria-hidden="true"
+      focusable="false"
+      className="pointer-events-none absolute right-300 top-200 -z-10 size-[calc(var(--spacing-1000)*2)] rotate-12 text-primary-foreground opacity-20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="14" y="12" width="52" height="62" rx="6" />
+      <rect x="28" y="6" width="24" height="12" rx="4" />
+      <path d="M26 32h28M26 41h20" />
+      <path d="M28 57l8 8 16-18" />
+    </svg>
   );
 }
 
