@@ -12,6 +12,8 @@ import { LocationPicker } from './location-picker.component';
 import { blockedReason, heaterOf, nextStep, nodeById, outcomeOf, previousStep, problemsOf, type Step } from './model';
 import { ReviewSummary, SubmittedState } from './review-summary.component';
 import { savedText, useFieldDraft } from './use-field-draft';
+import { useAssistantPage } from '@/features/assistant/assistant-context';
+import { AskLink } from '@/features/assistant/assistant-panel';
 import { VerifyTable } from './verify-table.component';
 
 /**
@@ -35,6 +37,7 @@ export function FieldVerify() {
   }, []);
 
   const heater = heaterOf(draft);
+  useAssistantPage({ kind: 'field', equipmentNumber: heater?.equipmentNo ?? null }, `field|${heater?.equipmentNo ?? ''}`);
   const site = nodeById(draft.path.SITE);
   const outcome = outcomeOf(draft);
   const problems = problemsOf(draft, isAdmin, photos);
@@ -98,6 +101,11 @@ export function FieldVerify() {
         {draft.step >= 3 && outcome === 'VERIFY' && heater ? (
           <div className="sticky top-0 z-10 rounded-lg border border-border bg-card p-300 sm:px-400 shadow-sm">
             <EquipmentSummary heater={heater} siteLabel={site?.label ?? ''} />
+            {draft.step === 3 ? (
+              <div className="mt-200 flex justify-end">
+                <AskLink prompt="Is this the right unit?">Is this the right unit?</AskLink>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

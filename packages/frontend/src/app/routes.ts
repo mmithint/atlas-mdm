@@ -24,6 +24,7 @@ export type ScreenId =
   | 'export'
   | 'notifications'
   | 'admin'
+  | 'assistant'
   | 'spikes';
 
 export interface RouteDef {
@@ -188,6 +189,16 @@ export const ROUTES: readonly RouteDef[] = [
     inMenu: true,
     needsAdmin: true,
     builtIn: 'APP-9',
+  },
+  {
+    id: 'assistant',
+    screen: null,
+    title: 'EquipmentIQ',
+    summary: 'Ask about heaters, rules and requests; answers come as tables, charts, maps and drafted changes.',
+    pattern: '/assistant',
+    inMenu: false,
+    needsAdmin: false,
+    builtIn: 'APP-X',
   },
   {
     id: 'spikes',

@@ -29,6 +29,8 @@ import { useEquipmentSearch } from './use-equipment-search';
 import { MAX_FILTERED_ROWS, useFilteredSearch } from './use-filtered-search';
 
 // The map and its library load only when Map view opens, so List view stays as light as before.
+import { useAssistantPage } from '@/features/assistant/assistant-context';
+
 const EquipmentMap = lazy(() => import('./map/equipment-map.component').then((m) => ({ default: m.EquipmentMap })));
 
 /**
@@ -51,6 +53,17 @@ export function EquipmentSearch() {
   const paged = useEquipmentSearch(criteria);
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const ticked = selectedCount(selection);
+
+  // Filter panel values can arrive in the address (sel.<facet>=a,b, from EquipmentIQ's "View all" links): applied once.
+  const selEntries = [...route.query.entries()].filter(([k]) => k.startsWith('sel.'));
+  const selQuery = selEntries.map(([k, v]) => `${k}=${v}`).join('&');
+  const [seenSel, setSeenSel] = useState('');
+  if (selQuery !== seenSel) {
+    setSeenSel(selQuery);
+    if (selQuery) setSelection(Object.fromEntries(selEntries.map(([k, v]) => [k.slice(4), v.split(',')])));
+  }
+  const filterCount = criteria.filters.length + ticked + (criteria.searchText ? 1 : 0) + (criteria.facility ? 1 : 0);
+  useAssistantPage({ kind: 'equipment', filterCount }, `equipment|${filterCount}`);
 
   // The panel sits beside the table on a large screen and over the page on a smaller one.
   const [panelOpen, setPanelOpen] = useState(false);

@@ -26,6 +26,9 @@ export interface RequestDialogProps {
   allowedValues: readonly AllowedValueRow[];
   /** The field to start on (the row's pencil button), or null to let the person pick. */
   initialFieldCode: string | null;
+  /** Prefill from EquipmentIQ's drafted change; the person still reviews and submits. */
+  initialValue?: string;
+  initialReason?: string;
   onClose: () => void;
   /** Called once when a NEW request was created (not for a suppressed duplicate), so the page can reload its list. */
   onCreated: () => void;
@@ -39,12 +42,12 @@ export interface RequestDialogProps {
  * and the dialog stays open. A request that already exists (same change, or a different value for the same field) is
  * not an error: the server answers with the OTHER request, shown with a link.
  */
-export function RequestDialog({ heater, choices, allowedValues, initialFieldCode, onClose, onCreated }: RequestDialogProps) {
+export function RequestDialog({ heater, choices, allowedValues, initialFieldCode, initialValue, initialReason, onClose, onCreated }: RequestDialogProps) {
   const ids = useId();
   const available = choices.filter((c) => c.unavailableReason === null);
   const [fieldCode, setFieldCode] = useState(() => (available.some((c) => c.fieldCode === initialFieldCode) ? (initialFieldCode ?? '') : ''));
-  const [newValue, setNewValue] = useState('');
-  const [reason, setReason] = useState('');
+  const [newValue, setNewValue] = useState(initialValue ?? '');
+  const [reason, setReason] = useState(initialReason ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<CreateAnswer | null>(null);

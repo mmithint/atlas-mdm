@@ -17,6 +17,7 @@ import { RequestTabs } from './request-tabs.component';
 import { RuleCheck } from './rule-check.component';
 import { StageProgress } from './stage-progress.component';
 import { openRequest, useQueueKeys, useQueuePosition, type QueuePosition } from './use-queue-position';
+import { useAssistantPage } from '@/features/assistant/assistant-context';
 import { WhyAndEvidence } from './why-evidence.component';
 
 /**
@@ -119,6 +120,9 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
     const rows = await refreshChecks(requestId);
     setAgain({ base: view.checks, rows });
   };
+
+  const r = view.request;
+  useAssistantPage({ kind: 'request', requestId: r.requestId, requestRef: r.requestRef, equipmentId: r.equipmentId }, `request|${r.requestId}`);
 
   if (gone) return <NoSuchRequest idText={String(requestId)} />;
 

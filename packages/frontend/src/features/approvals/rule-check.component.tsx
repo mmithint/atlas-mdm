@@ -6,6 +6,7 @@ import { button } from '@/components/ui';
 import { errorText } from '@/lib/act-answer';
 
 import type { CheckRow } from './request-api';
+import { AskLink } from '@/features/assistant/assistant-panel';
 import { checkLabel, summarizeChecks } from './request-model';
 
 /**
@@ -66,7 +67,8 @@ export function RuleCheck({ checks, onRecheck }: { checks: readonly CheckRow[]; 
         <ul role="alert" className="space-y-100 text-300 text-danger-text">
           {failed.map((c) => (
             <li key={c.code}>
-              <span className="font-medium">{checkLabel(c.code)}:</span> {c.message}
+              <span className="font-medium">{checkLabel(c.code)}:</span> {c.message}{' '}
+              <AskLink prompt={`Why did the check "${checkLabel(c.code)}" fail? It says: ${c.message}`}>Why did this fail?</AskLink>
             </li>
           ))}
         </ul>

@@ -9,6 +9,7 @@ import { FieldVerify } from '@/features/field-verify/field-verify.component';
 import { ExportPage } from '@/features/export/export.component';
 import { NewHeaterPage } from '@/features/new-heater/new-heater.component';
 import { NewFieldPage } from '@/features/new-field/new-field.component';
+import { AssistantPage } from '@/features/assistant/assistant-dock';
 import { Home } from '@/features/home/home.component';
 import { RulePage } from '@/features/rules/rule-page.component';
 import { RulesCatalog } from '@/features/rules/rules-catalog.component';
@@ -36,6 +37,8 @@ const PREVIEW_SCREENS: Partial<Record<ScreenId, (params: Record<string, string>,
   admin: () => <Admin />,
   // S-11 EVOLVE export (APP-9b), admins only: sample data from features/export/export-api.ts
   export: () => <ExportPage />,
+  // EquipmentIQ, full page (the same conversation as the panel): sample assistant from dev-mock/demo-assistant.ts
+  assistant: () => <AssistantPage />,
   // S-8 New field request (APP-12): sample data from features/new-field/new-field-api.ts; ?request=<id> opens a returned one
   // S-7 New heater request (APP-7b): sample data from features/new-heater/new-heater-api.ts; ?request=<id> opens a returned one
   'new-heater': (_params, query) => <NewHeaterPage key={query.get('request') ?? 'new'} resendText={query.get('request')} />,

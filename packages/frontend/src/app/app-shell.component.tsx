@@ -4,6 +4,8 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import oxyLogo from '@/assets/oxy-logo.png';
 import { badge } from '@/components/ui';
+import { AssistantDock } from '@/features/assistant/assistant-dock';
+import { AssistantLauncher } from '@/features/assistant/assistant-panel';
 import { NotificationBell } from '@/features/notifications/notification-bell.component';
 import { useAuth } from '@/hooks/auth.context';
 import { useHashRoute } from '@/hooks/use-hash-route';
@@ -86,7 +88,7 @@ export function AppShell() {
   const current = route.match?.route ?? null;
   const title = current?.title ?? 'Page not found';
   const fills = current !== null && FILL_SCREENS.has(current.id);
-  const fullWidth = fills || current?.id === 'equipment-detail' || current?.id === 'home' || current?.id === 'field' || current?.id === 'request' || current?.id === 'admin';
+  const fullWidth = fills || current?.id === 'equipment-detail' || current?.id === 'home' || current?.id === 'field' || current?.id === 'request' || current?.id === 'admin' || current?.id === 'assistant';
 
   useEffect(() => {
     document.title = `${title} · ATLAS`;
@@ -212,6 +214,9 @@ export function AppShell() {
           </div>
         </main>
       </div>
+      {/* EquipmentIQ: beside the page (it pushes the content), or floating where the person put it. */}
+      {profile ? <AssistantDock /> : null}
+      {profile ? <AssistantLauncher /> : null}
     </div>
   );
 }

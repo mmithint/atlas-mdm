@@ -1,0 +1,43 @@
+/* EquipmentIQ: new messages fade and rise in; the working dot pulses; the streaming caret blinks. */
+.assistant-in {
+  animation: assistant-in 180ms ease-out both;
+}
+
+@keyframes assistant-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.assistant-pulse {
+  animation: assistant-pulse 1s ease-in-out infinite;
+}
+
+@keyframes assistant-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.assistant-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: currentColor;
+  animation: assistant-pulse 0.9s steps(2) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-in,
+  .assistant-pulse,
+  .assistant-caret {
+    animation: none;
+  }
+}

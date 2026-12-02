@@ -1,8 +1,12 @@
-import { Briefcase, Fingerprint, Key, LayoutGrid, List, ListPlus, MapPin, Pencil, Tags } from 'lucide-react';
+import { Briefcase, Fingerprint, Key, LayoutGrid, List, ListPlus, MapPin, Pencil, ShieldAlert, Sparkles, Tags } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { useProfile } from '@/app/profile.context';
-import { hrefFor } from '@/app/router';
+import { useAssistantMaybe, useAssistantPage } from '@/features/assistant/assistant-context';
+import { AskLink } from '@/features/assistant/assistant-panel';
+import { useHashRoute } from '@/hooks/use-hash-route';
+import { previewInvoke } from '@/lib/preview-invoke';
+import { hrefFor, navigate } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { badge, button, card, identifierBadge } from '@/components/ui';
 import { useLoad } from '@/hooks/use-load';
@@ -87,8 +91,21 @@ function Heater({ detail }: { detail: HeaterDetail }) {
   };
   const blockReason = submitBlockReason(access);
   const choiceByCode = new Map(choices.map((c) => [c.fieldCode, c]));
-  const [dialog, setDialog] = useState<{ fieldCode: string | null } | null>(null);
+  const [dialog, setDialog] = useState<{ fieldCode: string | null; value?: string; reason?: string } | null>(null);
   const [requestsReload, setRequestsReload] = useState(0);
+
+  const assistant = useAssistantMaybe();
+  useAssistantPage({ kind: 'record', equipmentId: heater.equipmentId, equipmentNumber: heater.equipmentNumber ?? title }, `record|${heater.equipmentId}`);
+
+  // EquipmentIQ's "Review & submit" opens the change request form here, filled in (?request=FIELD&value=..&reason=..).
+  const route = useHashRoute();
+  const askField = route.query.get('request');
+  const askKey = askField ? `${askField}|${route.query.get('value') ?? ''}|${route.query.get('reason') ?? ''}` : null;
+  const [seenAsk, setSeenAsk] = useState<string | null>(null);
+  if (askKey !== seenAsk) {
+    setSeenAsk(askKey);
+    if (askField) setDialog({ fieldCode: askField, value: route.query.get('value') ?? '', reason: route.query.get('reason') ?? '' });
+  }
 
   return (
     <>
@@ -105,6 +122,13 @@ function Heater({ detail }: { detail: HeaterDetail }) {
             ) : null}
           </div>
 
+          <div className="flex w-full shrink-0 flex-col gap-200 sm:flex-row lg:w-auto">
+          {assistant ? (
+            <button type="button" className={button.secondary} onClick={() => assistant.openPanel()}>
+              <Sparkles aria-hidden="true" className="icon-size-200 text-primary" />
+              Ask about this unit
+            </button>
+          ) : null}
           <button
             type="button"
             className={`${button.primary} w-full shrink-0 lg:w-auto`}
@@ -115,6 +139,7 @@ function Heater({ detail }: { detail: HeaterDetail }) {
             <Pencil aria-hidden="true" className="icon-size-200" />
             Request change
           </button>
+          </div>
         </div>
 
         <dl className="grid gap-x-600 gap-y-300 px-400 pb-300 sm:grid-cols-2 sm:px-600 lg:grid-cols-3">
@@ -139,6 +164,8 @@ function Heater({ detail }: { detail: HeaterDetail }) {
         <EmptyState title="No catalogue fields configured" hint="No additional catalogue fields are available for this equipment record." />
       ) : null}
 
+      <RuleBreaks equipmentId={heater.equipmentId} equipmentNumber={heater.equipmentNumber ?? title} />
+
       <EquipmentRequests equipmentId={heater.equipmentId} reloadKey={requestsReload} />
 
       {dialog !== null && options.status === 'ready' ? (
@@ -147,7 +174,12 @@ function Heater({ detail }: { detail: HeaterDetail }) {
           choices={choices}
           allowedValues={options.data.allowedValues}
           initialFieldCode={dialog.fieldCode}
-          onClose={() => setDialog(null)}
+          initialValue={dialog.value}
+          initialReason={dialog.reason}
+          onClose={() => {
+            setDialog(null);
+            if (askField) navigate(`/equipment/${heater.equipmentId}`, undefined, { replace: true });
+          }}
           onCreated={() => setRequestsReload((n) => n + 1)}
         />
       ) : null}
@@ -445,5 +477,35 @@ function ScanField({ row, requestBlock, onRequest }: { row: DetailRow } & Reques
         ) : null}
       </dd>
     </div>
+  );
+}
+
+/** The unit's broken rules from the latest run, each with "Why did this fail?" for EquipmentIQ. Hidden when none. */
+function RuleBreaks({ equipmentId, equipmentNumber }: { equipmentId: number; equipmentNumber: string }) {
+  const state = useLoad(`rule-status:${equipmentId}`, () => previewInvoke('getEquipmentRuleStatus', { equipmentId }));
+  if (state.status !== 'ready') return null;
+  const broken = state.data.rows.filter((r) => r.result === 'INVALID');
+  if (broken.length === 0) return null;
+  return (
+    <section aria-labelledby="rule-breaks" className={`${card} overflow-hidden`}>
+      <div className="flex items-center gap-200 border-b border-border px-400 py-300">
+        <span className="flex h-700 w-700 shrink-0 items-center justify-center rounded-lg bg-danger-bg text-danger-text">
+          <ShieldAlert aria-hidden="true" className="icon-size-200" />
+        </span>
+        <h3 id="rule-breaks" className="text-300 font-semibold">
+          Rule breaks <span className="font-normal text-muted-foreground tabular-nums">{broken.length}</span>
+        </h3>
+      </div>
+      <ul className="divide-y divide-border">
+        {broken.map((r) => (
+          <li key={r.ruleId} className="flex flex-wrap items-center gap-x-400 gap-y-100 px-500 py-300 text-300">
+            <span className="font-medium">{r.ruleName}</span>
+            <span className="id-plate">{r.ruleId}</span>
+            <span className="min-w-0 flex-1 text-muted-foreground">{r.message}</span>
+            <AskLink prompt={`Why is ${equipmentNumber} failing ${r.ruleId}?`}>Why did this fail?</AskLink>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

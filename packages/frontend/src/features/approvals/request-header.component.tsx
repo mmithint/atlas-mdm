@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { hrefFor } from '@/app/router';
 import { identifierBadge } from '@/components/ui';
+import { AskLink } from '@/features/assistant/assistant-panel';
 import { formatUtc } from '@/lib/format';
 
 import type { DetailRow } from './request-api';
@@ -71,6 +72,7 @@ export function ApprovalHeader({ request, queue, actions }: { request: DetailRow
             </Ident>
           ) : null}
         </dl>
+        <AskLink prompt="Summarise this request">Summarise this request</AskLink>
       </div>
       {actions ? <div className="sm:self-start">{actions}</div> : null}
     </header>
