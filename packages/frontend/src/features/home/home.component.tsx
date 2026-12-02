@@ -115,15 +115,26 @@ function WorkTile({ tab, label, hint, n, look = 'plain' }: { tab: TabId; label: 
   );
 }
 
+/** HOME-03 (from mig/gold-v2, D-139): a link to EVOLVE export for admins, who alone may open it. */
 function AwaitingExport({ n }: { n: number }) {
-  return (
-    <section className="rounded-lg border border-info-border bg-info p-500">
+  const canOpen = useRegisteredProfile()?.canManageAdmin === true;
+  const look = 'block rounded-lg border border-info-border bg-info p-500';
+  const body = (
+    <>
       <h2 className="text-300 font-semibold">Awaiting SAP export</h2>
       <p className="mt-300 flex items-start gap-400">
         <span className="text-hero-800 font-semibold leading-hero-800 text-link">{n}</span>
         <span className="pt-200 text-300 text-muted-foreground">Approved, not yet in an EVOLVE file</span>
+        {canOpen ? <ArrowRight aria-hidden="true" className="ml-auto mt-200 icon-size-200 text-link" /> : null}
       </p>
-    </section>
+    </>
+  );
+  return canOpen ? (
+    <a href={hrefFor('/export')} className={`${look} transition-colors hover:border-primary focus:outline-none focus-visible:ring-4 focus-visible:ring-focus-ring`}>
+      {body}
+    </a>
+  ) : (
+    <section className={look}>{body}</section>
   );
 }
 

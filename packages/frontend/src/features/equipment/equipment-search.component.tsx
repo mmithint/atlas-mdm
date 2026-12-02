@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, ListFilter, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, FilePlus2, Flame, ListFilter, Search, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { hrefFor, navigate } from '@/app/router';
@@ -137,6 +137,7 @@ export function EquipmentSearch() {
         <h1 className="text-600 font-semibold">Equipment</h1>
         {/* <Summary view={view} filtered={criteria.filters.length > 0} /> */}
         <div className="flex flex-wrap items-center gap-300">
+          <RequestButtons />
           {searchOpen || criteria.searchText !== '' ? (
             <form className="relative w-64" role="search" onSubmit={submitQuickSearch}>
               <button
@@ -619,5 +620,23 @@ function Pager({
         </button>
       </div>
     </nav>
+  );
+}
+
+/** SRCH-11 (from mig/gold-v2): the ways into the two request pages, New heater request and New field request. */
+export function RequestButtons() {
+  const items = [
+    { href: hrefFor('/new-heater'), label: 'New heater request', Icon: Flame },
+    { href: hrefFor('/new-field'), label: 'New field request', Icon: FilePlus2 },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-200">
+      {items.map(({ href, label, Icon }) => (
+        <a key={label} href={href} className={button.small}>
+          <Icon aria-hidden="true" className="icon-size-200" />
+          {label}
+        </a>
+      ))}
+    </div>
   );
 }

@@ -6,6 +6,9 @@ import { RequestDetail } from '@/features/approvals/request-detail.component';
 import { EquipmentDetail } from '@/features/equipment/equipment-detail.component';
 import { EquipmentSearch } from '@/features/equipment/equipment-search.component';
 import { FieldVerify } from '@/features/field-verify/field-verify.component';
+import { ExportPage } from '@/features/export/export.component';
+import { NewHeaterPage } from '@/features/new-heater/new-heater.component';
+import { NewFieldPage } from '@/features/new-field/new-field.component';
 import { Home } from '@/features/home/home.component';
 import { RulePage } from '@/features/rules/rule-page.component';
 import { RulesCatalog } from '@/features/rules/rules-catalog.component';
@@ -21,7 +24,7 @@ import type { CurrentRoute } from '@/hooks/use-hash-route';
  * FINAL PLAN/11 APP-D). Each entry is the real screen component; its phase moves it into the switch below
  * when it calls real functions. A page not listed here shows its placeholder, in the demo too.
  */
-const PREVIEW_SCREENS: Partial<Record<ScreenId, (params: Record<string, string>) => ReactNode>> = {
+const PREVIEW_SCREENS: Partial<Record<ScreenId, (params: Record<string, string>, query: URLSearchParams) => ReactNode>> = {
   // S-1 Home (APP-8): My work from getRequestQueue; Data quality and Pipeline from dev-mock/demo-home.ts
   home: () => <Home />,
   // S-9 Rules (APP-5 catalogue and run, APP-6 editor): sample data from dev-mock/demo-rules.ts
@@ -31,6 +34,12 @@ const PREVIEW_SCREENS: Partial<Record<ScreenId, (params: Record<string, string>)
   field: () => <FieldVerify />,
   // S-13 Admin (APP-9), admins only (the route check above still applies): sample data from dev-mock/demo-admin.ts
   admin: () => <Admin />,
+  // S-11 EVOLVE export (APP-9b), admins only: sample data from features/export/export-api.ts
+  export: () => <ExportPage />,
+  // S-8 New field request (APP-12): sample data from features/new-field/new-field-api.ts; ?request=<id> opens a returned one
+  // S-7 New heater request (APP-7b): sample data from features/new-heater/new-heater-api.ts; ?request=<id> opens a returned one
+  'new-heater': (_params, query) => <NewHeaterPage key={query.get('request') ?? 'new'} resendText={query.get('request')} />,
+  'new-field': (_params, query) => <NewFieldPage key={query.get('request') ?? 'new'} resendText={query.get('request')} />,
 };
 
 /**
@@ -55,7 +64,7 @@ export function Screen({
 
   if (preview && !isBuilt(def)) {
     const make = PREVIEW_SCREENS[def.id];
-    if (make) return make(params);
+    if (make) return make(params, route.query);
   }
 
   switch (def.id) {
