@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, FilePlus2, Flame, List, ListFilter, Map as MapIcon, Search, X } from 'lucide-react';
-import { lazy, Suspense, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Columns3, FilePlus2, Flame, List, ListFilter, Map as MapIcon, Plus, Search, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { hrefFor, navigate } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -155,9 +155,8 @@ export function EquipmentSearch() {
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-300">
         <h1 className="text-600 font-semibold">Equipment</h1>
         {/* <Summary view={view} filtered={criteria.filters.length > 0} /> */}
-        <div className="flex flex-wrap items-center gap-300">
-          <RequestButtons />
-          <ViewToggle map={mapView} onChange={(map) => navigate('/equipment', withView(queryFromCriteria(criteria), map))} />
+        {/* The toolbar icons are drawn with a 1.2px stroke (the global icon rule is 1px). */}
+        <div className="flex flex-wrap items-center gap-300 [&_svg.lucide]:[stroke-width:1.2px] [&_svg.lucide_*]:[stroke-width:1.2px]">
           {searchOpen || criteria.searchText !== '' ? (
             <form className="relative w-64" role="search" onSubmit={submitQuickSearch}>
               <button
@@ -227,6 +226,10 @@ export function EquipmentSearch() {
               </span>
             ) : null}
           </button>
+          <span aria-hidden="true" className="hidden h-[20px] w-px bg-border sm:block" />
+          <ViewToggle map={mapView} onChange={(map) => navigate('/equipment', withView(queryFromCriteria(criteria), map))} />
+          <span aria-hidden="true" className="hidden h-[20px] w-px bg-border sm:block" />
+          <RequestButtons />
         </div>
       </div>
 
@@ -669,20 +672,45 @@ function Pager({
   );
 }
 
-/** SRCH-11 (from mig/gold-v2): the ways into the two request pages, New heater request and New field request. */
+/** SRCH-11 (from mig/gold-v2): the ways into the two request pages, grouped in one "New request" menu. */
 export function RequestButtons() {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   const items = [
-    { href: hrefFor('/new-heater'), label: 'New heater request', Icon: Flame },
-    { href: hrefFor('/new-field'), label: 'New field request', Icon: FilePlus2 },
+    { href: hrefFor('/new-heater'), label: 'New heater request', hint: 'A heater missing from the data', Icon: Flame },
+    { href: hrefFor('/new-field'), label: 'New field request', hint: 'A field SAP does not have yet', Icon: FilePlus2 },
   ];
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
   return (
-    <div className="flex flex-wrap items-center gap-200">
-      {items.map(({ href, label, Icon }) => (
-        <a key={label} href={href} className={button.small}>
-          <Icon aria-hidden="true" className="icon-size-200" />
-          {label}
-        </a>
-      ))}
+    <div ref={root} className="relative">
+      <button type="button" className={button.small} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Plus aria-hidden="true" className="icon-size-200" />
+        New request
+        <ChevronDown aria-hidden="true" className={`icon-size-100 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open ? (
+        <div role="menu" aria-label="New request" className="absolute right-0 top-full z-30 mt-100 w-[17rem] rounded-lg border border-border bg-popover p-100 shadow-lg">
+          {items.map(({ href, label, hint, Icon }) => (
+            <a key={label} role="menuitem" href={href} className="flex items-start gap-200 rounded-md px-200 py-200 hover:bg-hover-overlay focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+              <Icon aria-hidden="true" className="mt-[2px] icon-size-200 shrink-0 text-primary" />
+              <span>
+                <span className="block text-300 font-medium">{label}</span>
+                <span className="block text-200 text-muted-foreground">{hint}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -690,11 +718,11 @@ export function RequestButtons() {
 /** List | Map: a segmented switch, the chosen view filled. */
 function ViewToggle({ map, onChange }: { map: boolean; onChange: (map: boolean) => void }) {
   const item = (on: boolean) =>
-    `inline-flex h-[28px] items-center gap-100 rounded-[5px] px-300 text-300 font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${
+    `inline-flex h-[22px] items-center gap-100 rounded-[5px] px-300 text-300 font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${
       on ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
     }`;
   return (
-    <div role="group" aria-label="View" className="inline-flex items-center gap-[2px] rounded-md border border-border bg-muted p-[2px]">
+    <div role="group" aria-label="View" className="inline-flex h-[28px] items-center gap-[2px] rounded-md border border-border bg-muted p-[2px]">
       <button type="button" aria-pressed={!map} className={item(!map)} onClick={() => onChange(false)}>
         <List aria-hidden="true" className="icon-size-200" />
         List

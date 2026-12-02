@@ -2,7 +2,7 @@
 
 .bar-grow {
   transform-origin: left center;
-  animation: dash-grow 200ms ease-out both;
+  animation: dash-grow 600ms ease-out both;
 }
 
 @keyframes dash-grow {
@@ -13,7 +13,7 @@
 
 .dash-draw {
   stroke-dasharray: 1;
-  animation: dash-line 600ms ease-out both;
+  animation: dash-line 1200ms ease-out both;
 }
 
 @keyframes dash-line {
@@ -26,12 +26,12 @@
 }
 
 .ring-draw {
-  animation: dash-fade 200ms ease-out both;
+  animation: dash-fade 600ms ease-out both;
 }
 
 .flow-band {
   transition: stroke-opacity 150ms ease;
-  animation: dash-fade 200ms ease-out both;
+  animation: dash-fade 600ms ease-out both;
 }
 
 @keyframes dash-fade {
@@ -40,7 +40,45 @@
   }
 }
 
+/* Every card fades and rises in, one after another (the delay follows the card's place on the page). */
+.dash-card {
+  animation: dash-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.dash-card:nth-child(2) {
+  animation-delay: 140ms;
+}
+.dash-card:nth-child(3) {
+  animation-delay: 280ms;
+}
+.dash-card:nth-child(4) {
+  animation-delay: 420ms;
+}
+
+@keyframes dash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* A trend line reveals left to right. */
+.dash-reveal {
+  animation: dash-wipe 1400ms ease-out 300ms both;
+}
+
+@keyframes dash-wipe {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px -4px -4px 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .dash-card,
+  .dash-reveal,
   .bar-grow,
   .dash-draw,
   .ring-draw,

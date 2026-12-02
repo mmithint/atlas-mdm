@@ -135,9 +135,9 @@ export function dashboard(role: Role, scope: string, period: Period): Dashboard 
   const kpi = (k: Omit<Kpi, 'series'> & { noise?: number }): Kpi => ({ ...k, series: walk(rand, period, k.value, k.delta, k.noise ?? Math.max(1, Math.abs(k.delta) * 0.6)) });
 
   const waiting = kpi({ id: 'waiting', label: 'Waiting for me', value: stage1 + stage2, unit: 'count', delta: -Math.max(1, n(3)), goodWhen: 'down', href: hrefFor('/approvals'), sub: `${stage1} stage 1 · ${stage2} stage 2`, illustrated: true });
-  const cleanK = kpi({ id: 'clean', label: 'Clean heaters', value: clean, unit: '%', delta: pd(5), goodWhen: 'up', href: hrefFor('/rules') });
+  const cleanK = kpi({ id: 'clean', label: 'Clean heaters', value: clean, unit: '%', delta: pd(5), goodWhen: 'up', href: hrefFor('/equipment', { 'sel.ruleBreaks': 'none', ...(area ? { 'f.profitCenterName': area.name } : {}) }) });
   const keyK = kpi({ id: 'key', label: 'Key fields verified', value: keyPct, unit: '%', delta: pd(4), goodWhen: 'up', href: hrefFor('/equipment', { 'sel.verificationPct': 'low,part', ...(area ? { 'f.profitCenterName': area.name } : {}) }) });
-  const violK = kpi({ id: 'violations', label: 'Open violations', value: violations, unit: 'count', delta: -Math.max(1, n(4)), goodWhen: 'down', href: hrefFor('/rules') });
+  const violK = kpi({ id: 'violations', label: 'Open violations', value: violations, unit: 'count', delta: -Math.max(1, n(4)), goodWhen: 'down', href: hrefFor('/equipment', { 'sel.ruleBreaks': 'some', ...(area ? { 'f.profitCenterName': area.name } : {}) }) });
   const cycleK = kpi({ id: 'cycle', label: 'Avg cycle time', value: area ? +(4.5 + rand() * 3).toFixed(1) : 5.8, unit: 'days', delta: pd(-0.6), goodWhen: 'down', href: hrefFor('/approvals', { tab: 'APPROVED' }), noise: 0.4 });
 
   const kpis =

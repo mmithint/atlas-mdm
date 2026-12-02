@@ -34,7 +34,7 @@ export function ChartCard({
   const [asTable, setAsTable] = useState(false);
   const id = useId();
   return (
-    <section aria-labelledby={`${id}-t`} className={clsx(card, 'flex flex-col p-500', className)}>
+    <section aria-labelledby={`${id}-t`} className={clsx(card, 'dash-card flex flex-col p-500', className)}>
       <header className="flex items-start gap-300">
         <div className="min-w-0 flex-1">
           <h2 id={`${id}-t`} className="text-400 font-semibold leading-400">
@@ -125,7 +125,7 @@ export function Sparkline({ series, tone, label }: { series: number[]; tone: 'go
   const color = tone === 'good' ? 'var(--color-success-foreground)' : tone === 'bad' ? 'var(--color-danger-text)' : 'var(--color-muted-foreground)';
   return (
     <span className="relative block h-[32px] w-full" role="img" aria-label={label}>
-      <svg viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 h-full w-full overflow-visible" preserveAspectRatio="none" aria-hidden="true">
+      <svg viewBox={`0 0 ${w} ${h}`} className="dash-reveal absolute inset-0 h-full w-full overflow-visible" preserveAspectRatio="none" aria-hidden="true">
         <path d={`${d}L${last[0]},${h}L0,${h}Z`} fill={color} opacity="0.08" />
         <path d={d} fill="none" stroke={color} strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>

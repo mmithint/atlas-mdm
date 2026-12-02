@@ -91,7 +91,7 @@ export function AppShell() {
   const fullWidth = fills || current?.id === 'equipment-detail' || current?.id === 'home' || current?.id === 'field' || current?.id === 'request' || current?.id === 'admin' || current?.id === 'assistant' || current?.id === 'export' || current?.id === 'rules' || current?.id === 'rule';
 
   useEffect(() => {
-    document.title = `${title} · ATLAS`;
+    document.title = `${title} · EquipmentIQ`;
   }, [title]);
 
   useEffect(() => {
@@ -129,7 +129,7 @@ export function AppShell() {
 
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-30 flex w-sidebar flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[transform,width] duration-200 motion-reduce:transition-none md:relative md:h-full md:shrink-0 md:translate-x-0',
+          'fixed inset-y-0 left-0 z-30 flex w-sidebar flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[transform,width] duration-200 motion-reduce:transition-none md:relative md:inset-auto md:my-300 md:ml-300 md:shrink-0 md:translate-x-0 md:rounded-2xl md:border',
           menuOpen ? 'translate-x-0' : '-translate-x-full',
           collapsed ? 'md:w-sidebar-rail' : 'md:w-sidebar'
         )}
@@ -139,8 +139,8 @@ export function AppShell() {
           <img src={oxyLogo} alt="Oxy" className="icon-size-600 shrink-0 rounded-full bg-sidebar-logo object-contain" />
           {collapsed ? null : (
             <div className="min-w-0 flex-1">
-              <p className="text-400 font-bold leading-400 tracking-wide">ATLAS</p>
-              <p className="text-200 leading-200 text-sidebar-muted">Heater master data</p>
+              <p className="text-400 font-bold leading-400 tracking-wide">EquipmentIQ</p>
+              <p className="text-200 leading-200 text-sidebar-muted">Equipment master data</p>
             </div>
           )}
           <button

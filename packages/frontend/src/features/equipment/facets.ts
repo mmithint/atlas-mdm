@@ -67,6 +67,13 @@ export const FACETS: readonly Facet[] = [
     order: ['none', 'some', BLANK_VALUE],
   },
   {
+    id: 'ruleBreaks',
+    label: 'Rule breaks',
+    valueOf: (row) => (typeof row.invalidRuleCount !== 'number' ? BLANK_VALUE : row.invalidRuleCount > 0 ? 'some' : 'none'),
+    labelOf: (v) => ({ none: 'None', some: '1 or more' })[v] ?? 'Not available',
+    order: ['none', 'some', BLANK_VALUE],
+  },
+  {
     id: 'heatDutyMmbtuHr',
     label: 'Heat duty',
     valueOf: (row) => (typeof row.heatDutyMmbtuHr === 'number' ? 'set' : BLANK_VALUE),

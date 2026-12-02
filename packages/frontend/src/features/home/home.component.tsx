@@ -165,7 +165,7 @@ export function Home() {
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
-    <section className={`${card} p-500`}>
+    <section className={`${card} dash-card p-500`}>
       <h2 className="text-400 font-semibold leading-400">{title}</h2>
       <p className="mt-100 text-300 text-muted-foreground">{hint}</p>
       <div className="mt-400">{children}</div>
@@ -254,7 +254,7 @@ function KpiCard({ k, period }: { k: Kpi; period: Period }) {
       <a
         href={k.href}
         aria-label={`${k.label}: ${unitText(k.value, k.unit)}. ${k.delta === 0 ? 'No change' : `${up ? 'Up' : 'Down'} ${change}`} against the previous ${period} days. Open the list.`}
-        className={clsx(card, 'group relative isolate flex h-full flex-col overflow-hidden p-400 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
+        className={clsx(card, 'dash-card group relative isolate flex h-full flex-col overflow-hidden p-400 transition-colors duration-150 hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring')}
       >
         {k.illustrated ? <StatIllustration id="verified" tone="neutral" className="pointer-events-none absolute -right-300 -top-300 -z-10 w-24 rotate-12 opacity-15" /> : null}
         <span className="flex items-center gap-200 text-300 text-muted-foreground">
@@ -356,7 +356,7 @@ function DataQuality({ q }: { q: ReturnType<typeof dashboard>['quality'] }) {
 function Compliance({ items }: { items: ReturnType<typeof dashboard>['compliance'] }) {
   const soon = items.filter((i) => i.dueDays <= 7).length;
   return (
-    <section className={clsx(card, 'p-500')} aria-labelledby="comp-h">
+    <section className={clsx(card, 'dash-card p-500')} aria-labelledby="comp-h">
       <h2 id="comp-h" className="text-400 font-semibold">
         Compliance due next 30 days
       </h2>
@@ -391,7 +391,7 @@ const KIND_STYLE: Record<Activity['kind'], string> = {
 
 function ActivityFeed({ items }: { items: Activity[] }) {
   return (
-    <section className={clsx(card, 'p-500')} aria-labelledby="act-h">
+    <section className={clsx(card, 'dash-card p-500')} aria-labelledby="act-h">
       <div className="flex items-baseline justify-between gap-300">
         <h2 id="act-h" className="text-400 font-semibold">
           Recent activity
@@ -436,7 +436,7 @@ function SapSync({ s }: { s: ReturnType<typeof dashboard>['sap'] }) {
   ];
   const canOpen = useRegisteredProfile()?.canManageAdmin === true;
   return (
-    <section className={clsx(card, 'p-500')} aria-labelledby="sap-h">
+    <section className={clsx(card, 'dash-card p-500')} aria-labelledby="sap-h">
       <div className="flex items-baseline justify-between gap-300">
         <h2 id="sap-h" className="text-400 font-semibold">
           SAP sync
