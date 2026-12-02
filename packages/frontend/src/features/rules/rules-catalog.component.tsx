@@ -36,12 +36,25 @@ export function RulesCatalog() {
 
   return (
     <div className="space-y-400">
-      <header>
-        <h1 className="text-600 font-semibold">Rules</h1>
-        <p className="mt-100 max-w-3xl text-300 text-muted-foreground">
-          The business rules that check the equipment data. Each rule is a query; a rule run lists what it finds, and an
-          auto-route rule turns each finding into a change request.
-        </p>
+      {/* Same header row as the Approvals and Equipment pages: the title on the left, the actions on the right (always one row). */}
+      <header className="flex items-start justify-between gap-300">
+        <div className="min-w-0">
+          <h1 className="text-600 font-semibold">Rules</h1>
+          <p className="mt-100 max-w-3xl text-300 text-muted-foreground">
+            The business rules that check the equipment data. A rule run lists what it finds, and an
+            auto-route rule turns each finding into a change request.
+          </p>
+        </div>
+        {state.status === 'ready' ? (
+          <Toolbar
+            canEdit={state.data.canEditRules}
+            canRun={state.data.canRunRules}
+            onRan={(note) => {
+              setRanNote(note);
+              setLoads((n) => n + 1);
+            }}
+          />
+        ) : null}
       </header>
 
       {ranNote !== null ? (
@@ -54,14 +67,6 @@ export function RulesCatalog() {
       {state.status === 'ready' ? (
         <>
           <Notices rulesSource={state.data.rulesSource} />
-          <Toolbar
-            canEdit={state.data.canEditRules}
-            canRun={state.data.canRunRules}
-            onRan={(note) => {
-              setRanNote(note);
-              setLoads((n) => n + 1);
-            }}
-          />
           {state.data.rules.length === 0 ? (
             <EmptyState title="No rules yet" hint="No business rule has been written yet. Rules arrive with the data engineer's rules tables." />
           ) : (
@@ -101,8 +106,8 @@ function Toolbar({ canEdit, canRun, onRan }: { canEdit: boolean; canRun: boolean
   }
 
   return (
-    <div className="space-y-200">
-      <div className="flex flex-wrap items-center gap-200">
+    <div className="shrink-0 space-y-200">
+      <div className="flex items-center gap-200">
         {canEdit ? (
           <a className={button.primary} href={hrefFor('/rules/new')}>
             <Plus aria-hidden="true" className="icon-size-200" />
@@ -117,7 +122,7 @@ function Toolbar({ canEdit, canRun, onRan }: { canEdit: boolean; canRun: boolean
         ) : null}
       </div>
       {error !== null ? (
-        <p role="alert" className="rounded-md border border-danger-border bg-danger-bg px-300 py-200 text-300 text-danger-text">
+        <p role="alert" className="max-w-sm rounded-md border border-danger-border bg-danger-bg px-300 py-200 text-300 text-danger-text">
           {error}
         </p>
       ) : null}

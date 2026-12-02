@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { breadcrumbOf, FULL_WIDTH_SCREENS, menuScreenOf, pathFor, ROUTES } from './routes';
+import { breadcrumbOf, menuScreenOf, pathFor, ROUTES } from './routes';
 
 const titles = (id: Parameters<typeof breadcrumbOf>[0], params: Record<string, string> = {}) => breadcrumbOf(id, params).map((c) => c.route.title);
 const paths = (id: Parameters<typeof breadcrumbOf>[0], params: Record<string, string> = {}) => breadcrumbOf(id, params).map((c) => c.path);
@@ -44,13 +44,6 @@ describe('breadcrumbOf', () => {
       expect(trail[0]?.route.id).toBe('home');
       expect(trail[trail.length - 1]?.route.id).toBe(route.id);
     }
-  });
-});
-
-describe('FULL_WIDTH_SCREENS', () => {
-  it('lists the list and table screens, and leaves forms and text-heavy pages with a readable width', () => {
-    for (const id of ['home', 'equipment', 'equipment-detail', 'approvals', 'request', 'field'] as const) expect(FULL_WIDTH_SCREENS.has(id)).toBe(true);
-    for (const id of ['rules', 'rule', 'rule-edit', 'new-heater', 'new-field', 'admin', 'export'] as const) expect(FULL_WIDTH_SCREENS.has(id)).toBe(false);
   });
 });
 

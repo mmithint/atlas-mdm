@@ -259,12 +259,6 @@ export const PARENT_SCREEN: Partial<Record<ScreenId, ScreenId>> = {
   'rule-edit': 'rule',
 };
 
-/**
- * Screens that use the whole width of the page area, so they grow when the menu folds to a strip: lists and wide tables.
- * Every other screen keeps a readable maximum width.
- */
-export const FULL_WIDTH_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['home', 'equipment', 'equipment-detail', 'approvals', 'request', 'field']);
-
 /** A screen's ancestors from the top down, ending with the screen itself. */
 function lineage(id: ScreenId): RouteDef[] {
   const chain: RouteDef[] = [];

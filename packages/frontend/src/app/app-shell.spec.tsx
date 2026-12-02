@@ -260,11 +260,11 @@ describe('App shell', () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 
-  it('keeps a readable maximum width on a text page, and lets a list page use the whole width', async () => {
+  it('lets every page use the whole width of the page area', async () => {
     const first = renderShell(async () => PROFILE);
     await screen.findByLabelText('Signed in as');
     const column = () => screen.getByRole('main').firstElementChild as HTMLElement;
-    expect(column()).toHaveClass('max-w-7xl'); // #/rules keeps a readable width
+    expect(column()).not.toHaveClass('max-w-7xl'); // #/rules
     first.unmount();
 
     window.location.hash = '#/field';

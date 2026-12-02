@@ -156,21 +156,6 @@ describe('the request progress', () => {
   const stepper = () => screen.getByRole('navigation', { name: 'Request progress' });
   const waitingStep = () => Array.from(stepper().querySelectorAll('[aria-current="step"]'));
 
-  it('marks the step that is waiting, with who submitted the request and the group that must act', async () => {
-    await show();
-    const nav = within(stepper());
-    // drawn twice (a list for narrow screens and a track for wide ones); the stylesheet shows one of them
-    expect(nav.getAllByText('1. Submitted')).toHaveLength(2);
-    expect(nav.getAllByText('t3.requester@example.test · 17 Nov, 09:30')).toHaveLength(2);
-    expect(nav.getAllByText('2. Responsible (first stage)')).toHaveLength(2);
-    expect(nav.getAllByText('SYN-RESPONSIBLE-GROUP')).toHaveLength(2);
-    expect(nav.getAllByText('3. Accountable (second stage)')).toHaveLength(2);
-    expect(nav.getAllByText('4. SAP export')).toHaveLength(2);
-    expect(nav.getAllByText('Not in the SAP flow yet')).toHaveLength(2);
-    expect(waitingStep()).toHaveLength(2);
-    for (const step of waitingStep()) expect(step).toHaveTextContent('2. Responsible (first stage)');
-  });
-
   it('shows who approved a stage once it is done, and moves on to the next', async () => {
     await show(
       requestView({
@@ -225,32 +210,6 @@ describe('the cards above the tabs', () => {
     await show(requestView({ gold: goldRow({ targetUnit: 'MMBTU/hr' }), request: detailRow({ oldValue: '2.5', newValue: '3' }) }));
     expect(proposed().getByText('2.5 MMBTU/hr')).toBeInTheDocument();
     expect(proposed().getByText('3 MMBTU/hr')).toBeInTheDocument();
-  });
-
-  it('shows the approval checks as chips with how many passed, and marks a failed one', async () => {
-    await show(requestView({ checks: checkRows({ VALUE_ALLOWED: { checkStatus: 'FAIL', message: 'the value is not in the allowed list' }, UNITS_EXPLICIT: { checkStatus: 'NOT_CHECKED' } }) }));
-    const card = proposed();
-    expect(card.getByText('4 of 6 passed')).toBeInTheDocument();
-    const chips = within(card.getByRole('list', { name: 'Approval checks' })).getAllByRole('listitem');
-    expect(chips).toHaveLength(6);
-    expect(chips[0]).toHaveTextContent('Heater is still at the same location (FLOC): passed');
-    expect(chips[2]).toHaveTextContent('Proposed value is allowed: failed');
-    expect(within(chips[2] as HTMLElement).getByTitle('the value is not in the allowed list')).toHaveClass('bg-danger-bg');
-    expect(chips[3]).toHaveTextContent('Unit is stated for a numeric field: not checked');
-    // the table and "Check again" stay on the Equipment & FLOC tab
-    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
-  });
-
-  it('warns, in the server\'s words, when the golden value moved on since the request was raised', async () => {
-    const message = 'the current value is "SYNTHETIC MFR C", the request expected "SYNTHETIC MFR A"';
-    await show(requestView({ checks: checkRows({ OLD_VALUE_CURRENT: { checkStatus: 'FAIL', message } }) }));
-    expect(proposed().getByRole('alert')).toHaveTextContent('The golden value changed after this request was raised');
-    expect(proposed().getByRole('alert')).toHaveTextContent(message);
-  });
-
-  it('has no warning while the golden value is the one the requester saw', async () => {
-    await show();
-    expect(proposed().queryByRole('alert')).toBeNull();
   });
 
   it('shows the reason as a quotation, then who raised it and when', async () => {
@@ -535,7 +494,7 @@ describe('the decision panel on the page', () => {
   it('shows disabled buttons with the reason for a person who may not decide', async () => {
     const reason = 'You are not an active member of the group for this stage (SYN-RESPONSIBLE-GROUP).';
     await show(requestView({ viewer: viewer({ canDecide: false, decideBlockedReason: reason, canApprove: false, approveBlockedReason: reason }) }));
-    for (const name of ['Approve', 'Reject', 'Return for correction']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    for (const name of ['Approve', 'Reject', 'Return']) expect(screen.getByRole('button', { name })).toBeDisabled();
     expect(screen.getByText(reason)).toBeInTheDocument();
   });
 
@@ -634,13 +593,13 @@ describe('the decision panel on the page', () => {
     withdraw.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'CANCELLED' });
     render(<RequestDetail idText="12" />);
     await screen.findByRole('heading', { level: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Withdraw request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw request' }));
     expect(await screen.findByRole('status')).toHaveTextContent('CR-000012 was withdrawn');
     expect(withdraw).toHaveBeenCalledWith(12, '');
     // A withdrawn request has no steps left to draw, so the progress card goes away.
     await waitFor(() => expect(progress()).toBeNull());
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull());
   });
 
   it('keeps the result banner and offers a retry when the refresh after a decision fails', async () => {

@@ -1,5 +1,5 @@
 // Clock is not imported while the inline "waiting for the build" note is commented out below (its text is the info icon's now).
-import { CircleCheck, TriangleAlert, X } from 'lucide-react';
+import { CircleCheck, ExternalLink, TriangleAlert, X } from 'lucide-react';
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 
 import { hrefFor } from '@/app/router';
@@ -134,13 +134,6 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
               <span className="id-plate" title="Gold column this changes">{request.columnName}</span>
             </p>
           ) : null}
-          {request.atlasEntityId !== null && request.entityType === 'EQUIPMENT' ? (
-            <p>
-              <a className="text-300 font-medium text-brand-foreground underline-offset-2 hover:underline" href={hrefFor(`/equipment/${request.atlasEntityId}`)}>
-                Open the equipment
-              </a>
-            </p>
-          ) : null}
         </div>
 
         {/* The buttons land in the header's top right; what explains them is the popover of the "i" that starts the row. */}
@@ -189,6 +182,17 @@ function Loaded({ initial, requestId }: { initial: RequestView; requestId: numbe
               </Identifier>
             ) : null}
           </dl>
+          {/* Was the "Open the equipment" text link under the column name; now an icon at the end of the identifiers row. */}
+          {request.atlasEntityId !== null && request.entityType === 'EQUIPMENT' ? (
+            <a
+              href={hrefFor(`/equipment/${request.atlasEntityId}`)}
+              title="Open the equipment"
+              aria-label="Open the equipment"
+              className="rounded-md p-100 text-brand-foreground hover:bg-hover-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ExternalLink aria-hidden="true" className="icon-size-300" />
+            </a>
+          ) : null}
         </div>
       </header>
 

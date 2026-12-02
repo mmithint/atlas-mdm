@@ -38,15 +38,15 @@ beforeEach(() => {
 describe('which buttons are on', () => {
   it('switches Approve, Reject and Return on for a person who may decide and approve, with nothing to explain', () => {
     renderPanel();
-    for (const name of ['Approve', 'Reject', 'Return for correction']) expect(screen.getByRole('button', { name })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull();
+    for (const name of ['Approve', 'Reject', 'Return']) expect(screen.getByRole('button', { name })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
     expect(screen.queryByText(/are off|is off/)).toBeNull();
   });
 
   it('switches all three off and says why, once, for a person who may not decide', () => {
     const reason = 'You are not an active member of the group for this stage (SYN-RESPONSIBLE-GROUP).';
     renderPanel({ viewer: viewer({ canDecide: false, decideBlockedReason: reason, canApprove: false, approveBlockedReason: reason }) });
-    for (const name of ['Approve', 'Reject', 'Return for correction']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    for (const name of ['Approve', 'Reject', 'Return']) expect(screen.getByRole('button', { name })).toBeDisabled();
     expect(screen.getAllByText(reason)).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(/not an active member/);
     expect(screen.getByRole('button', { name: 'Reject' })).toHaveAccessibleDescription(/not an active member/);
@@ -57,7 +57,7 @@ describe('which buttons are on', () => {
     renderPanel({ viewer: viewer({ canApprove: false, approveBlockedReason: segregation }) });
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Return for correction' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeEnabled();
     expect(screen.getByText(segregation)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(`Approve is off: ${segregation}`);
     expect(screen.queryByText(/Reject and Return are off/)).toBeNull();
@@ -81,7 +81,7 @@ describe('which buttons are on', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
     expect(screen.getByText('A failed approval check blocks approval: OLD_VALUE_CURRENT, VALUE_ALLOWED.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Return for correction' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Return' })).toBeEnabled();
   });
 
   it('lets the server\'s reason win over the failed-check explanation', () => {
@@ -105,7 +105,7 @@ describe('which buttons are on', () => {
 
   it('shows Withdraw only to a person who may withdraw', () => {
     renderPanel({ viewer: viewer({ canCancel: true }) });
-    expect(screen.getByRole('button', { name: 'Withdraw request' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
   });
 });
 
@@ -118,7 +118,7 @@ describe('the "i" before the buttons', () => {
     const [first, ...rest] = within(group).getAllByRole('button');
     expect(first).toHaveAccessibleName('More information');
     expect(first).toHaveAccessibleDescription(NOTE);
-    expect(rest.map((b) => b.textContent)).toEqual(['Withdraw request', 'Reject', 'Return for correction', 'Approve']);
+    expect(rest.map((b) => b.textContent)).toEqual(['Withdraw', 'Reject', 'Return', 'Approve']);
     fireEvent.mouseEnter(first);
     expect(screen.getByRole('tooltip')).toHaveTextContent(NOTE);
   });
@@ -257,7 +257,7 @@ describe('Reject and Return', () => {
   it('needs a comment to return; with no candidates it names the default recipient and offers no picker', async () => {
     decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'RETURNED', needsApply: false, apply: null });
     renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
     expect(within(dialog()).getByText(/returned to T3 requester \(person\)/)).toBeInTheDocument();
     expect(within(dialog()).queryByRole('combobox')).toBeNull();
     const confirm = within(dialog()).getByRole('button', { name: 'Return for correction' });
@@ -271,7 +271,7 @@ describe('Reject and Return', () => {
   it("offers the server's candidates, default first, and sends the person picked (yourself included)", async () => {
     decide.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'RETURNED', needsApply: false, apply: null });
     renderPanel({ returnCandidates: returnCandidates() });
-    fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
     const picker = within(dialog()).getByLabelText('Return to');
     const options = within(picker).getAllByRole('option').map((o) => o.textContent);
     expect(options).toEqual([
@@ -297,21 +297,21 @@ describe('Reject and Return', () => {
     expect(within(dialog()).queryByLabelText('Return to')).toBeNull();
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
     fireEvent.change(within(dialog()).getByLabelText('Return to'), { target: { value: 't3.responsible@example.test' } });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
     expect(within(dialog()).getByLabelText('Return to')).toHaveValue('');
   });
 
   it('says a group when the return goes to a group, and a plain phrase when the server named nobody', () => {
     const { unmount } = renderPanel({ viewer: viewer({ returnToType: 'GROUP', returnTo: 'SYN-EDITORS', returnToLabel: null }) });
-    fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
     expect(within(dialog()).getByText(/returned to SYN-EDITORS \(group\)/)).toBeInTheDocument();
     unmount();
 
     renderPanel({ viewer: viewer({ returnToType: null, returnTo: null, returnToLabel: null }) });
-    fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
     expect(within(dialog()).getByText(/returned to the person or group that raised it/)).toBeInTheDocument();
   });
 });
@@ -349,7 +349,7 @@ describe('when the server says no', () => {
     await within(dialog()).findByRole('alert');
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Return for correction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return' }));
     expect(within(dialog()).getByLabelText('Comment (required)')).toHaveValue('');
     expect(within(dialog()).queryByRole('alert')).toBeNull();
   });
@@ -359,7 +359,7 @@ describe('Withdraw', () => {
   it('asks for confirmation, sends the optional comment and reports it', async () => {
     withdraw.mockResolvedValue({ requestRef: 'CR-000012', newStatus: 'CANCELLED' });
     renderPanel({ viewer: viewer({ canCancel: true }) });
-    fireEvent.click(screen.getByRole('button', { name: 'Withdraw request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
     expect(within(dialog()).getByText(/closes the request.*stays in the history/)).toBeInTheDocument();
     fireEvent.change(within(dialog()).getByLabelText('Comment (optional)'), { target: { value: 'raised by mistake' } });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Withdraw request' }));
@@ -372,7 +372,7 @@ describe('Withdraw', () => {
   it('shows a refused withdrawal in the dialog', async () => {
     withdraw.mockRejectedValue(new Error('Only the person who raised the request, or an admin, may withdraw it.'));
     renderPanel({ viewer: viewer({ canCancel: true }) });
-    fireEvent.click(screen.getByRole('button', { name: 'Withdraw request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Withdraw request' }));
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(/Only the person who raised/);
     expect(onDone).not.toHaveBeenCalled();

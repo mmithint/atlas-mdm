@@ -20,6 +20,8 @@ export interface ProgressStep {
   key: StepKey;
   /** Without its number; the component writes "2. " in front. */
   label: string;
+  /** The same step in fewer words, for the row layout when the card is too narrow for `label`. */
+  shortLabel: string;
   /** The line under the label: who and when, a group, or the SAP wording; null when there is nothing to say. */
   detail: string | null;
   state: StepState;
@@ -112,23 +114,25 @@ export function progressSteps(request: StepRequest, events: readonly StepEvent[]
   const stateOf = (index: number): StepState => (index < waiting ? 'done' : index === waiting ? 'current' : 'upcoming');
 
   const steps: ProgressStep[] = [
-    { key: 'submitted', label: 'Submitted', detail: join([actorText(request.requestedBy), shortUtc(request.requestedAtUtc)]), state: stateOf(0) },
+    { key: 'submitted', label: 'Submitted', shortLabel: 'Submitted', detail: join([actorText(request.requestedBy), shortUtc(request.requestedAtUtc)]), state: stateOf(0) },
     {
       key: 'responsible',
       label: stageLabel('RESPONSIBLE'),
+      shortLabel: 'Responsible', // the step number already says "first"
       detail: stateOf(1) === 'done' ? who(latest(events, 'RESPONSIBLE_APPROVED'), request.responsibleGroup) : who(null, request.responsibleGroup),
       state: stateOf(1),
     },
     {
       key: 'accountable',
       label: stageLabel('ACCOUNTABLE'),
+      shortLabel: 'Accountable', // the step number already says "second"
       detail: stateOf(2) === 'done' ? who(latest(events, 'ACCOUNTABLE_APPROVED'), request.accountableGroup) : who(null, request.accountableGroup),
       state: stateOf(2),
     },
   ];
   if (!governance) {
     const sap = sapStatusText(request.sapSyncStatus);
-    steps.push({ key: 'sap', label: 'SAP export', detail: capitalise(sap ?? SAP_NOT_IN_FLOW), state: stateOf(3) });
+    steps.push({ key: 'sap', label: 'SAP export', shortLabel: 'SAP export', detail: capitalise(sap ?? SAP_NOT_IN_FLOW), state: stateOf(3) });
   }
 
   return { steps, reached: Math.min(waiting, steps.length - 1) };

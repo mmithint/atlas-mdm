@@ -12,7 +12,7 @@ import { Breadcrumb } from './breadcrumb.component';
 import { Nav } from './nav.component';
 import { ProfileNotice } from './profile-notice.component';
 import { useProfile, type ProfileState } from './profile.context';
-import { breadcrumbOf, FULL_WIDTH_SCREENS } from './routes';
+import { breadcrumbOf } from './routes';
 import { Screen } from './screens';
 
 /** The folded menu is a per-browser preference. Storage can be blocked, so a failure just means "expanded". */
@@ -69,8 +69,6 @@ export function AppShell() {
   const canManageAdmin = profile?.canManageAdmin === true;
   const current = route.match?.route ?? null;
   const title = current?.title ?? 'Page not found';
-  // Wide screens fill the page area (and follow the menu folding); the rest keep a readable maximum width.
-  const fullWidth = current !== null && FULL_WIDTH_SCREENS.has(current.id);
 
   useEffect(() => {
     document.title = `${title} · ATLAS`;
@@ -155,9 +153,12 @@ export function AppShell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ProfileNotice />
 
-        {/* The page area scrolls, not the window, so the menu stays in view. Each page starts with its breadcrumb. */}
-        <main className="min-h-0 flex-1 overflow-y-auto">
-          <div className={clsx('mx-auto w-full p-400 md:p-600', !fullWidth && 'max-w-7xl')}>
+        {/* The page area scrolls, not the window, so the menu stays in view. Each page starts with its breadcrumb.
+            `relative` makes this the containing block of the absolutely positioned screen-reader-only text (`sr-only`)
+            inside a page: without it that text is placed against the window, and on a long page it sits far below the
+            fold and makes the window scroll too (a second scrollbar beside this one). */}
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="w-full p-400 md:p-600">
             <div className="mb-400 flex min-w-0 items-center gap-200">
               <button
                 type="button"

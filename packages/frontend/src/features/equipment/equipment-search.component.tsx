@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, FilePlus2, Flame, Search, X } from 'lucide-react';
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { hrefFor, navigate } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -253,6 +253,31 @@ function ColumnChooser({
     const next = COLUMNS.map((c) => c.column).filter((c) => (c === column ? on : visible.includes(c)));
     if (next.length > 0) onChange(next);
   };
+
+  // Close the list when the user clicks or tabs outside it, or presses Escape (focus then returns to the button).
+  useEffect(() => {
+    const close = () => {
+      if (detailsRef.current) detailsRef.current.open = false;
+    };
+    const outside = (e: Event) => {
+      const el = detailsRef.current;
+      if (el?.open && e.target instanceof Node && !el.contains(e.target)) close();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const el = detailsRef.current;
+      if (e.key !== 'Escape' || !el?.open) return;
+      close();
+      el.querySelector('summary')?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   const apply = (event: FormEvent) => {
     event.preventDefault();

@@ -87,7 +87,7 @@ export function InfoHint({ label, children, tone = 'neutral', attention = false 
         onBlur={() => setOpen(false)}
         onClick={() => setOpen(true)}
         className={clsx(
-          'inline-flex h-800 w-800 cursor-help items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'inline-flex h-400 w-400 cursor-help items-center justify-center rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           TONE[tone]
         )}
       >

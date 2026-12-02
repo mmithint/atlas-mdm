@@ -58,6 +58,7 @@ describe('progressSteps', () => {
 
   it('names the steps in the words the page already uses', () => {
     expect(steps({})?.steps.map((s) => s.label)).toEqual(['Submitted', 'Responsible (first stage)', 'Accountable (second stage)', 'SAP export']);
+    expect(steps({})?.steps.map((s) => s.shortLabel)).toEqual(['Submitted', 'Responsible', 'Accountable', 'SAP export']);
   });
 
   it('says who submitted the request and when, and which group has to act', () => {

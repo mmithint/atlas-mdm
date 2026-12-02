@@ -110,7 +110,7 @@ export function NotificationBell({
           <span
             aria-hidden="true"
             className={clsx(
-              'min-w-500 rounded-full bg-sidebar-active px-100 text-center text-200 font-bold leading-none text-foreground',
+              'min-w-500 rounded-full px-100 text-center text-200 font-bold leading-none text-foreground',
               showLabel ? 'py-100' : 'absolute -right-100 -top-100'
             )}
           >

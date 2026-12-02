@@ -225,7 +225,7 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
           {viewer.canCancel ? (
             <button type="button" className={button.ghost} onClick={() => open('WITHDRAW')}>
               <Undo2 aria-hidden="true" className="icon-size-200" />
-              Withdraw request
+              Withdraw
             </button>
           ) : null}
           {showRetry || viewer.canCancel ? <span aria-hidden="true" className="mx-100 h-600 w-px bg-border" /> : null}
@@ -247,7 +247,7 @@ export function DecisionPanel({ request, viewer, checks, returnCandidates = [], 
             onClick={() => open('RETURN')}
           >
             <CornerUpLeft aria-hidden="true" className="icon-size-200" />
-            Return for correction
+            Return
           </button>
           <button
             type="button"
