@@ -1,0 +1,172 @@
+/* Equipment map: pins, clusters, the popover shell and the tile skeleton. Colours come from the design tokens. */
+
+.eqmap-pin,
+.eqmap-cluster {
+  position: relative;
+  display: block;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 200ms ease, filter 200ms ease;
+}
+
+.eqmap-pin {
+  width: 30px;
+  height: 38px;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 1px 1.5px rgb(15 23 42 / 0.35));
+}
+
+.eqmap-pin .pin-glyph {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  display: flex;
+  color: #fff;
+}
+
+.eqmap-pin .pin-mark {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  display: flex;
+  width: 15px;
+  height: 15px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(15 23 42 / 0.12);
+}
+
+.eqmap-pin .pin-mark-low {
+  color: var(--color-danger-solid);
+}
+.eqmap-pin .pin-mark-part {
+  color: var(--color-warning-text);
+}
+.eqmap-pin .pin-mark-done {
+  color: var(--color-success-solid);
+}
+
+/* Hot: the row for this pin is hovered or focused; selected: its popover is open. */
+.eqmap-pin.is-hot,
+.eqmap-pin.is-selected,
+.eqmap-pin:hover,
+.eqmap-pin:focus-visible {
+  z-index: 2;
+  transform: scale(1.25);
+}
+
+.eqmap-pin::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 3px var(--color-focus-ring), 0 0 0 5px var(--color-primary);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.eqmap-pin.is-hot::after,
+.eqmap-pin.is-selected::after,
+.eqmap-pin:focus-visible::after {
+  opacity: 1;
+}
+
+.eqmap-pin:focus-visible,
+.eqmap-cluster:focus-visible {
+  outline: none;
+}
+
+.eqmap-cluster {
+  filter: drop-shadow(0 1px 2px rgb(15 23 42 / 0.25));
+}
+
+.eqmap-cluster .cluster-count {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.eqmap-cluster:hover,
+.eqmap-cluster:focus-visible {
+  transform: scale(1.08);
+}
+
+.eqmap-cluster:focus-visible {
+  border-radius: 9999px;
+  box-shadow: 0 0 0 3px var(--color-focus-ring), 0 0 0 5px var(--color-primary);
+}
+
+/* The popover: positioned by the globe each frame; only its content fades in. */
+.eqmap-popover {
+  will-change: transform;
+}
+
+.eqmap-popover > div {
+  animation: eqmap-pop 200ms ease-out;
+}
+
+@keyframes eqmap-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.eqmap-skeleton {
+  background-color: var(--color-muted);
+  background-image:
+    linear-gradient(var(--color-border-subtle) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-border-subtle) 1px, transparent 1px);
+  background-size: 96px 96px;
+}
+
+.eqmap-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: eqmap-shimmer 1.4s linear infinite;
+}
+
+@keyframes eqmap-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.eqmap-root canvas:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eqmap-pin,
+  .eqmap-cluster,
+  .eqmap-pin::after,
+  .eqmap-popover > div,
+  .eqmap-skeleton::after {
+    animation: none;
+    transition: none;
+  }
+}

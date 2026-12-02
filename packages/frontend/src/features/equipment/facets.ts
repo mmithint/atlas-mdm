@@ -10,6 +10,7 @@
 import type { SearchColumn } from './columns';
 import { labelOf } from './columns';
 import type { SearchRow } from './equipment-api';
+import { locationStatusOf } from './map/location-index';
 
 /** The value a row has for blank fields, so "not set" can be ticked too. */
 export const BLANK_VALUE = '__blank__';
@@ -35,6 +36,7 @@ const text = (column: SearchColumn): Facet => ({
 });
 
 const VERIFIED: Record<string, string> = { done: '100%', part: '50–99%', low: 'Under 50%', [BLANK_VALUE]: 'Not available' };
+const LOCATION: Record<string, string> = { known: 'On the map', missing: 'No location', [BLANK_VALUE]: 'Not read yet' };
 const OPEN: Record<string, string> = { none: 'None', some: '1 or more', [BLANK_VALUE]: 'Not available' };
 
 /** The facets, in the panel's order: what a heater is, its state, then who and where. */
@@ -70,6 +72,14 @@ export const FACETS: readonly Facet[] = [
     valueOf: (row) => (typeof row.heatDutyMmbtuHr === 'number' ? 'set' : BLANK_VALUE),
     labelOf: (v) => (v === 'set' ? 'Recorded' : 'Missing'),
     order: ['set', BLANK_VALUE],
+  },
+  {
+    // Filled once the Map view has read the coordinates (map/location-index.ts); hidden until then (one option only).
+    id: 'mapLocation',
+    label: 'Map location',
+    valueOf: (row) => locationStatusOf(row.equipmentId) ?? BLANK_VALUE,
+    labelOf: (v) => LOCATION[v] ?? v,
+    order: ['known', 'missing', BLANK_VALUE],
   },
   text('manufacturer'),
   text('modelNumber'),

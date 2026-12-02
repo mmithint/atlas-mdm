@@ -9,6 +9,7 @@ import type { PreviewFunctions } from '@/lib/preview-functions';
 import * as admin from './demo-admin';
 import * as field from './demo-field';
 import * as fieldForm from './demo-field-form';
+import { equipmentMap } from './demo-geo';
 import { homeSummary } from './demo-home';
 import * as rules from './demo-rules';
 import { inboxOf, isReadBy, me } from './demo-store';
@@ -58,6 +59,7 @@ export const previewHandlers: PreviewHandlers = {
   adminSetDropdownValue: ({ fieldCode, value, active }) => answer(() => (admin.setDropdown(fieldCode, value, active), { done: true })),
   adminSetMandatory: ({ fieldCode, mandatory }) => answer(() => (admin.setMandatory(fieldCode, mandatory), { done: true })),
   getVerificationScorecard: ({ profitCenter }) => answer(() => field.scorecard(profitCenter)),
+  getEquipmentMap: () => answer(() => equipmentMap()),
 
   getHomeSummary: () => answer(() => homeSummary()),
 

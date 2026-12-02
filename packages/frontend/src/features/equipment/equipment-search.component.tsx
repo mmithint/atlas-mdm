@@ -1,5 +1,5 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, FilePlus2, Flame, ListFilter, Search, X } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Columns3, FilePlus2, Flame, List, ListFilter, Map as MapIcon, Search, X } from 'lucide-react';
+import { lazy, Suspense, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { hrefFor, navigate } from '@/app/router';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
@@ -13,7 +13,7 @@ import { FiredBadge, StatusBadge, VerifiedBadge } from './value-badges.component
 import { COLUMNS, DEFAULT_COLUMNS, MAX_FILTER_TEXT, PAGE_SIZES, isFilterColumn, labelOf, type ColumnDef, type SearchColumn } from './columns';
 import type { SearchRow } from './equipment-api';
 import { FilterPanel } from './filter-panel.component';
-import { NO_SELECTION, selectedCount, type Selection } from './facets';
+import { NO_SELECTION, passesSelection, selectedCount, type Selection } from './facets';
 import { definitionOf, type ViewState } from './saved-view-model';
 import { SavedViews } from './saved-views.component';
 import { StatCards } from './stat-cards.component';
@@ -27,6 +27,9 @@ import {
 } from './search-model';
 import { useEquipmentSearch } from './use-equipment-search';
 import { MAX_FILTERED_ROWS, useFilteredSearch } from './use-filtered-search';
+
+// The map and its library load only when Map view opens, so List view stays as light as before.
+const EquipmentMap = lazy(() => import('./map/equipment-map.component').then((m) => ({ default: m.EquipmentMap })));
 
 /**
  * S-4 Equipment search (POC-APP-05, changed by CR-1 on 19 Nov): type in the boxes under the column
@@ -42,6 +45,9 @@ import { MAX_FILTERED_ROWS, useFilteredSearch } from './use-filtered-search';
 export function EquipmentSearch() {
   const route = useHashRoute();
   const criteria = useMemo(() => criteriaFromQuery(route.query), [route.query]);
+  // List or Map view, kept in the address (?view=map) so it can be shared and bookmarked; every filter is shared.
+  const mapView = route.query.get('view') === 'map';
+  const withView = (q: Record<string, string | undefined>, map = mapView) => ({ ...q, view: map ? 'map' : undefined });
   const paged = useEquipmentSearch(criteria);
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const ticked = selectedCount(selection);
@@ -70,7 +76,7 @@ export function EquipmentSearch() {
   const applyView = (view: ViewState) => {
     setSelection(view.selection);
     setVisible(view.columns);
-    navigate('/equipment', queryFromCriteria(view.criteria));
+    navigate('/equipment', withView(queryFromCriteria(view.criteria)));
   };
   const savedViews = <SavedViews current={currentView} onApply={applyView} />;
 
@@ -87,7 +93,7 @@ export function EquipmentSearch() {
   const setQuickSearchText = (text: string) => setQuickSearch({ key: criteria.searchText, text });
 
   const go = (change: Partial<SearchCriteria>) =>
-    navigate('/equipment', queryFromCriteria({ ...criteria, ...change }));
+    navigate('/equipment', withView(queryFromCriteria({ ...criteria, ...change })));
 
   const search = () => go({ filters: filtersFromValues(values) });
   const submitQuickSearch = (event: FormEvent) => {
@@ -124,7 +130,7 @@ export function EquipmentSearch() {
           </span>
           <a
             className="inline-flex items-center gap-100 font-medium underline underline-offset-2"
-            href={hrefFor('/equipment', queryFromCriteria({ ...criteria, facility: '' }))}
+            href={hrefFor('/equipment', withView(queryFromCriteria({ ...criteria, facility: '' })))}
           >
             <X aria-hidden="true" className="icon-size-200" />
             Show all facilities
@@ -138,6 +144,7 @@ export function EquipmentSearch() {
         {/* <Summary view={view} filtered={criteria.filters.length > 0} /> */}
         <div className="flex flex-wrap items-center gap-300">
           <RequestButtons />
+          <ViewToggle map={mapView} onChange={(map) => navigate('/equipment', withView(queryFromCriteria(criteria), map))} />
           {searchOpen || criteria.searchText !== '' ? (
             <form className="relative w-64" role="search" onSubmit={submitQuickSearch}>
               <button
@@ -213,7 +220,32 @@ export function EquipmentSearch() {
       {/* The table runs to the card's edges. The card is only as tall as its rows and pager; with more
           rows than fit, it stops at the bottom of the page and the table scrolls inside it. */}
       {/* With the panel open on a large screen, the table gives up some width to sit beside it. */}
-      <div className="md:flex md:min-h-0 md:flex-1 md:items-start md:gap-400">
+      <div className={`md:flex md:min-h-0 md:flex-1 md:gap-400 ${mapView ? 'md:items-stretch' : 'md:items-start'}`}>
+        {mapView ? (
+          <Suspense fallback={<div aria-hidden="true" className="eqmap-skeleton relative min-h-[28rem] flex-1 overflow-hidden rounded-lg border border-border" />}>
+            <EquipmentMap
+              rows={
+                all.status === 'ready'
+                  ? { status: 'ready', rows: all.rows.filter((r) => passesSelection(r, selection)) }
+                  : all.status === 'error' || all.status === 'too-many'
+                    ? all
+                    : { status: 'loading' }
+              }
+              selection={selection}
+              focusId={/^\d+$/.test(route.query.get('focus') ?? '') ? Number(route.query.get('focus')) : null}
+              nearMe={route.query.get('near') === '1'}
+              onParamsUsed={() => navigate('/equipment', withView(queryFromCriteria(criteria)), { replace: true })}
+              onShowNoLocation={() => {
+                setSelection({ ...selection, mapLocation: ['missing'] });
+                navigate('/equipment', withView(queryFromCriteria(criteria), false));
+              }}
+              onClearFilters={() => {
+                setSelection(NO_SELECTION);
+                go({ filters: [], searchText: '', facility: '' });
+              }}
+            />
+          </Suspense>
+        ) : (
         <section aria-label="Search results" className={`${card} overflow-hidden md:flex md:max-h-full md:min-h-0 md:min-w-0 md:flex-1 md:flex-col`}>
           <div className="md:flex md:min-h-0 md:flex-1 md:flex-col">
             {/* The header and the filter boxes stay on screen while loading, on an error and when nothing matches, so a filter can always be changed. */}
@@ -279,6 +311,7 @@ export function EquipmentSearch() {
             ) : null}
           </div>
         </section>
+        )}
         {panelOpen && wide ? (
           <FilterPanel
             id={panelId}
@@ -637,6 +670,26 @@ export function RequestButtons() {
           {label}
         </a>
       ))}
+    </div>
+  );
+}
+
+/** List | Map: a segmented switch, the chosen view filled. */
+function ViewToggle({ map, onChange }: { map: boolean; onChange: (map: boolean) => void }) {
+  const item = (on: boolean) =>
+    `inline-flex h-[28px] items-center gap-100 rounded-[5px] px-300 text-300 font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${
+      on ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+    }`;
+  return (
+    <div role="group" aria-label="View" className="inline-flex items-center gap-[2px] rounded-md border border-border bg-muted p-[2px]">
+      <button type="button" aria-pressed={!map} className={item(!map)} onClick={() => onChange(false)}>
+        <List aria-hidden="true" className="icon-size-200" />
+        List
+      </button>
+      <button type="button" aria-pressed={map} className={item(map)} onClick={() => onChange(true)}>
+        <MapIcon aria-hidden="true" className="icon-size-200" />
+        Map
+      </button>
     </div>
   );
 }

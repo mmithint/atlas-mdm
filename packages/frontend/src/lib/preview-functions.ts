@@ -14,6 +14,7 @@
 import type { AppFunctionsSchema } from '@rayfin-app/functions/types';
 
 import type { AdminData } from '@/features/admin/admin-types';
+import type { EquipmentMapData } from '@/features/equipment/map/map-types';
 import type { RuleStatusRow } from '@/features/equipment/rule-status-types';
 import type { Evidence, FieldEntry, FieldForm, FieldFormResult, FieldFormSubmit, FieldLookups, HeaterVerification, NameplateReading, PhotoRow, PhotoType, SiteHeater, SubmitResult } from '@/features/field/field-types';
 import type { HomeSummary } from '@/features/home/home-types';
@@ -83,6 +84,10 @@ export interface PreviewFunctions {
   // ---- APP-9 verification scorecard (S-10)
   /** proposed: one call for the business units and, when `profitCenter` is set, that unit's heaters. */
   getVerificationScorecard: Fn<{ profitCenter: string }, Scorecard>;
+
+  // ---- Equipment map (S-4 Map view)
+  /** proposed: every heater's coordinates and location path, the facility outlines and the hazard zones. */
+  getEquipmentMap: Fn<Record<string, never>, EquipmentMapData>;
 }
 
 export type PreviewFunctionName = keyof PreviewFunctions;

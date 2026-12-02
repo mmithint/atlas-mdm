@@ -13,6 +13,7 @@ import { buildFieldRows, flocLevels, type FieldRow } from './detail-model';
 import { fetchHeater, type HeaterDetail } from './equipment-api';
 import { EquipmentRequests } from './equipment-requests.component';
 import { RequestDialog } from './request-dialog.component';
+import { LocationThumb } from './map/map-entry-cards';
 import { buildFieldChoices, submitBlockReason, type AccessInput } from './request-dialog-model';
 
 /**
@@ -165,6 +166,8 @@ interface DetailRow {
 interface DetailGroup {
   title: string;
   rows: DetailRow[];
+  /** Shown beside the fields on a wide screen (the Location card's map). */
+  aside?: ReactNode;
 }
 
 const plate = (value: string | null | undefined): ReactNode => (value ? <span className="id-plate">{value}</span> : BLANK);
@@ -201,6 +204,7 @@ function summaryGroups(heater: HeaterDetail['heater'], levels: readonly string[]
   };
   const location: DetailGroup = {
     title: 'Location',
+    aside: <LocationThumb equipmentId={heater.equipmentId} equipClass={heater.equipClass} />,
     rows: [
       { label: 'Functional location (FLOC)', value: plate(heater.functionalLocation) },
       { label: 'FLOC description', value: orBlank(heater.flocDescription) },
@@ -407,11 +411,14 @@ function ScanGroup({ group, ...request }: { group: DetailGroup } & RequestContro
         </span>
         <h3 id={headingId} className="text-300 font-semibold">{group.title}</h3>
       </div>
-      <dl className="grid gap-x-600 gap-y-400 px-500 py-500 sm:grid-cols-2 lg:grid-cols-4">
-        {group.rows.map((row) => (
-          <ScanField key={row.fieldCode ?? row.label} row={row} {...request} />
-        ))}
-      </dl>
+      <div className={group.aside ? 'flex flex-col gap-500 px-500 py-500 lg:flex-row lg:items-start' : undefined}>
+        <dl className={`grid gap-x-600 gap-y-400 sm:grid-cols-2 lg:grid-cols-4 ${group.aside ? 'min-w-0 flex-1 lg:grid-cols-2 xl:grid-cols-3' : 'px-500 py-500'}`}>
+          {group.rows.map((row) => (
+            <ScanField key={row.fieldCode ?? row.label} row={row} {...request} />
+          ))}
+        </dl>
+        {group.aside}
+      </div>
     </section>
   );
 }

@@ -12,6 +12,7 @@ import { useLoad } from '@/hooks/use-load';
 import { formatUtc } from '@/lib/format';
 
 import { fetchHomeSummary, fetchMyCounts } from './home-api';
+import { UnverifiedNearMeCard } from '@/features/equipment/map/map-entry-cards';
 import type { DataQualitySummary, PipelineSummary, SeverityTier } from './home-types';
 
 /** The verification goal the bar's marker shows (agreed 20 Nov, FINAL PLAN/11 §6 S-1). */
@@ -60,6 +61,8 @@ export function Home() {
             ) : null}
           </Section>
           {pipeline ? <AwaitingExport n={pipeline.awaitingExport} /> : null}
+          {/* Field users (no programme numbers): the unverified heaters around them, one tap from Map view. */}
+          {summary.status === 'ready' && !dq && !pipeline ? <UnverifiedNearMeCard /> : null}
         </div>
 
         {programme ? (
