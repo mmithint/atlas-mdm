@@ -112,6 +112,7 @@ const CHECK: Readonly<Record<string, string>> = {
   UNITS_EXPLICIT: 'Unit is stated for a numeric field',
   NO_CONFLICTING_OPEN_REQUEST: 'No other open request proposes something different',
   USER_ELIGIBLE_FOR_STAGE: 'You may decide this stage',
+  BUILD_WILL_ACCEPT: 'The gold build will accept this change',
 };
 
 export function checkLabel(code: string): string {
@@ -119,7 +120,7 @@ export function checkLabel(code: string): string {
 }
 
 /**
- * The checks that stop an approval (the first five). The sixth, who may decide, is answered by `viewer`; the
+ * The checks that stop an approval (all but the sixth; the seventh since D-157). The sixth, who may decide, is answered by `viewer`; the
  * procedure keeps it apart from these because it refuses with its own message (50141 to 50143).
  */
 const BLOCKING_CHECKS: readonly string[] = [
@@ -128,6 +129,7 @@ const BLOCKING_CHECKS: readonly string[] = [
   'VALUE_ALLOWED',
   'UNITS_EXPLICIT',
   'NO_CONFLICTING_OPEN_REQUEST',
+  'BUILD_WILL_ACCEPT',
 ];
 
 /** Codes of the failed checks that block an approval; empty when nothing blocks it. */

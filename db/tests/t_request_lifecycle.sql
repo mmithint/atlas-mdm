@@ -243,8 +243,8 @@ BEGIN TRY
         DELETE FROM @chk;
         INSERT INTO @chk EXEC app.usp_request_checks @request_id = @r1, @actor_email = @u_resp;
         SELECT @n = COUNT(*), @n2 = SUM(CASE WHEN check_status = N'FAIL' THEN 1 ELSE 0 END) FROM @chk;
-        IF @n <> 6 OR @n2 <> 0 OR NOT EXISTS (SELECT 1 FROM @chk WHERE check_code = N'USER_ELIGIBLE_FOR_STAGE' AND check_status = N'PASS')
-            SET @txt += N' checks: ' + CAST(@n AS nvarchar(5)) + N' rows, ' + CAST(ISNULL(@n2, 0) AS nvarchar(5)) + N' FAIL (expected 6 rows, none FAIL, eligible);';
+        IF @n <> 7 OR @n2 <> 0 OR NOT EXISTS (SELECT 1 FROM @chk WHERE check_code = N'USER_ELIGIBLE_FOR_STAGE' AND check_status = N'PASS')
+            SET @txt += N' checks: ' + CAST(@n AS nvarchar(5)) + N' rows, ' + CAST(ISNULL(@n2, 0) AS nvarchar(5)) + N' FAIL (expected 7 rows, none FAIL, eligible);';
         EXEC app.usp_request_decide @request_id = @r1, @actor_email = @u_resp, @decision = @approve, @comment = @cmt, @emit_result = @zero, @o_new_status = @ns OUTPUT, @o_needs_apply = @na OUTPUT;
         IF ISNULL(@ns, N'') <> N'PENDING_ACCOUNTABLE' OR NOT EXISTS (SELECT 1 FROM app.notification WHERE request_id = @r1 AND topic = N'REQUEST_PENDING_ACCOUNTABLE' AND recipient_email = @u_acc)
             SET @txt += N' responsible approval gave ' + ISNULL(@ns, N'NULL') + N' or did not tell the accountable group;';
@@ -609,8 +609,8 @@ BEGIN TRY
             INSERT INTO @chk EXEC app.usp_request_checks @request_id = @rr, @actor_email = @u_admin;
             IF NOT EXISTS (SELECT 1 FROM @chk WHERE check_code = N'OLD_VALUE_CURRENT' AND check_status = N'PASS')
                 SET @txt += N' check 2 is not PASS while the old class is assigned and the new one is not;';
-            SELECT @n = COUNT(*) FROM @chk WHERE check_status = N'FAIL' AND check_order <= 5;
-            IF @n > 0 SET @txt += N' ' + CAST(@n AS nvarchar(5)) + N' of checks 1 to 5 FAIL;';
+            SELECT @n = COUNT(*) FROM @chk WHERE check_status = N'FAIL' AND check_order <> 6;
+            IF @n > 0 SET @txt += N' ' + CAST(@n AS nvarchar(5)) + N' of checks 1 to 5 and 7 FAIL;';
             EXEC app.usp_request_decide @request_id = @rr, @actor_email = @u_admin, @decision = @approve, @emit_result = @zero, @o_new_status = @ns OUTPUT, @o_needs_apply = @na OUTPUT;
             EXEC app.usp_request_decide @request_id = @rr, @actor_email = @u_admin, @decision = @approve, @emit_result = @zero, @o_new_status = @ns OUTPUT, @o_needs_apply = @na OUTPUT;
             IF ISNULL(@ns, N'') <> N'APPROVED' OR ISNULL(@na, 0) <> 1 SET @txt += N' two admin approvals gave ' + ISNULL(@ns, N'NULL') + N';';

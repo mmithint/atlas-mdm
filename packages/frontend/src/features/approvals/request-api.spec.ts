@@ -64,7 +64,7 @@ describe('fetchRequest', () => {
     expect(view?.request.requestRef).toBe('CR-000012');
     expect(view?.events).toHaveLength(1);
     expect(view?.related).toHaveLength(1);
-    expect(view?.checks).toHaveLength(6);
+    expect(view?.checks).toHaveLength(7);
     expect(view?.evidence).toEqual({ createdAtUtc: '2026-11-17T09:30:00.000Z', createdBy: 'x@example.test', detailsJson: '{"event":"CREATED"}' });
     expect(view?.evidenceError).toBeNull();
   });
@@ -128,11 +128,11 @@ describe('fetchRequest', () => {
 });
 
 describe('refreshChecks', () => {
-  it('returns the six checks from the checks function', async () => {
+  it('returns the seven checks from the checks function', async () => {
     checksInvoke.mockResolvedValue({ ...ENVELOPE, requestStatus: 'PENDING_RESPONSIBLE', checks: checkRows() });
     const rows = await refreshChecks(12);
     expect(checksInvoke).toHaveBeenCalledWith({ requestId: 12 });
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(7);
   });
 
   it('turns a refusal into an exception', async () => {

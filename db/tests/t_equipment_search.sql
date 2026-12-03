@@ -17,7 +17,7 @@
    E5  population: in_heater_population = 1 exactly for the members of HEATER_POPULATION_CODE, with their subgroup; INFO
        how many equipment are outside it (all ORCM, D-34)
    E6  fired_unfired and heat_duty equal app.vw_equipment_attribute (D-80) for every equipment; the attribute view has one
-       row per equipment and attribute, a non-blank value and a known source (MAP, FALLBACK, ATLAS_ONLY)
+       row per equipment and attribute, a non-blank value and a known source (MAP, ATLAS_ONLY; FALLBACK removed by D-158)
    E7  open_request_count counts a decision-open request on a seed heater (pending_sap_count 0); once approved it moves to
        pending_sap_count (APPROVED waits for gold)
    E8  invalid_rule_count is NULL only while no rule in force has run, never negative; verification_pct is set for every
@@ -137,7 +137,7 @@ BEGIN TRY
     SELECT @n = COUNT(*) - COUNT(DISTINCT CAST(a.atlas_equipment_id AS nvarchar(12)) + N'|' + a.attribute_code) FROM app.vw_equipment_attribute AS a;
     IF @n > 0 SET @txt += N' the attribute view has ' + CAST(@n AS nvarchar(12)) + N' duplicate equipment/attribute rows;';
     SELECT @n = COUNT(*) FROM app.vw_equipment_attribute AS a
-    WHERE NULLIF(LTRIM(RTRIM(a.attribute_value)), N'') IS NULL OR ISNULL(a.value_source, N'') NOT IN (N'MAP', N'FALLBACK', N'ATLAS_ONLY')
+    WHERE NULLIF(LTRIM(RTRIM(a.attribute_value)), N'') IS NULL OR ISNULL(a.value_source, N'') NOT IN (N'MAP', N'ATLAS_ONLY')
        OR a.attribute_key <> CAST(a.atlas_equipment_id AS nvarchar(12)) + N'|' + a.attribute_code;
     IF @n > 0 SET @txt += N' ' + CAST(@n AS nvarchar(12)) + N' attribute rows have a blank value, an unknown source or a wrong key;';
     SELECT @m = COUNT(*) FROM app.vw_equipment_search AS s WHERE s.in_heater_population = 1 AND s.fired_unfired IS NOT NULL;

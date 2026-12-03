@@ -17,7 +17,7 @@
    Q3  a NEEDS_VALUE request held by a group is in the RETURNED tab of a member of that group
    Q4  refusals: 50311 unknown tab, 50315 not a person, 50316 unknown population
    D1  request detail of the approved request: the row (APPROVED, no apply outcome, no build run), three events, the
-       route, the object now (target value = the old value, Tech ID = gold's, no SAP value), six checks NOT_CHECKED, the
+       route, the object now (target value = the old value, Tech ID = gold's, no SAP value), seven checks NOT_CHECKED, the
        viewer row; D-95 (new): for an admin, can_retry_apply = 0 with retry_apply_blocked_reason while no build is
        connected (1 and no reason when one is)
    D2  an unknown request -> 50301
@@ -284,7 +284,7 @@ BEGIN TRY
         DECLARE @ck TABLE (check_order int, check_code nvarchar(40), check_status nvarchar(12), message nvarchar(400), checked_at_utc datetime2(3));
         INSERT INTO @ck EXEC app.usp_request_detail @request_id = @id, @actor_email = @u_acc, @only_set = @s6;
         SELECT @n = COUNT(*) FROM @ck WHERE check_status = N'NOT_CHECKED';
-        IF (SELECT COUNT(*) FROM @ck) <> 6 OR @n <> 6 SET @txt += N' set 6 (six checks, NOT_CHECKED once approved);';
+        IF (SELECT COUNT(*) FROM @ck) <> 7 OR @n <> 7 SET @txt += N' set 6 (seven checks, NOT_CHECKED once approved);';
         -- set 7: retry_apply_blocked_reason follows can_retry_apply (MIG-9, D-95)
         DECLARE @vw TABLE (can_decide bit, decide_blocked_reason nvarchar(400), can_approve bit, approve_blocked_reason nvarchar(400), can_resubmit bit,
                            can_provide_value bit, can_cancel bit, can_retry_apply bit, retry_apply_blocked_reason nvarchar(200), return_to_type nvarchar(10),
@@ -298,7 +298,7 @@ BEGIN TRY
             SET @txt += N' set 7 (D-95: an admin, no build connected: Retry apply greyed out with a reason);';
         IF @build IS NOT NULL AND NOT EXISTS (SELECT 1 FROM @vw WHERE can_cancel = 0 AND can_retry_apply = 1 AND retry_apply_blocked_reason IS NULL)
             SET @txt += N' set 7 (D-95: an admin, a build connected: Retry apply offered);';
-        IF @txt = N'' PRINT 'OK   D1 request detail: row (approved, waiting), three events, route, object now, six checks, viewer; D-95 Retry apply '
+        IF @txt = N'' PRINT 'OK   D1 request detail: row (approved, waiting), three events, route, object now, seven checks, viewer; D-95 Retry apply '
                             + CASE WHEN @build IS NULL THEN 'greyed out with a reason (no build)' ELSE 'offered (build connected)' END;
         ELSE BEGIN SET @fails += 1; PRINT 'FAIL D1' + @txt; END
 

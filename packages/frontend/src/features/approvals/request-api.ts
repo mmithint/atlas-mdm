@@ -1,7 +1,7 @@
 /**
  * The request-detail screen's calls (S-3). The only place this screen talks to the server.
  *
- * Reads: `getRequestDetail` (the request, its events, related requests, route, golden values, the six live
+ * Reads: `getRequestDetail` (the request, its events, related requests, route, golden values, the seven live
  * checks and what THIS person may do, in one call, read path C / D-17) and `getRequestEvidence` (the evidence
  * snapshot, a long JSON text kept apart). Writes: `decideRequest`, `cancelRequest`, `resubmitRequest` (Resubmit and Provide
  * value, REQ-07) and (admins) `retryApply`. Every business rule is a
@@ -124,7 +124,7 @@ export async function fetchRequest(requestId: number): Promise<RequestView | nul
   };
 }
 
-/** The six live approval checks again ("Check again"): the golden record may have moved since the page opened. */
+/** The seven live approval checks again ("Check again"): the golden record may have moved since the page opened. */
 export async function refreshChecks(requestId: number): Promise<CheckRow[]> {
   const client = await getRayfinClient();
   return unwrapAct(await client.functions.getRequestChecks.invoke({ requestId })).checks;

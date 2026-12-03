@@ -810,6 +810,31 @@ V43_STAGES: dict[str, tuple[str, list[str]]] = {
     ),
 }
 
+# V4-RC approval checks against handoff v0.4 (2 Dec, D-157, D-158): check 7 BUILD_WILL_ACCEPT; the attribute value read
+# where his build reads it. Run v4rc_1_checks (PLAN_3.0/your_steps/V4-RC.md).
+V4RC_DIST = DIST / "v4rc"
+V4RC_STAGES: dict[str, tuple[str, list[str]]] = {
+    "v4rc_1_checks": (
+        "V4-RC (D-157, D-158): approval check 7 BUILD_WILL_ACCEPT (his NOT_ELIGIBLE reasons the app can see); "
+        "app.vw_equipment_attribute without the fallback list and without #ATLAS where a class is mapped; a refresh; "
+        "then the tests that touch the checks and the attribute view",
+        ["db/views/vw_equipment_attribute.sql", "db/procs/fn_request_checks.sql",
+         "db/maintenance/refresh_app_modules.sql",
+         "db/tests/t_request_checks.sql", "db/tests/t_request_lifecycle.sql", "db/tests/t_request_reads.sql",
+         "db/tests/t_equipment_search.sql"],
+    ),
+    "v4rc_2_checks_test": (
+        "V4-RC fix: t_request_checks K2 reads check 7 through OUTER APPLY (a function cannot take an outer column in a "
+        "JOIN, Msg 4104); samples 100 requests instead of 300",
+        ["db/tests/t_request_checks.sql"],
+    ),
+    "v4rc_3_units": (
+        "V4-RC (D-163): check 4 passes where SAP defines no unit (unitless); it fails only on the app's own catalogue "
+        "fields; a refresh; then t_request_checks (K6 new)",
+        ["db/procs/fn_request_checks.sql", "db/maintenance/refresh_app_modules.sql", "db/tests/t_request_checks.sql"],
+    ),
+}
+
 # FROZEN stages: their db/dist files are history, never rebuilt and never checked.
 #   APP-1 to APP-4 (14-19 Nov): frozen from MIG-2 on, because MIG-2 rewrote many of the source files they list.
 #   MIG-0 to MIG-7 and APP-5 (22-24 Nov): frozen from the read cutover on (26 Nov, D-94), because the cutover rewrites the
@@ -1046,6 +1071,8 @@ def main() -> int:
                     for stage, (title, sources) in V45_STAGES.items()]
         outputs += [(V43_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
                     for stage, (title, sources) in V43_STAGES.items()]
+        outputs += [(V4RC_DIST / f"{stage}.sql", build(stage, title, sources), len(sources))
+                    for stage, (title, sources) in V4RC_STAGES.items()]
         for target, text, n_sources in outputs:
             if args.check:
                 current = target.read_text(encoding="utf-8") if target.is_file() else None

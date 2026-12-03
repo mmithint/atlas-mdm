@@ -331,19 +331,19 @@ describe('tab "Equipment & FLOC"', () => {
     expect(within(panel()).getByText('The heater or location is no longer in the golden record.')).toBeInTheDocument();
   });
 
-  it('lists the six approval checks in plain words with their codes, results, messages and times', async () => {
+  it('lists the seven approval checks in plain words with their codes, results, messages and times', async () => {
     await show(requestView({ checks: checkRows({ VALUE_ALLOWED: { checkStatus: 'FAIL', message: 'the value is not in the allowed list' }, UNITS_EXPLICIT: { checkStatus: 'NOT_CHECKED' } }) }));
     openTab('Equipment & FLOC');
     const table = within(panel()).getByRole('table', { name: 'Approval checks' });
-    expect(within(table).getAllByRole('row')).toHaveLength(7);
+    expect(within(table).getAllByRole('row')).toHaveLength(8);
     const failed = within(table).getByRole('row', { name: /Proposed value is allowed/ });
     expect(within(failed).getByText('Fail')).toBeInTheDocument();
     expect(within(failed).getByText('VALUE_ALLOWED')).toBeInTheDocument();
     expect(within(failed).getByText('the value is not in the allowed list')).toBeInTheDocument();
     expect(within(table).getByText('Not checked')).toBeInTheDocument();
-    expect(within(table).getAllByText('Pass')).toHaveLength(4);
-    expect(within(panel()).getByText('4 passed, 1 failed, 1 not checked')).toBeInTheDocument();
-    expect(within(table).getAllByText('17 Nov 2026, 14:00 UTC')).toHaveLength(6);
+    expect(within(table).getAllByText('Pass')).toHaveLength(5);
+    expect(within(panel()).getByText('5 passed, 1 failed, 1 not checked')).toBeInTheDocument();
+    expect(within(table).getAllByText('17 Nov 2026, 14:00 UTC')).toHaveLength(7);
   });
 
   it('reads the checks again on "Check again", replaces the rows, and lets the decision panel follow', async () => {
@@ -354,7 +354,7 @@ describe('tab "Equipment & FLOC"', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(await within(panel()).findByText('the value is not in the allowed list for this field')).toBeInTheDocument();
     expect(refreshChecks).toHaveBeenCalledWith(12);
-    expect(within(panel()).getByText('5 passed, 1 failed, 0 not checked')).toBeInTheDocument();
+    expect(within(panel()).getByText('6 passed, 1 failed, 0 not checked')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
     expect(screen.getByText('A failed approval check blocks approval: VALUE_ALLOWED.')).toBeInTheDocument();
   });

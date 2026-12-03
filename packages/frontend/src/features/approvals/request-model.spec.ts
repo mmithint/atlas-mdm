@@ -63,9 +63,10 @@ describe('statuses, stages and events', () => {
 });
 
 describe('approval checks', () => {
-  it('words the six checks and falls back to the code', () => {
+  it('words the seven checks and falls back to the code', () => {
     expect(checkLabel('ASSOCIATION_MATCH')).toBe('Heater is still at the same location (FLOC)');
     expect(checkLabel('USER_ELIGIBLE_FOR_STAGE')).toBe('You may decide this stage');
+    expect(checkLabel('BUILD_WILL_ACCEPT')).toBe('The gold build will accept this change');
     expect(checkLabel('NEW_CHECK')).toBe('new check');
   });
 
@@ -80,6 +81,7 @@ describe('approval checks', () => {
   it('does not count NOT_CHECKED as a blocker, nor the sixth check (the server refuses that one with its own message)', () => {
     expect(approvalBlockers(checkRows({ ASSOCIATION_MATCH: { checkStatus: 'NOT_CHECKED' } }))).toEqual([]);
     expect(approvalBlockers(checkRows({ USER_ELIGIBLE_FOR_STAGE: { checkStatus: 'FAIL' } }))).toEqual([]);
+    expect(approvalBlockers(checkRows({ BUILD_WILL_ACCEPT: { checkStatus: 'FAIL' } }))).toEqual(['BUILD_WILL_ACCEPT']);
   });
 
   it('gives the server\'s own words when the golden value moved on', () => {
@@ -91,7 +93,7 @@ describe('approval checks', () => {
 
   it('counts passes, failures and the rest', () => {
     const rows = checkRows({ VALUE_ALLOWED: { checkStatus: 'FAIL' }, UNITS_EXPLICIT: { checkStatus: 'NOT_CHECKED' } });
-    expect(summarizeChecks(rows)).toEqual({ pass: 4, fail: 1, notChecked: 1 });
+    expect(summarizeChecks(rows)).toEqual({ pass: 5, fail: 1, notChecked: 1 });
     expect(summarizeChecks([])).toEqual({ pass: 0, fail: 0, notChecked: 0 });
   });
 

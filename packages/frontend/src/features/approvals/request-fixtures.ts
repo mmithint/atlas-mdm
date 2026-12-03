@@ -142,7 +142,7 @@ export function routeRow(over: Partial<RouteRow> = {}): RouteRow {
 
 const CHECKED = '2026-11-17T14:00:00.000Z';
 
-/** The six checks in the server's order; pass `over` to change one by code. */
+/** The seven checks in the server's order; pass `over` to change one by code. */
 export function checkRows(over: Record<string, Partial<CheckRow>> = {}): CheckRow[] {
   const base: [string, string][] = [
     ['ASSOCIATION_MATCH', 'the heater is still at the location the request was raised at'],
@@ -151,6 +151,7 @@ export function checkRows(over: Record<string, Partial<CheckRow>> = {}): CheckRo
     ['UNITS_EXPLICIT', 'not applicable'],
     ['NO_CONFLICTING_OPEN_REQUEST', 'no other open request proposes a different value'],
     ['USER_ELIGIBLE_FOR_STAGE', 'you may decide this stage'],
+    ['BUILD_WILL_ACCEPT', 'nothing the app can see would make the gold build refuse this change'],
   ];
   return base.map(([code, message], i) => ({ order: i + 1, code, checkStatus: 'PASS', message, checkedAtUtc: CHECKED, ...over[code] }));
 }
