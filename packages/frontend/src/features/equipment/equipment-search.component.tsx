@@ -77,7 +77,6 @@ export function EquipmentSearch() {
           </p> */}
         </div>
         <div className="flex flex-wrap items-center gap-300">
-          <PopulationSwitch value={criteria.population} onChange={(population) => go({ population })} />
           {anyFilter ? (
             <button type="button" className={button.small} onClick={clear}>
               <X aria-hidden="true" className="icon-size-200" />
@@ -164,28 +163,6 @@ export function EquipmentSearch() {
           ) : null}
         </div>
       </section>
-    </div>
-  );
-}
-
-/**
- * The heater population (D-34, the default) or all ORCM equipment. All ORCM needs at least one filter or a facility, so a
- * full scan is never the default (the procedure refuses it, 50020; the screen does not even ask).
- */
-function PopulationSwitch({ value, onChange }: { value: Population; onChange: (next: Population) => void }) {
-  return (
-    <div role="group" aria-label="Which equipment" className="inline-flex h-700 overflow-hidden rounded-md border border-secondary-border">
-      {(['POV_HEATER', 'ALL'] as const).map((p) => (
-        <button
-          key={p}
-          type="button"
-          aria-pressed={value === p}
-          onClick={() => onChange(p)}
-          className={`px-300 text-200 font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${value === p ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground hover:text-secondary-hover-text'}`}
-        >
-          {p === 'POV_HEATER' ? 'Heaters' : 'All ORCM'}
-        </button>
-      ))}
     </div>
   );
 }

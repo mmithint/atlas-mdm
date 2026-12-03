@@ -17,7 +17,7 @@ SET XACT_ABORT ON;
 
 /* ---- Your two settings --------------------------------------------------------------------------------------- */
 DECLARE @mode        nvarchar(10) = N'SAMPLE';   -- OFF, SAMPLE or ON
-DECLARE @sample_size int          = 3;           -- objects per rule in SAMPLE (1 to 50)
+DECLARE @sample_size int          = 9;           -- objects per rule in SAMPLE (1 to 50)
 /* -------------------------------------------------------------------------------------------------------------- */
 
 IF CAST(SERVERPROPERTY('EngineEdition') AS int) = 11

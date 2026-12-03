@@ -44,10 +44,10 @@ export function GroupsTab() {
           title={`Groups (${data.groups.length})`}
           hint="The group list is not linked to Microsoft Entra and is not edited here (D-74). Approval needs membership of the routed group, so this is where approvers are set up. 'Can sign in' counts members who are registered."
         >
-          <div className="p-300">
+          <div className="p-100">
             <SaveError message={save.error} />
           </div>
-          <Table head={['Group', 'Roles', 'Members', 'Can sign in', 'Status', '']} empty={data.groups.length === 0 ? 'No groups.' : null}>
+          <Table scrollable head={['Group', 'Roles', 'Members', 'Can sign in', 'Status', '']} empty={data.groups.length === 0 ? 'No groups.' : null}>
             {data.groups.map((g) => {
               const members = data.memberships.filter((m) => m.groupKey === g.groupKey && m.isActive);
               const isOpen = open === g.groupKey;
@@ -264,11 +264,11 @@ export function AssignmentsTab({ forPerson }: { forPerson: string | null }) {
             }
           >
             {form ? null : (
-              <div className="p-300">
+              <div className="p-100">
                 <SaveError message={save.error} />
               </div>
             )}
-            <Table head={['Role', 'Given to', 'Scope', 'Status', '']} empty={d.assignments.length === 0 ? 'No role assignments.' : null}>
+            <Table scrollable head={['Role', 'Given to', 'Scope', 'Status', '']} empty={d.assignments.length === 0 ? 'No role assignments.' : null}>
               {d.assignments.map((a) => (
                 <tr key={a.assignmentId} className={rowClass}>
                   <td className={cellClass}>{a.roleName}</td>
@@ -389,11 +389,11 @@ export function RolesTab() {
             }
           >
             {form ? null : (
-              <div className="p-300">
+              <div className="p-100">
                 <SaveError message={save.error} />
               </div>
             )}
-            <Table head={['Role', 'Permissions', 'Assignments', 'Status', '']}>
+            <Table scrollable head={['Role', 'Permissions', 'Assignments', 'Status', '']}>
               {d.roles.map((r) => (
                 <tr key={r.roleName} className={rowClass}>
                   <td className={cellClass}>
@@ -419,7 +419,7 @@ export function RolesTab() {
               ))}
             </Table>
           </Panel>
-          <Panel title="Role aliases" hint="Names the client's routes use that are not roles; each resolves to a role. Read-only.">
+          {/* <Panel title="Role aliases" hint="Names the client's routes use that are not roles; each resolves to a role. Read-only.">
             <Table head={['Alias', 'Role', 'Note']} empty={d.aliases.length === 0 ? 'No aliases.' : null}>
               {d.aliases.map((a) => (
                 <tr key={a.aliasName} className={rowClass}>
@@ -431,7 +431,7 @@ export function RolesTab() {
                 </tr>
               ))}
             </Table>
-          </Panel>
+          </Panel> */}
         </div>
       )}
     </Loaded>

@@ -153,11 +153,11 @@ export function RoutesTab() {
               }
             >
               {form ? null : (
-                <div className="p-300">
+                <div className="p-100">
                   <SaveError message={save.error} />
                 </div>
               )}
-              <Table head={['#', 'Object', 'Action', 'Field', 'Classes', 'Responsible', 'Accountable', 'Status', '']} empty={d.routes.length === 0 ? 'No routes.' : null}>
+              <Table scrollable head={['#', 'Object', 'Action', 'Field', 'Classes', 'Responsible', 'Accountable', 'Status', '']} empty={d.routes.length === 0 ? 'No routes.' : null}>
                 {d.routes.map((r) => (
                   <tr key={r.routeId} className={rowClass}>
                     <td className={cellClass}>{r.routeId}</td>
@@ -187,7 +187,7 @@ export function RoutesTab() {
               title="Route check"
               hint={`Every active route for every profit centre: the groups it reaches and how many of their members can sign in. A stage needs at least two, so work does not stop when someone is away. ${unresolved} unrouted, ${thin} with fewer than two.`}
             >
-              <Table
+              <Table scrollable
                 head={['Route', 'Profit centre', 'Responsible group', 'Members', 'Accountable group', 'Members', 'Check']}
                 empty={d.routeCheck.length === 0 ? 'No profit centre is named in a role assignment yet.' : null}
               >

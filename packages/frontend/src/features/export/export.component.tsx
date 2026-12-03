@@ -58,7 +58,7 @@ export function ExportPage() {
 
       {selected !== null ? <BatchLines key={selected} batchId={selected} onClose={() => setSelected(null)} /> : null}
 
-      <PendingList count={batches.status === 'ready' ? batches.data.pendingCount : null} />
+      {/* <PendingList count={batches.status === 'ready' ? batches.data.pendingCount : null} /> */}
     </div>
   );
 }

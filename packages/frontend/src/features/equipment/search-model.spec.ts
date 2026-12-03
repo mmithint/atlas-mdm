@@ -80,6 +80,11 @@ describe('criteriaFromQuery', () => {
     expect(c.filters).toEqual([]); // not a filter column, unknown column, blank box; the old ?q= and ?field= are ignored
   });
 
+  it('always lists heaters: a pop=all in an old or shared link is ignored', () => {
+    expect(q('pop=all').population).toBe('POV_HEATER');
+    expect(queryFromCriteria(q('pop=all')).pop).toBeUndefined();
+  });
+
   it('cuts a filter text to the longest the backend accepts', () => {
     expect(q(`f.manufacturer=${'x'.repeat(150)}`).filters[0]?.text).toHaveLength(MAX_FILTER_TEXT);
   });

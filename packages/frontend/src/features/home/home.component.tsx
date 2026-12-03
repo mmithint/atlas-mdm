@@ -224,7 +224,7 @@ function DataQuality({ s }: { s: HomeSummary }) {
           <>
             <span className={`font-semibold ${run === 'Succeeded' ? 'text-success-text' : run === 'Failed' ? 'text-danger-text' : ''}`}>{run}</span>
             <span>
-              {formatUtc(s.lastRunAtUtc)} · {s.lastRunResultCount ?? 0} found
+              {formatUtc(s.lastRunAtUtc)}
             </span>
           </>
         ) : (

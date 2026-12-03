@@ -140,20 +140,22 @@ export function NewFieldForm({ initial, requestId }: { initial: Draft; requestId
   return (
     <div className="flex flex-col gap-400">
       <section className={clsx(card, 'flex flex-col gap-300 p-400')} aria-label="The field">
-        <h2 className="text-400 font-semibold">The field</h2>
-        <div role="radiogroup" aria-label="For" className="flex flex-wrap gap-200">
-          {Object.entries(OBJECT_LABEL).map(([code, label]) => (
-            <button
-              key={code}
-              type="button"
-              role="radio"
-              aria-checked={d.objectType === code}
-              className={d.objectType === code ? button.primary : button.secondary}
-              onClick={() => setD((x) => ({ ...x, objectType: code, classes: [] }))}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-row flex-wrap items-center justify-between gap-200">
+          <h2 className="text-400 font-semibold">The field</h2>
+          <div role="radiogroup" aria-label="For" className="flex flex-wrap gap-200">
+            {Object.entries(OBJECT_LABEL).map(([code, label]) => (
+              <button
+                key={code}
+                type="button"
+                role="radio"
+                aria-checked={d.objectType === code}
+                className={d.objectType === code ? button.primary : button.secondary}
+                onClick={() => setD((x) => ({ ...x, objectType: code, classes: [] }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <Field label="Characteristic name" hint={`At most ${NAME_MAX} characters: letters, digits, underscore. Stored in upper case.`} problem={show('name')}>
           <input

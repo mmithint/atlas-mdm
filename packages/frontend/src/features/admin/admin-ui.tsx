@@ -28,14 +28,17 @@ export function Panel({ title, hint, actions, children }: { title: string; hint?
   );
 }
 
-/** A plain data table in the kit's look (13 px text, grey header, faint row lines, blue hover). */
-export function Table({ head, children, empty }: { head: readonly string[]; children: ReactNode; empty?: string | null }) {
-  return (
+/**
+ * A plain data table in the kit's look (13 px text, grey header, faint row lines, blue hover). With `scrollable` the
+ * table stops growing at a fixed height: longer lists scroll inside it and the header row stays in view.
+ */
+export function Table({ head, children, empty, scrollable = false }: { head: readonly string[]; children: ReactNode; empty?: string | null; scrollable?: boolean }) {
+  const table = (
     <table className="w-full border-collapse text-[13px]">
       <thead>
         <tr className="bg-muted text-left text-200 uppercase tracking-wide text-muted-foreground">
           {head.map((h) => (
-            <th key={h} scope="col" className="whitespace-nowrap px-300 py-200 font-medium">
+            <th key={h} scope="col" className={`whitespace-nowrap px-300 py-200 font-medium${scrollable ? ' sticky top-0 z-10 bg-muted' : ''}`}>
               {h}
             </th>
           ))}
@@ -54,6 +57,7 @@ export function Table({ head, children, empty }: { head: readonly string[]; chil
       </tbody>
     </table>
   );
+  return scrollable ? <div className="max-h-[420px] overflow-auto">{table}</div> : table;
 }
 
 export const rowClass = 'border-t border-divider align-top transition-colors hover:bg-row-hover';

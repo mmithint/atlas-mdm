@@ -46,7 +46,7 @@ export function DropDownsTab() {
           return (
             <>
               <Panel title="Which field uses which list" hint="The data engineer's lists (ref.domain_value, cfg.column_domain). Read-only: only he changes them.">
-                <Table head={['Table', 'Field', 'List', 'Depends on']} empty={d.rows.length === 0 ? 'No field is linked to a list yet.' : null}>
+                <Table scrollable head={['Table', 'Field', 'List', 'Depends on']} empty={d.rows.length === 0 ? 'No field is linked to a list yet.' : null}>
                   {d.rows.map((r) => (
                     <tr key={`${cell(r['target_table'])}|${cell(r['column_name'])}`} className={rowClass}>
                       <td className={cellClass}>{cell(r['target_table'])}</td>
@@ -96,7 +96,7 @@ export function DropDownsTab() {
       <Loaded state={classes.state} onRetry={classes.reload}>
         {(c) => (
           <Panel title="Classes and their characteristic values" hint="SAP classes per class type; pick one to see its value lists.">
-            <Table head={['Class type', 'Class', 'Description', 'Characteristics', '']} empty={c.rows.length === 0 ? 'No classes.' : null}>
+            <Table scrollable head={['Class type', 'Class', 'Description', 'Characteristics', '']} empty={c.rows.length === 0 ? 'No classes.' : null}>
               {c.rows.map((r) => (
                 <tr key={`${cell(r['class_type'])}|${cell(r['class'])}`} className={rowClass}>
                   <td className={cellClass}>{cell(r['class_type'])}</td>
@@ -151,7 +151,7 @@ export function MandatoryFieldsTab() {
           {d.isConfigured === false ? (
             <p className="p-400 text-300">Not configured by the data engineer yet. Until then the app's own field catalogue decides which fields can be edited (D-88).</p>
           ) : (
-            <Table head={['Sheet', 'Order', 'Column', 'Source', 'Key', 'Required on create', 'Active']} empty={d.rows.length === 0 ? 'No columns.' : null}>
+            <Table scrollable head={['Sheet', 'Order', 'Column', 'Source', 'Key', 'Required on create', 'Active']} empty={d.rows.length === 0 ? 'No columns.' : null}>
               {d.rows.map((r) => (
                 <tr key={`${cell(r['template_name'])}|${cell(r['sheet_name'])}|${cell(r['column_order'])}`} className={rowClass}>
                   <td className={cellClass}>

@@ -110,9 +110,11 @@ describe('filtersJsonOf', () => {
 describe('fetchSortedPage population', () => {
   it('sends ALL when asked and does not call the server for ALL without a filter', async () => {
     searchInvoke.mockResolvedValue({ rows: [], totalMatches: 0, hasMore: false, truncated: false, timing: TIMING, error: null });
-    expect(await fetchSortedPage(criteria('pop=all'), null)).toEqual({ rows: [], hasNext: false, endCursor: null, total: 0 });
+    // The address no longer yields ALL (the screen is heaters only), so ALL is built by hand: the function still handles it.
+    const all = (query: string) => ({ ...criteria(query), population: 'ALL' as const });
+    expect(await fetchSortedPage(all(''), null)).toEqual({ rows: [], hasNext: false, endCursor: null, total: 0 });
     expect(searchInvoke).not.toHaveBeenCalled();
-    await fetchSortedPage(criteria('pop=all&f.manufacturer=x'), null);
+    await fetchSortedPage(all('f.manufacturer=x'), null);
     expect(searchInvoke.mock.calls[0]?.[0]).toMatchObject({ population: 'ALL' });
   });
 });

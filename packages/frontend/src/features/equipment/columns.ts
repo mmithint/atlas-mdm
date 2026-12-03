@@ -94,7 +94,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   { column: 'planningPlant', label: 'Planning plant', kind: 'text', defaultVisible: false },
   { column: 'criticality', label: 'Criticality', kind: 'text', defaultVisible: false },
   { column: 'populationSubgroup', label: 'Heater subgroup', kind: 'status', defaultVisible: false },
-  { column: 'classCount', label: 'Classes', kind: 'count', defaultVisible: false },
+  { column: 'classCount', label: 'Class count', kind: 'count', defaultVisible: false },
   { column: 'pendingSapCount', label: 'Waiting for SAP', kind: 'count', defaultVisible: false },
   { column: 'invalidRuleCount', label: 'Invalid rules', kind: 'count', defaultVisible: false },
   { column: 'rebuiltAtUtc', label: 'Rebuilt', kind: 'date', defaultVisible: false },

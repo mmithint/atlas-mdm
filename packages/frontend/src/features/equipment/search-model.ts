@@ -66,7 +66,8 @@ export function criteriaFromQuery(query: URLSearchParams): SearchCriteria {
   return {
     filters: filtersFromValues(values),
     facility: (query.get('facility') ?? '').trim(),
-    population: query.get('pop') === 'all' ? 'ALL' : DEFAULT_POPULATION,
+    // The list is always the heater population: a `pop=all` in an old or shared link is ignored.
+    population: DEFAULT_POPULATION,
     sort: isSearchColumn(sort) ? sort : null,
     direction: query.get('dir') === 'desc' ? 'desc' : 'asc',
     pageSize: PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE,

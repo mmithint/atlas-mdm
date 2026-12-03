@@ -49,7 +49,7 @@ function AccessRequests({ rows, people, onChanged }: { rows: readonly AccessRequ
       title={`Access requests (${pending.length} open)`}
       hint="A person who signed in but is not linked yet. The e-mail is what their browser reports: confirm only when it is the person you invited."
     >
-      <div className="space-y-200 p-300">
+      <div className="space-y-200 p-100">
         <SaveError message={save.error} />
       </div>
       <Table head={['Requested', 'Reported e-mail and name', 'Sign-in user id', 'Matches', 'Decision']} empty={pending.length === 0 ? 'No open access requests.' : null}>
@@ -177,10 +177,10 @@ function PeopleList({ people, onChanged, onGiveRole }: { people: readonly AdminP
   };
   return (
     <Panel title={`People (${people.length})`} hint="Deactivating keeps a person's groups and roles; reactivating restores them. The last active admin cannot be switched off.">
-      <div className="p-300">
+      <div className="p-100">
         <SaveError message={save.error} />
       </div>
-      <Table head={['E-mail', 'Name', 'Status', 'Groups', 'Direct roles', '']} empty={people.length === 0 ? 'Nobody yet.' : null}>
+      <Table scrollable head={['E-mail', 'Name', 'Status', 'Groups', 'Direct roles', '']} empty={people.length === 0 ? 'Nobody yet.' : null}>
         {people.map((p) => (
           <tr key={p.identityId} className={rowClass}>
             <td className={cellClass}>

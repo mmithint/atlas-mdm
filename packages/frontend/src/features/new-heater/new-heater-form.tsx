@@ -294,18 +294,20 @@ function ParentPicker({ parent, onPick, problem }: { parent: ParentChoice | null
   }
   return (
     <section className={clsx(card, 'flex flex-col gap-300 p-400')} aria-label="Parent location">
-      <h2 className="text-400 font-semibold">Parent functional location</h2>
+      <div className="flex flex-row flex-wrap items-center justify-between gap-200">
+        <h2 className="text-400 font-semibold">Parent functional location</h2>
+        <div role="group" aria-label="How to find the location" className="flex gap-200">
+          <button type="button" className={way === 'search' ? button.primary : button.secondary} aria-pressed={way === 'search'} onClick={() => setWay('search')}>
+            By code or description
+          </button>
+          <button type="button" className={way === 'browse' ? button.primary : button.secondary} aria-pressed={way === 'browse'} onClick={() => setWay('browse')}>
+            Browse by location
+          </button>
+        </div>
+      </div>
       <p className="text-200 text-muted-foreground">
         Search by FLOC code or description, or browse by business unit, sub asset and facility or well. Only a location that exists in SAP can be the parent.
       </p>
-      <div role="group" aria-label="How to find the location" className="flex gap-200">
-        <button type="button" className={way === 'search' ? button.primary : button.secondary} aria-pressed={way === 'search'} onClick={() => setWay('search')}>
-          By code or description
-        </button>
-        <button type="button" className={way === 'browse' ? button.primary : button.secondary} aria-pressed={way === 'browse'} onClick={() => setWay('browse')}>
-          Browse by location
-        </button>
-      </div>
       {way === 'browse' ? (
         <LocationStep
           pick={null}

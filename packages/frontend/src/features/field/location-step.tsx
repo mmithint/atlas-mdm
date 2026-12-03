@@ -100,7 +100,7 @@ export function LocationStep({ pick, onPick }: { pick: LocationPick | null; onPi
     <div className="flex flex-col gap-400">
       <fieldset className="flex flex-col gap-200">
         <legend className="mb-100 text-300 font-semibold">How do you want to search for the Facility/Well?</legend>
-        <div className="grid grid-cols-1 gap-200 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-200 sm:grid-cols-4">
           {SEARCH_MODES.map((m) => (
             <button
               key={m.mode}
@@ -259,7 +259,7 @@ function NearestPicker({ mode, place, pick, onPick }: { mode: SearchMode; place:
         list.data.length === 0 ? (
           <p className="text-300 text-muted-foreground">No {place === 'WELL' ? 'well' : 'facility'} with coordinates was found.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-divider rounded-md border border-border">
+          <ul className="flex max-h-64 flex-col divide-y divide-divider overflow-y-auto rounded-md border border-border" aria-label={place === 'WELL' ? 'Nearest wells' : 'Nearest facilities'}>
             {list.data.map((l) => {
               const chosen = pick?.atlasFlocId === l.atlasFlocId;
               return (
