@@ -75,7 +75,7 @@ export function DropDownsTab() {
                   </select>
                 }
               >
-                <Table head={['List', 'Parent', 'Code', 'Description', 'In template', 'On create', 'Active']} empty={d.values.length === 0 ? 'No values.' : null}>
+                <Table scrollable head={['List', 'Parent', 'Code', 'Description', 'In template', 'On create', 'Active']} empty={d.values.length === 0 ? 'No values.' : null}>
                   {d.values.map((v, i) => (
                     <tr key={`${cell(v['domain'])}|${cell(v['parent_code'])}|${cell(v['code'])}|${i}`} className={rowClass}>
                       <td className={cellClass}>{cell(v['domain'])}</td>
